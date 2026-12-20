@@ -159,7 +159,7 @@ export function generarProyecto(e: EntradaProyecto): ResultadoProyecto {
   best.viabilidad.estructura.turnoJustificacion = `Turno elegido automáticamente: ${cands[0].turno}, el de menor costo entre 12/24, 2x12 y 3x8 (${cands.map(c => `${c.turno} ${minMm(c.r.viabilidad.kpis.costo)}`).join(", ")}).`;
   return best;
 }
-interface AplicarDecisiones { paquetes: Record<string, string>; personas?: Record<string, number>; recogProv?: "Propio" | "Tercero"; recogJornal?: number }
+interface AplicarDecisiones { paquetes: Record<string, string>; personas?: Record<string, number>; recogProv?: "Propio" | "Tercero"; recogJornal?: number; /** Cargos de personal contratados por jornal de 12 h en días con caña. */ terceroJornal?: Record<string, number> }
 function configurarProyecto(e: EntradaProyecto, aplicar?: AplicarDecisiones): ResultadoProyecto {
   const p = periodoDetalle(e);
   const m = modeloBase();
@@ -244,14 +244,17 @@ function configurarProyecto(e: EntradaProyecto, aplicar?: AplicarDecisiones): Re
       if (fixed !== undefined) c.personasPorFrente[fid] = fixed;
     });
     if (modalidad === "Manual") {
-      add("C5", personas.C5 ?? shifts * Math.ceil(tDia / 3.5));
-      add("C4", personas.C4 ?? shifts * Math.ceil(tDia / 3.5 / 10));
+      const cort = personas.C5 ?? aplicar?.personas?.C5 ?? shifts * Math.ceil(tDia / 3.5);
+      add("C5", cort);
+      add("C4", aplicar?.personas?.C4 ?? personas.C4 ?? shifts * Math.ceil(tDia / 3.5 / CUADRILLA_BASE));
+      add("C12", aplicar?.personas?.C12 ?? personas.C12 ?? 1);
     }
     // Manual: 6 t por alzador-día. Mecanizado: 1 alzador de caña por alzadora/vagón de alce (regla V11).
     const alceUnits = eqs.filter(e => e.labor === "Alce").reduce((s, e) => s + e.unidades, 0);
     // C2 = alzador: operador que va manejando la alzadora (1 por máquina y turno activo). C16 = recogedores a pie detrás de la máquina.
     add("C2", aplicar?.personas?.C2 ?? personas.C2 ?? (modalidad === "Mecanizado" ? shifts * alceUnits : shifts * Math.ceil(tDia / 6)));
     add("C16", aplicar?.personas?.C16 ?? personas.C16 ?? (modalidad === "Mecanizado" ? RECOGEDORES_BASE * shifts * alceUnits : 0));
+    for (const [id, j] of Object.entries(aplicar?.terceroJornal ?? {})) { const c = m.cargos.find(c => c.id === id); if (c) { c.propietario = "Tercero"; c.salarioBase = salarioParaJornal(c, p, j, p.diasConCaña); } }
     if (aplicar?.recogProv) { const c16 = m.cargos.find(c => c.id === "C16")!; c16.propietario = aplicar.recogProv; if (aplicar.recogProv === "Tercero") c16.salarioBase = salarioParaJornal(c16, p, aplicar.recogJornal ?? jornalDe(c16, e), p.diasConCaña); }
     // Operadores = equipos × operadores por equipo del modelo de turno (rotación 12/24: 3 por máquina).
     add("C7", personas.C7 ?? mt.operadoresPorEquipo * eqs.filter(e => e.labor === "Cadeneo").reduce((s, e) => s + e.unidades, 0));
@@ -420,6 +423,8 @@ export interface Estructura {
   ingresoRequerido: number;
 }
 const GUARD_MIN = 5;
+/** Cortadores manuales por jefe de cuadrilla (regla V11: 1 jefe por cada 10). */
+export const CUADRILLA_BASE = 10;
 /** Recogedores por unidad de alce (supuesto de Héctor: 3 por máquina; el optimizador prueba 2, 1 y 0). */
 export const RECOGEDORES_BASE = 3;
 /** Costo mensual de un cargo como función lineal del salario base (para fijar el jornal tercero). */
@@ -611,7 +616,7 @@ export function aplicarCondiciones(entradaBase: EntradaProyecto, condiciones: Co
 }
 
 /* -------------------- Mejor opción por labor (paquete completo) -------------------- */
-const LABORES_DECISION = ["Corte mecanico", "Alce", "Cadeneo", "Transporte"] as const;
+const LABORES_DECISION = ["Corte manual", "Corte mecanico", "Alce", "Cadeneo", "Transporte"] as const;
 /** Jornal de 12 h todo incluido de un cargo (salario seed + auxilio) × 1,5 ÷ 30, redondeado a 1.000. */
 function jornalDe(c: Cargo, e?: EntradaProyecto) {
   const seed = CARGOS_BASE.find(x => x.id === c.id) ?? c;
@@ -631,12 +636,24 @@ function adoptarDecisiones(e: EntradaProyecto, r: ResultadoProyecto): ResultadoP
   const aplicar: AplicarDecisiones = { paquetes: {} };
   if (forzado) return { ...r, viabilidad: { ...r.viabilidad, estructura: { ...r.viabilidad.estructura, decisiones } } };
   for (const d of decisiones) {
+    if (d.labor === "Corte manual") {
+      const cortTercero = d.elegida.variante.includes("cortadores terceros");
+      const jefeTercero = d.elegida.variante.includes("terceros por jornal");
+      const porJefe = Number(/(\d+) por jefe/.exec(d.elegida.variante)?.[1] ?? CUADRILLA_BASE);
+      const cort = r.modelo.cargos.find(c => c.id === "C5")!.personasPorFrente[d.frenteId] ?? 0;
+      aplicar.personas = { ...(aplicar.personas ?? {}), C4: Math.ceil(cort / porJefe), C12: 1 };
+      const tj: Record<string, number> = {};
+      if (cortTercero) tj.C5 = jornalDe(r.modelo.cargos.find(c => c.id === "C5")!, e);
+      if (jefeTercero) { tj.C4 = jornalDe(r.modelo.cargos.find(c => c.id === "C4")!, e); tj.C12 = jornalDe(r.modelo.cargos.find(c => c.id === "C12")!, e); }
+      if (Object.keys(tj).length) aplicar.terceroJornal = { ...(aplicar.terceroJornal ?? {}), ...tj };
+      continue;
+    }
     aplicar.paquetes[d.labor] = d.elegida.paqueteId;
     if (d.labor === "Alce") {
       const terceroIncluido = paqueteById(d.elegida.paqueteId).operador !== "Propio";
       const v = d.elegida.variante; const m = /(\d+) recogedor/.exec(v); const nRec = v.includes("sin recogedores") ? 0 : Number(m?.[1] ?? RECOGEDORES_BASE);
       const mt = modeloTurno(r.modelo.periodo.turno); const units = r.modelo.equipos.filter(x => x.labor === "Alce").reduce((s, x) => s + x.unidades, 0);
-      aplicar.personas = { C2: v.includes("alzador del tercero") && terceroIncluido ? 0 : mt.turnos * units, C16: nRec * units * mt.turnos };
+      aplicar.personas = { ...(aplicar.personas ?? {}), C2: v.includes("alzador del tercero") && terceroIncluido ? 0 : mt.turnos * units, C16: nRec * units * mt.turnos };
       if (v.includes("terceros por jornal")) { aplicar.recogProv = "Tercero"; aplicar.recogJornal = jornalDe(r.modelo.cargos.find(c => c.id === "C16")!, e); }
     }
   }
@@ -646,6 +663,40 @@ function adoptarDecisiones(e: EntradaProyecto, r: ResultadoProyecto): ResultadoP
   r2.viabilidad.estructura.turnoJustificacion = r.viabilidad.estructura.turnoJustificacion;
   r2.viabilidad.advertencias.unshift(`Estructura adoptada por labor (mejor opción del paquete completo): ${decisiones.map(d => `${d.labor} ${d.elegida.paqueteId}${d.labor === "Alce" ? ` (${d.elegida.variante})` : ""}`).join("; ")}.`);
   return r2;
+}
+/** Corte manual: no tiene máquinas. Se optimizan cortadores (propios en nómina o terceros por jornal), tamaño de cuadrilla y jefe/monitor de calidad. */
+function decidirCorteManual(e: EntradaProyecto, m: ModeloInput, fixed: Record<string, string>, base: ResultadoModelo, costoLabor: (r: ResultadoModelo, fid: string, labor: string) => number): DecisionLabor | null {
+  const frente = m.frentes.find(f => f.modalidad === "Manual" && (m.cargos.find(c => c.id === "C5")?.personasPorFrente[f.id] ?? 0) > 0); if (!frente) return null;
+  const p = m.periodo; const ing = m.ingenios.find(i => i.nombre === frente.ingenio)!;
+  const tarifaIngenio = tarifaLabor(ing, "Corte manual", frente.modalidad, m.distancias.find(d => d.frenteId === frente.id)?.km ?? 0);
+  const toneladas = frente.tDia * p.diasConCaña; const costoActual = costoLabor(base, frente.id, "Corte manual");
+  const c5 = m.cargos.find(c => c.id === "C5")!; const cortadores = c5.personasPorFrente[frente.id] ?? 0;
+  const opciones: OpcionLabor[] = [];
+  for (const porJefe of [CUADRILLA_BASE, 15, 20]) for (const prov of ["Propio", "Tercero"] as const) for (const jefe of ["Propio", "Tercero"] as const) {
+    const jefes = Math.ceil(cortadores / porJefe);
+    const m2 = clonarModelo(m);
+    for (const [id, prov2] of [["C5", prov], ["C4", jefe], ["C12", jefe]] as const) {
+      const c = m2.cargos.find(x => x.id === id)!; c.propietario = prov2; if (prov2 === "Tercero") c.salarioBase = salarioParaJornal(c, p, jornalDe(c, e), p.diasConCaña);
+    }
+    m2.cargos.find(x => x.id === "C4")!.personasPorFrente[frente.id] = jefes;
+    const costo = costoLabor(evaluarModelo(m2, fixed), frente.id, "Corte manual"); const copT = toneladas > 0 ? costo / toneladas : Infinity;
+    const variante = `${prov === "Propio" ? "cortadores propios" : "cortadores terceros por jornal"} · ${porJefe} por jefe (${jefes} jefes) · ${jefe === "Propio" ? "jefe y monitor propios" : "jefe y monitor terceros por jornal"}`;
+    opciones.push({ id: `MANO|${variante}`, paqueteId: "MANO", paquete: "Corte manual a mano (cuadrillas)", variante, componentes: "cortadores + jefe de cuadrilla + monitor de calidad; sin máquina",
+      equiposMM: costo / (1 + p.ggPct) / 1e6, personalMM: costo / 1e6, totalMM: costo / 1e6, copT, tarifaJusta: copT / Math.max(1e-9, 1 - p.metaMargen), cobertura: 1,
+      nota: `${cortadores} cortadores a 3,5 t por persona-día (${p.horasPorDia} h); ${prov === "Tercero" ? `jornal de 12 h ${cop(jornalDe(c5, e))} solo en días con caña` : `nómina completa (${p.diasPagados} días)`}.` });
+  }
+  opciones.sort((a, b) => a.totalMM - b.totalMM);
+  const elegida = opciones[0]; const segundo = opciones[1];
+  const ahorro = (costoActual - elegida.totalMM * 1e6) / 1e6;
+  return {
+    frenteId: frente.id, labor: "Corte manual", equipos: cortadores, tipos: "cortadores a mano", demandaTDia: frente.tDia, elegida, opciones,
+    asignadoActual: "MANO (propio, 10 por jefe)", tarifaIngenio, tarifaJusta: elegida.tarifaJusta, diferenciaIngenio: elegida.tarifaJusta - tarifaIngenio,
+    explicacion: [
+      `Mejor opción: ${elegida.variante}.`, `Cuesta ${cop(elegida.copT)} COP/t (${minMm(elegida.totalMM * 1e6)} en el periodo), ${cop(Math.max(0, segundo.copT - elegida.copT))} COP/t menos que la siguiente.`,
+      `Frente a la regla base (cortadores propios, 1 jefe por cada 10): ${ahorro >= -0.01 ? `ahorra ${minMm(ahorro)}` : `cuesta ${minMm(-ahorro)} más`}.`,
+      `Tarifa justa: ${cop(elegida.tarifaJusta)} COP/t; el ingenio paga ${cop(tarifaIngenio)} COP/t (${elegida.tarifaJusta > tarifaIngenio ? `falta ${cop(elegida.tarifaJusta - tarifaIngenio)}` : `sobra ${cop(tarifaIngenio - elegida.tarifaJusta)}`} COP/t).`,
+    ].join(" "),
+  };
 }
 /** Paquetes que quedaron asignados en el modelo generado. */
 function paquetesFijosDe(r: ResultadoProyecto) {
@@ -665,7 +716,9 @@ export function decidirLabores(e: EntradaProyecto, m: ModeloInput, fixed: Record
   };
   const base = evaluarModelo(m, fixed);
   for (const labor of LABORES_DECISION) {
-    const eqs = m.equipos.filter(x => x.labor === labor && x.unidades > 0); if (!eqs.length) continue;
+    const eqs = m.equipos.filter(x => x.labor === labor && x.unidades > 0);
+    if (labor === "Corte manual") { const d = decidirCorteManual(e, m, fixed, base, costoLabor); if (d) out.push(d); continue; }
+    if (!eqs.length) continue;
     const frente = m.frentes.find(f => f.id === eqs[0].frenteId)!;
     const ing = m.ingenios.find(i => i.nombre === frente.ingenio)!;
     const tarifaIngenio = tarifaLabor(ing, labor, frente.modalidad, m.distancias.find(d => d.frenteId === frente.id)?.km ?? 0);

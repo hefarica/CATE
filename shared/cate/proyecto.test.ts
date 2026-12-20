@@ -31,6 +31,18 @@ describe("generador de proyecto CATE", () => {
     expect(viabilidad.estructura.guardavias[0].opciones.map(o => o.personas)).toEqual(expect.arrayContaining([5, 3]));
     expect(modelo.cargos.find(c => c.id === "C5")!.personasPorFrente.F1).toBeGreaterThan(0);
   });
+  it("el corte manual elige la cuadrilla de menor costo (terceros por jornal y jefe por cada 20) y la aplica al plan", () => {
+    const r = generarProyecto(entrada({ modalidad: "Manual", toneladasDia: 600, ingenioId: "MANUELITA", municipios: ["valle-palmira", "valle-candelaria"] }));
+    const d = r.viabilidad.estructura.decisiones.find(x => x.labor === "Corte manual")!;
+    expect(d.opciones).toHaveLength(12);
+    expect(d.elegida.totalMM).toBe(Math.min(...d.opciones.map(o => o.totalMM)));
+    expect(d.elegida.variante).toContain("cortadores terceros por jornal");
+    expect(d.elegida.variante).toContain("20 por jefe");
+    const c5 = r.modelo.cargos.find(c => c.id === "C5")!; const c4 = r.modelo.cargos.find(c => c.id === "C4")!;
+    expect(c5.propietario).toBe("Tercero");
+    expect(c4.personasPorFrente.F1).toBe(Math.ceil((c5.personasPorFrente.F1 ?? 0) / 20));
+    expect(d.tarifaJusta).toBeGreaterThan(0);
+  });
   it("respeta las cinco tarifas ingresadas en lugar de la base del ingenio", () => {
     const tarifas = { modo: "ingresar" as const, corte: 50123, cadeneo: 11234, alce: 12001, fleteFijo: 9000, fleteKm: 200 };
     const { modelo, viabilidad } = generarProyecto(entrada({ tarifas }));
