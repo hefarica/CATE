@@ -23,3 +23,12 @@ Docs: architecture.md, requirements.md.
 - `plan.ts`: `auditarPlanta()` (heurística: cuadrillas por grupo ≥ 5), `AUDITORIA_F1` (cifras del PDF) y `compararConAuditoria()`.
 - `probarModelo()`: revisiones «Planta F1/F3 sin doble conteo de grupos» y «Equilibrio F1 coherente con la auditoría (545,3 t/día)».
 - Rutas: `/` y `/nuevo` → NuevoProyecto; `/panel` → Home.
+
+## Nuevo proyecto: estructura mínima y tarifa rentable (20-dic-2026, pedido Héctor pasted_content_4)
+- Turno "12/24": 3 operadores por equipo, 2 trabajan 12 h/día y 1 descansa; factorHorasPersona 2/3 (MODELOS_TURNO en plan.ts). periodo.operadoresPorEquipo.
+- Operadores = equipos × operadores por equipo (C6,C7,C8,C9). Alzadores mecanizado = 1 por unidad de alce × turnos (regla V11).
+- Guardavías: mínimo 5, opción 3; propio (salario periodo) vs tercero (jornal 12 h × días con caña). proponerGuardavias elige el más barato (por defecto 3 terceros). jornalSugerido = (salario+auxilio)×1,5/30 ≈ 193.000.
+- tarifas.modo "rentable": resolverTarifasRentables → tarifa por labor = costo/(1−meta) repartido por costo de cada labor (4 labores); transporte repartido flete fijo/km.
+- Jornada ahora es advertencia, no bloquea veredicto. Tolerancia meta 1e-4.
+- Estructura en viabilidad.estructura; UI secciones "Estructura mínima del frente" y "Tarifa rentable por labor".
+- Prueba: 400 t/día mecanizado INCAUCA Cauca 12/24: 3 cosechadoras, 9 operadores (6 activos), 9 alce (27 op), 3 cadeneo, 3 transporte; 85 personas; margen 8,00 %; alce tarifa requerida 21.457 COP/t vs ingenio 10.831.

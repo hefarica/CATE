@@ -23,10 +23,12 @@ describe("generador de proyecto CATE", () => {
     expect(viabilidad.veredicto).toBe(viabilidad.kpis.margenPct >= viabilidad.metaMargen ? "VIABLE" : "NO VIABLE");
     expect(viabilidad.workflow).toHaveLength(10);
   });
-  it("600 t/día manual Palmira + Candelaria tiene dos municipios y guardavías 4 por municipio ×2 puestos ×turno", () => {
+  it("600 t/día manual Palmira + Candelaria tiene dos municipios y guardavías propuestos: mínimo 5, elegido 3 por menor costo", () => {
     const { modelo, viabilidad } = generarProyecto(entrada({ modalidad: "Manual", toneladasDia: 600, ingenioId: "MANUELITA", municipios: ["valle-palmira", "valle-candelaria"] }));
     expect(viabilidad.frente[0].municipios).toHaveLength(2);
-    expect(modelo.cargos.find(c => c.id === "C1")!.personasPorFrente.F1).toBe(8);
+    const c1 = modelo.cargos.find(c => c.id === "C1")!;
+    expect(c1.personasPorFrente.F1).toBe(3);
+    expect(viabilidad.estructura.guardavias[0].opciones.map(o => o.personas)).toEqual(expect.arrayContaining([5, 3]));
     expect(modelo.cargos.find(c => c.id === "C5")!.personasPorFrente.F1).toBeGreaterThan(0);
   });
   it("respeta las cinco tarifas ingresadas en lugar de la base del ingenio", () => {
@@ -159,5 +161,51 @@ describe("auditoría Frente 1 (doble conteo de grupos)", () => {
     expect(cmp.length).toBeGreaterThan(0);
     expect(cmp[0].tEquilibrioAuditoria).toBe(AUDITORIA_F1.tEquilibrioDia);
     expect(evaluarModelo(m).frentes.length).toBe(m.frentes.filter(f => f.tDia > 0).length);
+  });
+});
+
+
+describe("estructura mínima del frente y tarifa rentable", () => {
+  const base = (d: Partial<EntradaProyecto> = {}, det: Partial<import("./proyecto").DetalleProyecto> = {}) => generarProyecto({
+    nombre: "Frente mecanizado", modalidad: "Mecanizado", toneladasDia: 400, ingenioId: "INCAUCA",
+    municipios: ["cauca-miranda", "cauca-caloto"], tarifas: { modo: "rentable" }, metaMargen: .08, detalle: det, ...d,
+  });
+  it("rotación 12/24: 3 operadores por equipo, 2 activos por día, sin doble alerta de 84 h", () => {
+    const { modelo, viabilidad } = base({}, { turno: "12/24" });
+    const cosecha = viabilidad.estructura.operadores.find(o => o.labor === "Corte mecanico")!;
+    expect(cosecha.maquinas).toBeGreaterThanOrEqual(2);
+    expect(cosecha.operadores).toBe(cosecha.maquinas * 3);
+    expect(cosecha.activosPorDia).toBe(cosecha.maquinas * 2);
+    expect(modelo.periodo.factorHorasPersona).toBeCloseTo(2 / 3);
+    const c6 = modelo.cargos.find(c => c.id === "C6")!.personasPorFrente.F1;
+    expect(c6).toBe(cosecha.maquinas * 3);
+  });
+  it("2×12 usa 2 operadores por equipo y 3×8 usa 3", () => {
+    expect(base({}, { turno: "2x12" }).viabilidad.estructura.operadores[0].operadoresPorEquipo).toBe(2);
+    expect(base({}, { turno: "3x8" }).viabilidad.estructura.operadores[0].operadoresPorEquipo).toBe(3);
+  });
+  it("tarifa rentable deja el margen en la meta en cada frente, para las cuatro labores", () => {
+    const { viabilidad } = base();
+    expect(viabilidad.estructura.modoTarifa).toBe("rentable");
+    expect(viabilidad.kpis.margenPct).toBeCloseTo(.08, 3);
+    const filas = viabilidad.estructura.tarifasRentables;
+    expect(new Set(filas.map(f => f.labor)).size).toBe(4);
+    filas.forEach(f => { expect(f.tarifaRequerida).toBeGreaterThan(0); });
+  });
+  it("la tarifa de referencia del ingenio puede quedar por debajo de la requerida", () => {
+    const { viabilidad } = generarProyecto({ nombre: "Ref", modalidad: "Manual", toneladasDia: 250, ingenioId: "MANUELITA", municipios: ["valle-palmira"], tarifas: { modo: "calcular" }, metaMargen: .08, detalle: { turno: "3x8" } });
+    expect(viabilidad.estructura.modoTarifa).toBe("ingenio");
+    expect(viabilidad.estructura.tarifasRentables).toHaveLength(0);
+  });
+  it("guardavía tercero por jornal paga solo días con caña; propio paga el periodo", () => {
+    const { viabilidad, modelo } = base({}, { guardaviasPorFrente: { F1: 3 }, diasOperacion: 30, diasPagados: 30, diasConCaña: 25 });
+    const g = viabilidad.estructura.guardavias[0];
+    const ter = g.opciones.find(o => o.proveedor === "Tercero" && o.personas === 3)!;
+    const pro = g.opciones.find(o => o.proveedor === "Propio" && o.personas === 3)!;
+    expect(ter.diasPagados).toBe(25);
+    expect(pro.diasPagados).toBe(modelo.periodo.diasPagados);
+    expect(pro.diasPagados).toBeGreaterThan(ter.diasPagados);
+    expect(ter.costoPorPersona).toBeCloseTo(g.jornal12h * 25, 0);
+    expect(g.forzado).toBe(true);
   });
 });

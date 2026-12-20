@@ -1225,3 +1225,58 @@ export function compararConAuditoria(
       };
     });
 }
+
+/* -------------------- Modelos de turno y operadores -------------------- */
+export interface ModeloTurno {
+  id: TurnoModelo;
+  label: string;
+  turnos: number;
+  horasTurno: number;
+  horasPorDia: number;
+  operadoresPorEquipo: number;
+  factorHorasPersona: number;
+  diasTrabajoPorPersona: number;
+  descripcion: string;
+}
+type TurnoModelo = "2x12" | "3x8" | "12/24";
+export const MODELOS_TURNO: Record<TurnoModelo, ModeloTurno> = {
+  "2x12": { id: "2x12", label: "2 × 12 h", turnos: 2, horasTurno: 12, horasPorDia: 12, operadoresPorEquipo: 2, factorHorasPersona: 1, diasTrabajoPorPersona: 7, descripcion: "Dos operadores por equipo; cada uno trabaja todos los días 12 h (84 h/semana, requiere análisis de jornada)." },
+  "3x8": { id: "3x8", label: "3 × 8 h", turnos: 3, horasTurno: 8, horasPorDia: 8, operadoresPorEquipo: 3, factorHorasPersona: 1, diasTrabajoPorPersona: 7, descripcion: "Tres operadores por equipo, un turno de 8 h cada uno." },
+  "12/24": { id: "12/24", label: "Rotación 12/24", turnos: 2, horasTurno: 12, horasPorDia: 12, operadoresPorEquipo: 3, factorHorasPersona: 2 / 3, diasTrabajoPorPersona: 7 * 2 / 3, descripcion: "Tres operadores por equipo; dos trabajan 12 h por día y uno descansa (≈ 56 h/semana por persona)." },
+};
+export function modeloTurno(t: string | undefined): ModeloTurno {
+  return MODELOS_TURNO[(t as TurnoModelo) in MODELOS_TURNO ? (t as TurnoModelo) : "2x12"];
+}
+/** Operadores del periodo según el modelo: equipos × operadores por equipo; horas por máquina y por operador. */
+export function planeacionOperadores(maquinas: number, turno: string | undefined, dias: number) {
+  const mt = modeloTurno(turno);
+  return {
+    modelo: mt.id,
+    maquinas,
+    operadoresPorEquipo: mt.operadoresPorEquipo,
+    operadores: maquinas * mt.operadoresPorEquipo,
+    operadoresActivosPorDia: maquinas * mt.turnos,
+    horasPorMaquinaDia: mt.turnos * mt.horasTurno,
+    horasPorMaquinaPeriodo: mt.turnos * mt.horasTurno * Math.max(0, dias),
+    horasPorOperadorPeriodo: mt.horasTurno * Math.max(0, dias) * mt.factorHorasPersona,
+    horasSemanalesPorOperador: mt.horasTurno * mt.factorHorasPersona * 7,
+    diasActivosPorOperador: Math.max(0, dias) * mt.factorHorasPersona,
+  };
+}
+/** Resuelve la rotación de operadores según la demanda y el rendimiento efectivo. */
+export function dimensionarOperacion(demandaTDia: number, rendTH: number, p: { diasConCaña: number; factorUso: number; disponibilidadMecanica: number; eficienciaOperacional: number }, turno: string | undefined) {
+  const mt = modeloTurno(turno);
+  const rendEfectivo = rendTH * p.factorUso * p.disponibilidadMecanica * p.eficienciaOperacional;
+  const tPorMaquinaDia = rendEfectivo * mt.horasPorDia;
+  const maquinas = demandaTDia > 0 ? Math.max(1, Math.ceil(demandaTDia / Math.max(1e-6, tPorMaquinaDia))) : 0;
+  const horasMaquinaDia = rendEfectivo > 0 ? demandaTDia / (rendEfectivo * Math.max(1, maquinas)) : 0;
+  return {
+    turno: mt.id, rendEfectivo, tPorMaquinaDia, maquinas,
+    horasPorMaquinaDia: horasMaquinaDia,
+    horasPorMaquinaPeriodo: horasMaquinaDia * p.diasConCaña,
+    capacidadInstaladaTDia: maquinas * tPorMaquinaDia,
+    operadores: maquinas * mt.operadoresPorEquipo,
+    operadoresActivosPorDia: maquinas * mt.turnos,
+    descripcion: mt.descripcion,
+  };
+}

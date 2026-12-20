@@ -392,11 +392,11 @@ function evaluarFrente(f: Frente, input: ModeloInput, cc: Record<string, CostoCa
   const margen = ingreso - costo;
 
   const alertas: string[] = [];
-  const horasSemana = (personas * p.diasOperacion * p.horasPorDia) / (p.diasOperacion / 7);
+  const horasSemana = (personas * p.diasOperacion * p.horasPorDia * (p.factorHorasPersona ?? 1)) / (p.diasOperacion / 7);
   if (personas > 0 && horasSemana / Math.max(1, personas) > p.jornadaMaxSemanal) {
     alertas.push(`Jornada: ${(horasSemana / personas).toFixed(1)} h/sem por persona supera el máximo legal (${p.jornadaMaxSemanal} h).`);
   }
-  const horasExtraEstimadas = personas * p.diasOperacion * Math.min(p.maxHorasExtraDia, Math.max(0, p.horasPorDia - 8));
+  const horasExtraEstimadas = personas * p.diasOperacion * Math.min(p.maxHorasExtraDia, Math.max(0, p.horasPorDia - 8)) * (p.factorHorasPersona ?? 1);
   if (margen < 0) alertas.push("El frente opera con pérdida: margen negativo en el periodo.");
   if (margen < ingreso * p.metaMargen && margen >= 0) alertas.push(`Margen por debajo de la rentabilidad mínima (${(p.metaMargen * 100).toFixed(1)} %).`);
   const coberturaOk = eqsF.filter(e => e.hMes > 0).every(e => e.cobertura >= p.coberturaMin);

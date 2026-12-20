@@ -4,7 +4,8 @@
  */
 
 export type Modalidad = "Manual" | "Mecanizado" | "Inactivo";
-export type Turno = "2x12" | "3x8";
+/** 2x12: dos turnos de 12 h; 3x8: tres de 8 h; 12/24: rotación 12 h, 3 operadores por equipo, 2 trabajan y 1 descansa. */
+export type Turno = "2x12" | "3x8" | "12/24";
 export type Labor =
   | "Corte manual"
   | "Corte mecanico"
@@ -29,6 +30,10 @@ export interface Periodo {
   /** Horas por turno (12 para 2x12, 8 para 3x8). */
   horasPorDia: number;
   turno: Turno;
+  /** Fracción de horas efectivas por persona en el periodo (2/3 en rotación 12/24). */
+  factorHorasPersona?: number;
+  /** Operadores por equipo según el modelo de turno (2, 3 o 3 en rotación). */
+  operadoresPorEquipo?: number;
   smmlv: number;
   auxilioTransporte: number;
   jornadaMaxSemanal: number;

@@ -6,14 +6,14 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 
-type CampoNumero = Exclude<keyof Periodo, "nombre" | "turno" | "liberarNominaOperadores">;
+type CampoNumero = Exclude<keyof Periodo, "factorHorasPersona" | "operadoresPorEquipo" | "nombre" | "turno" | "liberarNominaOperadores">;
 
 export default function ConfigPeriodo() {
   const { modelo, setModelo, resultado } = useModelo();
   const p = modelo.periodo;
   const editar = (campo: "nombre", valor: string) => setModelo(prev => ({ ...prev, periodo: { ...prev.periodo, [campo]: valor } }));
   const numero = (campo: CampoNumero) => (valor: number) => setModelo(prev => ({ ...prev, periodo: { ...prev.periodo, [campo]: valor } }));
-  const turno = (valor: Turno) => setModelo(prev => ({ ...prev, periodo: { ...prev.periodo, turno: valor, horasPorDia: valor === "2x12" ? 12 : 8 } }));
+  const turno = (valor: Turno) => setModelo(prev => ({ ...prev, periodo: { ...prev.periodo, turno: valor, horasPorDia: valor === "3x8" ? 8 : 12, factorHorasPersona: valor === "12/24" ? 2 / 3 : 1, operadoresPorEquipo: valor === "2x12" ? 2 : 3 } }));
   const liberar = (valor: boolean) => setModelo(prev => ({ ...prev, periodo: { ...prev.periodo, liberarNominaOperadores: valor } }));
   const grupo = (titulo: string, campos: { k: CampoNumero; l: string; ayuda?: string; sufijo?: string; step?: number }[]) => (
     <Seccion titulo={titulo}><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -28,7 +28,7 @@ export default function ConfigPeriodo() {
       <div className="flex flex-col gap-4 rounded-md border border-border bg-card p-4 md:flex-row md:items-end">
         <label className="flex-1"><span className="placa text-muted-foreground">Nombre del periodo</span><Input className="mt-1" value={p.nombre} onChange={e => editar("nombre", e.target.value)} /></label>
         <label className="w-full md:w-64"><span className="placa text-muted-foreground">Días de operación</span><Select value={String(dias)} onValueChange={v => numero("diasOperacion")(Number(v))}><SelectTrigger className="mt-1 w-full"><SelectValue /></SelectTrigger><SelectContent>{[25, 30].map(v => <SelectItem key={v} value={String(v)}>{v} días · sin mes calendario</SelectItem>)}</SelectContent></Select></label>
-        <label className="w-full md:w-64"><span className="placa text-muted-foreground">Turno de operación</span><Select value={p.turno} onValueChange={v => turno(v as Turno)}><SelectTrigger className="mt-1 w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="2x12">2 × 12 h · 12 h/día</SelectItem><SelectItem value="3x8">3 × 8 h · 8 h/día</SelectItem></SelectContent></Select></label>
+        <label className="w-full md:w-64"><span className="placa text-muted-foreground">Turno de operación</span><Select value={p.turno} onValueChange={v => turno(v as Turno)}><SelectTrigger className="mt-1 w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="2x12">2 × 12 h · 12 h/día</SelectItem><SelectItem value="3x8">3 × 8 h · 8 h/día</SelectItem><SelectItem value="12/24">Rotación 12/24 · 3 operadores por equipo</SelectItem></SelectContent></Select></label>
       </div>
       <div className="grid gap-3 md:grid-cols-3">
         <Kpi etiqueta="Costo total del periodo" valor={mm(resultado.total.costo)} unidad="MM COP" />
