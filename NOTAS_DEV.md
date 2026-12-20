@@ -36,3 +36,8 @@ Docs: architecture.md, requirements.md.
 ## Idempotencia del generador (20-dic-2026)
 - Sin detalle.turno, generarProyecto simula 12/24, 2x12 y 3x8 y devuelve el de menor costo; estructura.turnoAuto y turnoJustificacion informan la elección. Restablecer los valores por defecto da exactamente el mismo modelo (pruebas "idempotencia e isomorfismo").
 - scripts/simulacion_escenarios.ts: simulación 300/400/600 + tope de alce (movido a la habilidad cate-crm-generador-frente-rentable).
+
+## Mejor opción por labor (20-dic-2026, feedback Héctor)
+- decidirLabores(e, m, fixed): por labor prueba P1–P10 con el motor completo (evaluarModelo) y lee el costo de esa labor; alce además varía alzadores por unidad {V11=mt.turnos, 2, 1, 0} × {propio nómina, tercero jornal 12 h} (80 opciones). Propuesta = menor costo con ≥1 alzador por unidad; "sin alzador" queda como escenarioSinAlzador a validar.
+- tarifaJusta = costo labor ÷ (1−meta), solo costo propio de la labor; la tarifa a cobrar (resolverTarifasRentables) suma fijos compartidos.
+- estructura.decisiones; UI "Mejor opción por labor" + columna "Tarifa justa" en la tabla rentable. Pruebas: 10 paquetes por labor, elegida = mínimo, decisiones iguales con turno auto o explícito.
