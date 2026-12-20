@@ -41,3 +41,8 @@ Docs: architecture.md, requirements.md.
 - decidirLabores(e, m, fixed): por labor prueba P1–P10 con el motor completo (evaluarModelo) y lee el costo de esa labor; alce además varía alzadores por unidad {V11=mt.turnos, 2, 1, 0} × {propio nómina, tercero jornal 12 h} (80 opciones). Propuesta = menor costo con ≥1 alzador por unidad; "sin alzador" queda como escenarioSinAlzador a validar.
 - tarifaJusta = costo labor ÷ (1−meta), solo costo propio de la labor; la tarifa a cobrar (resolverTarifasRentables) suma fijos compartidos.
 - estructura.decisiones; UI "Mejor opción por labor" + columna "Tarifa justa" en la tabla rentable. Pruebas: 10 paquetes por labor, elegida = mínimo, decisiones iguales con turno auto o explícito.
+
+## Corrección 20-dic-2026 (Héctor): alzador vs recogedores
+- Alzador (C2) = operador que va manejando la alzadora: 1 por máquina y turno activo, OBLIGATORIO; propio o puesto por el tercero que alquila (solo paquetes con operador del tercero).
+- Recogedores (C16 "Recogedor de caña", salario de referencia = C5 cortador manual): personas a pie detrás de la máquina; base 3 por máquina y turno (RECOGEDORES_BASE); variantes 3/2/1/0 × propio/tercero por jornal.
+- Se eliminó la variante "sin alzador". adoptarDecisiones(): el plan adopta la mejor opción por labor (paquete + personal de alce); el paquete forzado por el usuario manda.

@@ -241,13 +241,14 @@ describe("mejor opción por labor y tarifa justa", () => {
     expect(d.map(x => x.labor)).toEqual(["Corte mecanico", "Alce", "Cadeneo", "Transporte"]);
     for (const x of d) {
       expect(new Set(x.opciones.map(o => o.paqueteId)).size).toBe(10);
-      const validas = x.opciones.filter(o => !o.variante.startsWith("sin alzador"));
-      expect(x.elegida.totalMM).toBe(Math.min(...validas.map(o => o.totalMM)));
+      expect(x.elegida.totalMM).toBe(Math.min(...x.opciones.map(o => o.totalMM)));
       expect(x.tarifaJusta).toBeCloseTo(x.elegida.copT / (1 - 0.08), 6);
     }
     const alce = d.find(x => x.labor === "Alce")!;
-    expect(alce.opciones.length).toBe(80); // 10 paquetes × 4 cantidades × propio/tercero
-    expect(alce.escenarioSinAlzador!.totalMM).toBeLessThanOrEqual(alce.elegida.totalMM);
+    expect(alce.opciones.length).toBe(140); // 10 paquetes × (alzador propio: 7 variantes + alzador del tercero: 7)
+    expect(alce.opciones.some(o => /sin alzador|0 alzadores/.test(o.variante))).toBe(false);
+    const sinRec = alce.escenarioSinRecogedores ?? (alce.elegida.variante.includes("sin recogedores") ? alce.elegida : undefined);
+    expect(sinRec?.variante).toContain("sin recogedores");
   });
   it("sin detalle de turno las decisiones son las mismas que con el turno elegido", () => {
     const auto = generarProyecto(entrada({ tarifas: { modo: "rentable" } }));

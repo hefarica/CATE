@@ -151,16 +151,16 @@ export function generarProyecto(e: EntradaProyecto): ResultadoProyecto {
   const n = normalizar(e);
   // Sin turno explícito el motor prueba los tres modelos y se queda con el de menor costo
   // (isomorfismo: pedirlo o no, el plan completo es el mismo).
-  if (n.detalle?.turno) { const r = configurarProyecto(n); r.viabilidad.estructura.decisiones = decidirLabores(n, r.modelo, paquetesFijosDe(r)); return r; }
+  if (n.detalle?.turno) { const r = configurarProyecto(n); return adoptarDecisiones(n, r); }
   const cands = (["12/24", "2x12", "3x8"] as const).map(turno => ({ turno, r: configurarProyecto({ ...n, detalle: { ...n.detalle, turno } }) }));
   cands.sort((a, b) => a.r.viabilidad.kpis.costo - b.r.viabilidad.kpis.costo || (a.turno === "12/24" ? -1 : b.turno === "12/24" ? 1 : 0));
-  const best = cands[0].r;
-  best.viabilidad.estructura.decisiones = decidirLabores(n, best.modelo, paquetesFijosDe(best));
+  const best = adoptarDecisiones(n, cands[0].r);
   best.viabilidad.estructura.turnoAuto = true;
   best.viabilidad.estructura.turnoJustificacion = `Turno elegido automáticamente: ${cands[0].turno}, el de menor costo entre 12/24, 2x12 y 3x8 (${cands.map(c => `${c.turno} ${minMm(c.r.viabilidad.kpis.costo)}`).join(", ")}).`;
   return best;
 }
-function configurarProyecto(e: EntradaProyecto): ResultadoProyecto {
+interface AplicarDecisiones { paquetes: Record<string, string>; personas?: Record<string, number>; recogProv?: "Propio" | "Tercero"; recogJornal?: number }
+function configurarProyecto(e: EntradaProyecto, aplicar?: AplicarDecisiones): ResultadoProyecto {
   const p = periodoDetalle(e);
   const m = modeloBase();
   const templates = m.equipos;
@@ -249,7 +249,10 @@ function configurarProyecto(e: EntradaProyecto): ResultadoProyecto {
     }
     // Manual: 6 t por alzador-día. Mecanizado: 1 alzador de caña por alzadora/vagón de alce (regla V11).
     const alceUnits = eqs.filter(e => e.labor === "Alce").reduce((s, e) => s + e.unidades, 0);
-    add("C2", personas.C2 ?? (modalidad === "Mecanizado" ? shifts * alceUnits : shifts * Math.ceil(tDia / 6)));
+    // C2 = alzador: operador que va manejando la alzadora (1 por máquina y turno activo). C16 = recogedores a pie detrás de la máquina.
+    add("C2", aplicar?.personas?.C2 ?? personas.C2 ?? (modalidad === "Mecanizado" ? shifts * alceUnits : shifts * Math.ceil(tDia / 6)));
+    add("C16", aplicar?.personas?.C16 ?? personas.C16 ?? (modalidad === "Mecanizado" ? RECOGEDORES_BASE * shifts * alceUnits : 0));
+    if (aplicar?.recogProv) { const c16 = m.cargos.find(c => c.id === "C16")!; c16.propietario = aplicar.recogProv; if (aplicar.recogProv === "Tercero") c16.salarioBase = salarioParaJornal(c16, p, aplicar.recogJornal ?? jornalDe(c16, e), p.diasConCaña); }
     // Operadores = equipos × operadores por equipo del modelo de turno (rotación 12/24: 3 por máquina).
     add("C7", personas.C7 ?? mt.operadoresPorEquipo * eqs.filter(e => e.labor === "Cadeneo").reduce((s, e) => s + e.unidades, 0));
     add("C8", personas.C8 ?? mt.operadoresPorEquipo * eqs.filter(e => e.tipo.startsWith("Vagón")).reduce((s, e) => s + e.unidades, 0));
@@ -275,14 +278,17 @@ function configurarProyecto(e: EntradaProyecto): ResultadoProyecto {
     m.mix.push(...eqs.map(eq => {
       const tipoBase = eq.tipo.split(" · ")[0];
       const template = mixTemplates.find(x => templates.find(t => t.id === x.equipoId)?.tipo === tipoBase);
-      return { equipoId: eq.id, modoMaquina: "Propio" as const, modoOperador: "Propio" as const, modoMtto: "Propio" as const, dieselIncluido: false, operadorPropioH: template?.operadorPropioH ?? 17089, operadorTerceroH: template?.operadorTerceroH ?? 19320, ...det.mixOverrides?.[tipoBase] };
+      const paqDec = aplicar?.paquetes[eq.labor] ? paqueteById(aplicar.paquetes[eq.labor]) : null;
+      return paqDec
+        ? { equipoId: eq.id, modoMaquina: paqDec.maquina, modoOperador: paqDec.operador, modoMtto: paqDec.mtto, dieselIncluido: paqDec.dieselIncluido, operadorPropioH: template?.operadorPropioH ?? 17089, operadorTerceroH: template?.operadorTerceroH ?? 19320 }
+        : { equipoId: eq.id, modoMaquina: "Propio" as const, modoOperador: "Propio" as const, modoMtto: "Propio" as const, dieselIncluido: false, operadorPropioH: template?.operadorPropioH ?? 17089, operadorTerceroH: template?.operadorTerceroH ?? 19320, ...det.mixOverrides?.[tipoBase] };
     }));
   }
   m.cargos.forEach(c => { if (det.salarios?.[c.id] !== undefined) c.salarioBase = det.salarios[c.id]; });
   aplicarGuardavias(e, m);
   const antes = evaluarModelo(m);
   const fixed: Record<string, string> = {};
-  m.equipos.forEach(eq => { const pid = det.paqueteForzado && det.paqueteForzado !== "auto" ? det.paqueteForzado : optimizar(m).equipos.find(o => o.equipoId === eq.id)?.paqueteOptimo ?? "P1"; fixed[eq.id] = pid; const pq = paqueteById(pid); const mix = m.mix.find(x => x.equipoId === eq.id)!; Object.assign(mix, { modoMaquina: pq.maquina, modoOperador: pq.operador, modoMtto: pq.mtto, dieselIncluido: pq.dieselIncluido }); });
+  m.equipos.forEach(eq => { const pid = aplicar?.paquetes[eq.labor] ?? (det.paqueteForzado && det.paqueteForzado !== "auto" ? det.paqueteForzado : optimizar(m).equipos.find(o => o.equipoId === eq.id)?.paqueteOptimo ?? "P1"); fixed[eq.id] = pid; const pq = paqueteById(pid); const mix = m.mix.find(x => x.equipoId === eq.id)!; Object.assign(mix, { modoMaquina: pq.maquina, modoOperador: pq.operador, modoMtto: pq.mtto, dieselIncluido: pq.dieselIncluido }); });
   let rentables: FilaTarifaRentable[] = [];
   if (e.tarifas.modo === "rentable") rentables = resolverTarifasRentables(m, evaluarModelo(m, fixed));
   const out = evaluarViabilidad(e, m, frentes, basePorFrente, fixed, rentables, [...supuestos, ...(det.supuestosExtra ?? [])], [], { margenPorFrente: det.margenPorFrente ?? {}, hectareasDisponibles: det.hectareasDisponibles, llegada06: det.llegada06, horasEsperaIngenio: det.horasEsperaIngenio });
@@ -329,7 +335,7 @@ function evaluarViabilidad(e: EntradaProyecto, m: ModeloInput, frentes: Viabilid
       for (const c of m.cargos) { const n = c.personasPorFrente[f.id]; if (n > 0) person[c.id] = n; }
       const scale = shifts / mtBase.turnos;
       const scaleEq = mt.operadoresPorEquipo / mtBase.operadoresPorEquipo;
-      for (const c of sim.cargos) { const n = c.personasPorFrente[f.id] ?? 0; if (c.id === "C11" || c.id === "C12" || c.id === "C1" || c.id === "C13" || c.id === "C14" || c.id === "C15") c.personasPorFrente[f.id] = n; else if (["C7", "C8", "C9", "C6"].includes(c.id)) c.personasPorFrente[f.id] = Math.ceil(n * scaleEq); else if (["C5", "C2", "C10"].includes(c.id)) c.personasPorFrente[f.id] = Math.ceil(n * scale); }
+      for (const c of sim.cargos) { const n = c.personasPorFrente[f.id] ?? 0; if (c.id === "C11" || c.id === "C12" || c.id === "C1" || c.id === "C13" || c.id === "C14" || c.id === "C15") c.personasPorFrente[f.id] = n; else if (["C7", "C8", "C9", "C6"].includes(c.id)) c.personasPorFrente[f.id] = Math.ceil(n * scaleEq); else if (["C5", "C2", "C10", "C16"].includes(c.id)) c.personasPorFrente[f.id] = Math.ceil(n * scale); }
       const first = sim.cargos.reduce((s, c) => s + c.personasPorFrente[f.id], 0);
       for (const c of sim.cargos) if (c.id === "C11") c.personasPorFrente[f.id] = Math.max(1, Math.ceil((first - c.personasPorFrente[f.id]) / 50));
     }
@@ -399,8 +405,8 @@ export interface DecisionLabor {
   frenteId: string; labor: string; equipos: number; tipos: string; demandaTDia: number;
   elegida: OpcionLabor; opciones: OpcionLabor[]; asignadoActual: string;
   tarifaIngenio: number; tarifaJusta: number; diferenciaIngenio: number; explicacion: string;
-  /** Solo alce: ahorro de operar sin alzador (descarga directa), a validar en campo. */
-  escenarioSinAlzador?: OpcionLabor;
+  /** Solo alce: variante con la máquina sin recogedores a pie, a validar en campo. */
+  escenarioSinRecogedores?: OpcionLabor;
 }
 export interface OpcionGuardavia { personas: number; proveedor: "Propio" | "Tercero"; diasPagados: number; costoPorPersona: number; costoMM: number }
 export interface Estructura {
@@ -414,6 +420,8 @@ export interface Estructura {
   ingresoRequerido: number;
 }
 const GUARD_MIN = 5;
+/** Recogedores por unidad de alce (supuesto de Héctor: 3 por máquina; el optimizador prueba 2, 1 y 0). */
+export const RECOGEDORES_BASE = 3;
 /** Costo mensual de un cargo como función lineal del salario base (para fijar el jornal tercero). */
 function costoLineal(c: Cargo, p: Periodo, propietario: "Propio" | "Tercero") {
   const a = costoCargo({ ...c, propietario, salarioBase: 0 }, p).totalMes;
@@ -616,6 +624,29 @@ function descripcionPaquete(pq: PaqueteDef) {
     pq.mtto === "Propio" ? "mtto propio" : pq.mtto === "Tercero alquilante" ? "mtto del tercero" : "mtto por rutina tercero",
     pq.dieselIncluido ? "diésel incluido" : "diésel propio"].join(" + ");
 }
+/** El plan adopta la mejor opción de cada labor: paquete y personal de alce (alzador del tercero, recogedores). */
+function adoptarDecisiones(e: EntradaProyecto, r: ResultadoProyecto): ResultadoProyecto {
+  const decisiones = decidirLabores(e, r.modelo, paquetesFijosDe(r));
+  const forzado = !!e.detalle?.paqueteForzado && e.detalle.paqueteForzado !== "auto"; // el usuario manda sobre el optimizador
+  const aplicar: AplicarDecisiones = { paquetes: {} };
+  if (forzado) return { ...r, viabilidad: { ...r.viabilidad, estructura: { ...r.viabilidad.estructura, decisiones } } };
+  for (const d of decisiones) {
+    aplicar.paquetes[d.labor] = d.elegida.paqueteId;
+    if (d.labor === "Alce") {
+      const terceroIncluido = paqueteById(d.elegida.paqueteId).operador !== "Propio";
+      const v = d.elegida.variante; const m = /(\d+) recogedor/.exec(v); const nRec = v.includes("sin recogedores") ? 0 : Number(m?.[1] ?? RECOGEDORES_BASE);
+      const mt = modeloTurno(r.modelo.periodo.turno); const units = r.modelo.equipos.filter(x => x.labor === "Alce").reduce((s, x) => s + x.unidades, 0);
+      aplicar.personas = { C2: v.includes("alzador del tercero") && terceroIncluido ? 0 : mt.turnos * units, C16: nRec * units * mt.turnos };
+      if (v.includes("terceros por jornal")) { aplicar.recogProv = "Tercero"; aplicar.recogJornal = jornalDe(r.modelo.cargos.find(c => c.id === "C16")!, e); }
+    }
+  }
+  const r2 = configurarProyecto(e, aplicar);
+  r2.viabilidad.estructura.decisiones = decisiones;
+  r2.viabilidad.estructura.turnoAuto = r.viabilidad.estructura.turnoAuto;
+  r2.viabilidad.estructura.turnoJustificacion = r.viabilidad.estructura.turnoJustificacion;
+  r2.viabilidad.advertencias.unshift(`Estructura adoptada por labor (mejor opción del paquete completo): ${decisiones.map(d => `${d.labor} ${d.elegida.paqueteId}${d.labor === "Alce" ? ` (${d.elegida.variante})` : ""}`).join("; ")}.`);
+  return r2;
+}
 /** Paquetes que quedaron asignados en el modelo generado. */
 function paquetesFijosDe(r: ResultadoProyecto) {
   return Object.fromEntries(r.viabilidad.equipos.map(e => [e.equipoId, e.paqueteOptimo]));
@@ -640,47 +671,67 @@ export function decidirLabores(e: EntradaProyecto, m: ModeloInput, fixed: Record
     const tarifaIngenio = tarifaLabor(ing, labor, frente.modalidad, m.distancias.find(d => d.frenteId === frente.id)?.km ?? 0);
     const toneladas = frente.tDia * p.diasConCaña;
     const costoActual = costoLabor(base, frente.id, labor);
-    type Variante = { label: string; nota: string; c2?: number; c2Propio?: boolean; jornal?: number };
+    type Variante = { label: string; nota: string; alzador: "Propio" | "Tercero"; recog: number; recogProv: "Propio" | "Tercero"; jornalC2: number; jornalC16: number };
     const variantes: Variante[] = [];
     if (labor === "Alce") {
-      const c = m.cargos.find(x => x.id === "C2")!; const units = eqs.reduce((s, x) => s + x.unidades, 0);
-      const jornal = jornalDe(c, e);
-      const notaSin = "Solo si el equipo descarga sin apoyo humano; validar en campo.";
-      for (const [por, label] of [[mt.turnos, `regla V11 (${mt.turnos} alzadores por unidad)`], [2, "2 alzadores por unidad"], [1, "1 alzador por unidad"], [0, "sin alzador (descarga directa)"]] as [number, string][]) {
-        variantes.push({ label: `${label} · propio`, nota: por === 0 ? notaSin : `Alzadores de caña propios en nómina completa (${p.diasPagados} días).`, c2: por * units, c2Propio: true, jornal });
-        variantes.push({ label: `${label} · tercero por jornal`, nota: por === 0 ? notaSin : `Jornal de 12 h ${jornal} × ${p.diasConCaña} días con caña; no se paga en días sin caña.`, c2: por * units, c2Propio: false, jornal });
+      const c2 = m.cargos.find(x => x.id === "C2")!; const c16 = m.cargos.find(x => x.id === "C16")!;
+      const units = eqs.reduce((s, x) => s + x.unidades, 0);
+      // El alzador es el operador que va manejando la alzadora: 1 por máquina y turno activo, siempre obligatorio.
+      const alzadores = mt.turnos * units;
+      const jc2 = jornalDe(c2, e); const jc16 = jornalDe(c16, e);
+      const porJornal = (j: number) => `Jornal de 12 h ${cop(j)} × ${p.diasConCaña} días con caña; no se paga en días sin caña.`;
+      for (const alzador of ["Propio", "Tercero"] as const) for (const recog of [RECOGEDORES_BASE, 2, 1, 0]) for (const recogProv of ["Propio", "Tercero"] as const) {
+        if (recog === 0 && recogProv === "Tercero") continue; // sin recogedores no hay proveedor que comparar
+        const recogTexto = recog === 0 ? "sin recogedores (solo la máquina)" : `${recog} recogedor${recog === 1 ? "" : "es"} a pie por máquina · ${recogProv === "Propio" ? "propios" : "terceros por jornal"}`;
+        variantes.push({
+          label: `alzador ${alzador === "Propio" ? "propio" : "del tercero"} · ${recogTexto}`, alzador, recog, recogProv, jornalC2: jc2, jornalC16: jc16,
+          nota: `${alzador === "Propio" ? `Alzador propio en nómina completa (${p.diasPagados} días).` : `Alzador puesto por el tercero que alquila la alzadora (solo paquetes con operador del tercero).`} ${recog === 0 ? "Máquina sin apoyo a pie: validar que la alzadora recupere todo sin recogedores." : recogProv === "Propio" ? `Recogedores propios en nómina completa.` : `Recogedores terceros: ${porJornal(jc16)}`}`,
+        });
       }
-    } else variantes.push({ label: "operadores del paquete", nota: "Los operadores van dentro del paquete (propio, por hora o incluidos)." });
+    } else variantes.push({ label: "operadores del paquete", nota: "Los operadores van dentro del paquete (propio, por hora o incluidos).", alzador: "Propio", recog: 0, recogProv: "Propio", jornalC2: 0, jornalC16: 0 });
     const opciones: OpcionLabor[] = [];
     for (const pq of PAQUETES) for (const v of variantes) {
+      const terceroIncluido = pq.operador !== "Propio";
       const m2 = clonarModelo(m); const ids = new Set(eqs.map(eq => eq.id));
       m2.mix.forEach(x => { if (!ids.has(x.equipoId)) return; Object.assign(x, { modoMaquina: pq.maquina, modoOperador: pq.operador, modoMtto: pq.mtto, dieselIncluido: pq.dieselIncluido }); });
-      if (v.c2 !== undefined) { const c2 = m2.cargos.find(x => x.id === "C2")!; c2.personasPorFrente[frente.id] = v.c2; c2.propietario = v.c2Propio ? "Propio" : "Tercero"; if (!v.c2Propio) c2.salarioBase = salarioParaJornal(c2, p, v.jornal!, p.diasConCaña); }
+      if (labor === "Alce") {
+        const alz = m2.cargos.find(x => x.id === "C2")!; const rec = m2.cargos.find(x => x.id === "C16")!;
+        const alzadores = mt.turnos * eqs.reduce((s, x) => s + x.unidades, 0);
+        // Alzador del tercero solo si el paquete trae operador del tercero; si no, lo pone el contratista (nómina propia).
+        const alzTercero = v.alzador === "Tercero" && terceroIncluido;
+        alz.personasPorFrente[frente.id] = alzTercero ? 0 : alzadores; alz.propietario = "Propio";
+        const nRec = v.recog * eqs.reduce((s, x) => s + x.unidades, 0) * mt.turnos;
+        rec.personasPorFrente[frente.id] = nRec;
+        rec.propietario = v.recogProv; if (v.recogProv === "Tercero") rec.salarioBase = salarioParaJornal(rec, p, v.jornalC16, p.diasConCaña);
+      }
       const fixed2: Record<string, string> = { ...fixed }; ids.forEach(id => { fixed2[id] = pq.id; });
       const costo = costoLabor(evaluarModelo(m2, fixed2), frente.id, labor);
       const copT = toneladas > 0 ? costo / toneladas : Infinity;
-      opciones.push({ id: `${pq.id}|${v.label}`, paqueteId: pq.id, paquete: pq.nombre, variante: v.label, componentes: descripcionPaquete(pq),
-        equiposMM: costo / (1 + p.ggPct) / 1e6, personalMM: 0, totalMM: costo / 1e6, copT, tarifaJusta: copT / Math.max(1e-9, 1 - p.metaMargen), cobertura: coberturaPaquete(pq), nota: v.nota });
+      const valida = !(v.alzador === "Tercero" && !terceroIncluido);
+      opciones.push({ id: `${pq.id}|${v.label}`, paqueteId: pq.id, paquete: pq.nombre, variante: valida ? v.label : `${v.label} (no aplica: ${pq.id} no incluye operador del tercero)`, componentes: descripcionPaquete(pq),
+        equiposMM: costo / (1 + p.ggPct) / 1e6, personalMM: 0, totalMM: valida ? costo / 1e6 : Infinity, copT, tarifaJusta: copT / Math.max(1e-9, 1 - p.metaMargen), cobertura: coberturaPaquete(pq), nota: v.nota });
     }
     opciones.sort((a, b) => a.totalMM - b.totalMM);
-    // La propuesta usa mínimo 1 alzador por unidad; "sin alzador" queda como escenario a validar.
-    const sinAlzador = opciones.find(o => o.variante.startsWith("sin alzador"));
-    const elegida = opciones.find(o => !o.variante.startsWith("sin alzador")) ?? opciones[0];
-    const segundo = opciones.find(o => !o.variante.startsWith("sin alzador") && o !== elegida);
+    // El alzador (operador de la alzadora) es obligatorio en todas las opciones; gana la de menor costo.
+    const sinAlzador = undefined as OpcionLabor | undefined;
+    const elegida = opciones[0];
+    const segundo = opciones[1];
+    const escenarioSinRecogedores = labor === "Alce" ? opciones.find(o => o.variante.includes("sin recogedores")) : undefined;
     const asignadoActual = [...new Set(eqs.map(eq => fixed[eq.id] ?? "P1"))].join("/");
     const tipos = [...new Set(eqs.map(eq => eq.tipo.split(" · ")[0]))].join(" + ");
     const ahorro = (costoActual - elegida.totalMM * 1e6) / 1e6;
     out.push({
       frenteId: frente.id, labor, equipos: eqs.reduce((s, x) => s + x.unidades, 0), tipos, demandaTDia: frente.tDia,
       elegida, opciones, asignadoActual, tarifaIngenio, tarifaJusta: elegida.tarifaJusta, diferenciaIngenio: elegida.tarifaJusta - tarifaIngenio,
-      ...(sinAlzador ? { escenarioSinAlzador: sinAlzador } : {}),
+      ...(escenarioSinRecogedores && escenarioSinRecogedores !== elegida ? { escenarioSinRecogedores } : {}),
       explicacion: [
         `Mejor opción: ${elegida.paqueteId} (${elegida.componentes})${labor === "Alce" ? ` con ${elegida.variante}` : ""}.`,
         `Cuesta ${cop(elegida.copT)} COP/t de la labor (${minMm(elegida.totalMM * 1e6)} en el periodo)${segundo ? `, ${cop(Math.max(0, segundo.copT - elegida.copT))} COP/t menos que la siguiente (${segundo.paqueteId}${labor === "Alce" ? ` · ${segundo.variante}` : ""})` : ""}.`,
         `Frente a lo asignado hoy (${asignadoActual}): ${ahorro >= -0.01 ? `ahorra ${minMm(ahorro)}` : `cuesta ${minMm(-ahorro)} más`}.`,
         `Tarifa justa (costo ÷ (1 − ${(p.metaMargen * 100).toFixed(0)} %)): ${cop(elegida.tarifaJusta)} COP/t; el ingenio paga ${cop(tarifaIngenio)} COP/t (${elegida.tarifaJusta > tarifaIngenio ? `falta ${cop(elegida.tarifaJusta - tarifaIngenio)}` : `sobra ${cop(tarifaIngenio - elegida.tarifaJusta)}`} COP/t).`,
         "La tarifa justa cubre el costo propio de la labor; guardavías, supervisores y demás fijos compartidos se suman en la tarifa a cobrar.",
-        sinAlzador ? `Escenario sin alzador (validar en campo): ${cop(sinAlzador.copT)} COP/t, ahorro de ${minMm(elegida.totalMM * 1e6 - sinAlzador.totalMM * 1e6)}.` : "",
+        escenarioSinRecogedores && escenarioSinRecogedores !== elegida ? `Escenario sin recogedores (validar en campo): ${cop(escenarioSinRecogedores.copT)} COP/t, ${minMm(elegida.totalMM * 1e6 - escenarioSinRecogedores.totalMM * 1e6)} de diferencia.` : "",
+        labor === "Alce" ? "El alzador es el operador que va manejando la alzadora (1 por máquina y turno, obligatorio); los recogedores son personas a pie detrás de la máquina que complementan la recolección." : "",
       ].filter(Boolean).join(" "),
     });
   }

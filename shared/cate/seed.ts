@@ -100,6 +100,9 @@ export const CARGOS_BASE: Cargo[] = [
   { id: "C13", nombre: "Mecánico", labor: "Mantenimiento", salarioBase: 3447335, auxilio: true, personasPorFrente: {"F1": 2, "F3": 2, "F4": 0, "F19": 0, "AD1": 0}, propietario: "Propio", recargoTercero: 0.1 },
   { id: "C14", nombre: "Soldador", labor: "Mantenimiento", salarioBase: 2715451, auxilio: true, personasPorFrente: {"F1": 1, "F3": 1, "F4": 0, "F19": 0, "AD1": 0}, propietario: "Propio", recargoTercero: 0.1 },
   { id: "C15", nombre: "Técnico / eléctrico", labor: "Mantenimiento", salarioBase: 2820006, auxilio: true, personasPorFrente: {"F1": 1, "F3": 1, "F4": 0, "F19": 0, "AD1": 0}, propietario: "Propio", recargoTercero: 0.1 },
+  // Recogedor de caña: persona a pie detrás de la alzadora que recoge la caña complementando la operación (feedback Héctor 20-dic-2026).
+  // Salario de referencia: mismo perfil físico que el cortador manual (C5); reemplazar por cotización real.
+  { id: "C16", nombre: "Recogedor de caña", labor: "Alce", salarioBase: 1750905, auxilio: true, personasPorFrente: {"F1": 0, "F3": 0, "F4": 0, "F19": 0, "AD1": 0}, propietario: "Propio", recargoTercero: 0.1 },
 ];
 
 export const EQUIPOS_BASE: Equipo[] = [

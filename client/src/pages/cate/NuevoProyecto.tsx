@@ -177,8 +177,8 @@ export default function NuevoProyecto() {
       </div>
     </Seccion>
     {v.estructura.decisiones.length > 0 && (
-    <Seccion titulo="Mejor opción por labor (paquete completo)" extra={<Badge variant="outline">P1–P10 × alzadores 0/1/2/V11 × propio/tercero</Badge>}>
-      <p className="mb-3 text-sm">Cada labor se probó con los 10 paquetes de contratación (máquina propia, alquilada, canon o por tonelada; operador propio, por hora o del tercero; mantenimiento propio, por rutina o del tercero) y, en el alce, con distinta cantidad de alzadores de caña propios o terceros por jornal. Cada alternativa se evaluó con el motor completo y gana la de menor costo de la labor. La tarifa justa es el costo de esa labor ÷ (1 − rentabilidad mínima).</p>
+    <Seccion titulo="Mejor opción por labor (paquete completo)" extra={<Badge variant="outline">P1–P10 × alzador propio/del tercero × recogedores 3/2/1/0</Badge>}>
+      <p className="mb-3 text-sm">Cada labor se probó con los 10 paquetes de contratación (máquina propia, alquilada, canon o por tonelada; operador propio, por hora o del tercero; mantenimiento propio, por rutina o del tercero) y, en el alce, con el alzador (operador que va manejando la alzadora, obligatorio) propio o puesto por el tercero, y con 3, 2, 1 o ningún recogedor a pie por máquina, propios o terceros por jornal. Cada alternativa se evaluó con el motor completo y gana la de menor costo de la labor. La tarifa justa es el costo de esa labor ÷ (1 − rentabilidad mínima).</p>
       <div className="grid gap-4 lg:grid-cols-2">
         {v.estructura.decisiones.map(d => (
           <div key={`${d.frenteId}-${d.labor}`} className="rounded border bg-card p-4">
@@ -194,10 +194,10 @@ export default function NuevoProyecto() {
               <div className="rounded border p-2"><div className="text-muted-foreground">Ingenio paga</div><div className={`num font-semibold ${d.diferenciaIngenio > 0 ? "text-[oklch(0.52_0.16_30)]" : ""}`}>{cop(d.tarifaIngenio)} COP/t</div><div>{d.diferenciaIngenio > 0 ? `falta ${cop(d.diferenciaIngenio)}` : `sobra ${cop(-d.diferenciaIngenio)}`}</div></div>
             </div>
             <p className="mt-3 text-xs">{d.explicacion}</p>
-            {d.escenarioSinAlzador && <p className="mt-1 text-xs text-muted-foreground">Escenario sin alzador (descarga directa, a validar en campo): {cop(d.escenarioSinAlzador.copT)} COP/t · {mm(d.escenarioSinAlzador.totalMM * 1e6)} MM · ahorro {mm((d.elegida.totalMM - d.escenarioSinAlzador.totalMM) * 1e6)} MM.</p>}
+            {d.escenarioSinRecogedores && <p className="mt-1 text-xs text-muted-foreground">Escenario sin recogedores (solo la máquina, a validar en campo): {cop(d.escenarioSinRecogedores.copT)} COP/t · {mm(d.escenarioSinRecogedores.totalMM * 1e6)} MM · diferencia {mm((d.elegida.totalMM - d.escenarioSinRecogedores.totalMM) * 1e6)} MM.</p>}
             <details className="mt-3"><summary className="cursor-pointer text-xs font-semibold">Ver las {d.opciones.length} alternativas evaluadas</summary>
               <div className="mt-2 overflow-x-auto"><table className="w-full min-w-[560px] text-xs"><thead className="placa text-left text-muted-foreground"><tr><th>Paquete</th><th>Variante</th><th className="text-right">MM</th><th className="text-right">COP/t</th><th className="text-right">Tarifa justa</th><th>Decisión</th></tr></thead><tbody>
-                {d.opciones.map(o => <tr className={`border-t ${o.id === d.elegida.id ? "bg-[oklch(0.96_0.03_155)] font-semibold" : ""}`} key={o.id} title={o.nota}><td className="py-1">{o.paqueteId} <span className="text-muted-foreground">{o.componentes}</span></td><td>{o.variante}</td><td className="num text-right">{mm(o.totalMM * 1e6)}</td><td className="num text-right">{cop(o.copT)}</td><td className="num text-right">{cop(o.tarifaJusta)}</td><td>{o.id === d.elegida.id ? "Elegida" : o.id === d.escenarioSinAlzador?.id ? "Escenario" : ""}</td></tr>)}
+                {d.opciones.map(o => <tr className={`border-t ${o.id === d.elegida.id ? "bg-[oklch(0.96_0.03_155)] font-semibold" : ""}`} key={o.id} title={o.nota}><td className="py-1">{o.paqueteId} <span className="text-muted-foreground">{o.componentes}</span></td><td>{o.variante}</td><td className="num text-right">{mm(o.totalMM * 1e6)}</td><td className="num text-right">{cop(o.copT)}</td><td className="num text-right">{cop(o.tarifaJusta)}</td><td>{o.id === d.elegida.id ? "Elegida" : o.id === d.escenarioSinRecogedores?.id ? "Escenario" : ""}</td></tr>)}
               </tbody></table></div>
             </details>
           </div>
