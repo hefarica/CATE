@@ -32,3 +32,7 @@ Docs: architecture.md, requirements.md.
 - Jornada ahora es advertencia, no bloquea veredicto. Tolerancia meta 1e-4.
 - Estructura en viabilidad.estructura; UI secciones "Estructura mínima del frente" y "Tarifa rentable por labor".
 - Prueba: 400 t/día mecanizado INCAUCA Cauca 12/24: 3 cosechadoras, 9 operadores (6 activos), 9 alce (27 op), 3 cadeneo, 3 transporte; 85 personas; margen 8,00 %; alce tarifa requerida 21.457 COP/t vs ingenio 10.831.
+
+## Idempotencia del generador (20-dic-2026)
+- Sin detalle.turno, generarProyecto simula 12/24, 2x12 y 3x8 y devuelve el de menor costo; estructura.turnoAuto y turnoJustificacion informan la elección. Restablecer los valores por defecto da exactamente el mismo modelo (pruebas "idempotencia e isomorfismo").
+- scripts/simulacion_escenarios.ts: simulación 300/400/600 + tope de alce (movido a la habilidad cate-crm-generador-frente-rentable).

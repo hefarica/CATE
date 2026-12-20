@@ -209,3 +209,27 @@ describe("estructura mínima del frente y tarifa rentable", () => {
     expect(g.forzado).toBe(true);
   });
 });
+
+describe("idempotencia e isomorfismo del generador", () => {
+  it("solo mínimo o con los valores por defecto repetidos da exactamente el mismo plan completo", () => {
+    const minimo = generarProyecto(entrada());
+    const p = minimo.modelo.periodo;
+    const repetido = generarProyecto(entrada({ detalle: { turno: p.turno, diasOperacion: p.diasOperacion, diasPagados: p.diasPagados, diasConCaña: p.diasConCaña, paqueteForzado: "auto" } }));
+    const norm = (v: typeof minimo.viabilidad) => ({ ...v, estructura: { ...v.estructura, turnoAuto: undefined, turnoJustificacion: undefined } });
+    expect(repetido.modelo).toEqual(minimo.modelo);
+    expect(norm(repetido.viabilidad)).toEqual(norm(minimo.viabilidad));
+  });
+  it("sin turno el motor elige el de menor costo y coincide con pedirlo explícito", () => {
+    const auto = generarProyecto(entrada());
+    const t = auto.viabilidad.turnos;
+    const mejor = [...t].sort((a, b) => a.costo - b.costo)[0].turno;
+    expect(auto.modelo.periodo.turno).toBe(mejor);
+    expect(auto.viabilidad.estructura.turnoAuto).toBe(true);
+    const explicito = generarProyecto(entrada({ detalle: { turno: mejor } }));
+    expect(explicito.modelo).toEqual(auto.modelo);
+    expect(explicito.viabilidad.kpis).toEqual(auto.viabilidad.kpis);
+    expect(explicito.viabilidad.estructura.tarifasRentables).toEqual(auto.viabilidad.estructura.tarifasRentables);
+    expect(explicito.viabilidad.estructura.turnoAuto).toBe(false);
+    expect(auto.viabilidad.estructura.turnoJustificacion).toContain("elegido automáticamente");
+  });
+});

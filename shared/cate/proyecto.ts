@@ -148,7 +148,16 @@ function normalizar(e: EntradaProyecto): EntradaProyecto {
 
 /** Genera primero una configuración profunda; las condiciones se aplican aparte, en orden. */
 export function generarProyecto(e: EntradaProyecto): ResultadoProyecto {
-  return configurarProyecto(normalizar(e));
+  const n = normalizar(e);
+  // Sin turno explícito el motor prueba los tres modelos y se queda con el de menor costo
+  // (isomorfismo: pedirlo o no, el plan completo es el mismo).
+  if (n.detalle?.turno) return configurarProyecto(n);
+  const cands = (["12/24", "2x12", "3x8"] as const).map(turno => ({ turno, r: configurarProyecto({ ...n, detalle: { ...n.detalle, turno } }) }));
+  cands.sort((a, b) => a.r.viabilidad.kpis.costo - b.r.viabilidad.kpis.costo || (a.turno === "12/24" ? -1 : b.turno === "12/24" ? 1 : 0));
+  const best = cands[0].r;
+  best.viabilidad.estructura.turnoAuto = true;
+  best.viabilidad.estructura.turnoJustificacion = `Turno elegido automáticamente: ${cands[0].turno}, el de menor costo entre 12/24, 2x12 y 3x8 (${cands.map(c => `${c.turno} ${minMm(c.r.viabilidad.kpis.costo)}`).join(", ")}).`;
+  return best;
 }
 function configurarProyecto(e: EntradaProyecto): ResultadoProyecto {
   const p = periodoDetalle(e);
@@ -171,7 +180,7 @@ function configurarProyecto(e: EntradaProyecto): ResultadoProyecto {
   const modelos: ModeloInput[] = [];
   const basePorFrente: ConfigProyecto["basePorFrente"] = {};
   const frentes: Viabilidad["frente"] = [];
-  const supuestos = ["Coordenadas y rutas aproximadas (Haversine × 1,30; 30 km/h). Editar distancias reales cuando estén disponibles.", "Salarios, tarifas de ingenios, rendimientos y costos de equipos del seed CATE 2026; no cotizaciones actuales verificadas.", "Nómina fija sin causación de horas extra; HE se informa por separado.", "Periodo laboral de 25 días, 2 turnos × 12 h y 6 % administrativos si no se detallan."];
+  const supuestos = ["Coordenadas y rutas aproximadas (Haversine × 1,30; 30 km/h). Editar distancias reales cuando estén disponibles.", "Salarios, tarifas de ingenios, rendimientos y costos de equipos del seed CATE 2026; no cotizaciones actuales verificadas.", "Nómina fija sin causación de horas extra; HE se informa por separado.", "Periodo laboral de 25 días, 6 % administrativos y turno de menor costo (12/24, 2×12 o 3×8) si no se detallan."];
   for (let k = 0; k < n; k++) {
     const fid = `F${k + 1}`;
     const municipios = det.municipiosPorFrente?.[fid] ?? grupos[k];
@@ -383,7 +392,7 @@ function evaluarViabilidad(e: EntradaProyecto, m: ModeloInput, frentes: Viabilid
 export interface FilaTarifaRentable { frenteId: string; labor: string; costoCOPt: number; tarifaIngenio: number; tarifaRequerida: number; diferencia: number }
 export interface OpcionGuardavia { personas: number; proveedor: "Propio" | "Tercero"; diasPagados: number; costoPorPersona: number; costoMM: number }
 export interface Estructura {
-  modelo: ModeloTurno; turno: Turno;
+  modelo: ModeloTurno; turno: Turno; turnoAuto: boolean; turnoJustificacion: string;
   operadores: { frenteId: string; labor: string; tipo: string; maquinas: number; operadoresPorEquipo: number; operadores: number; activosPorDia: number; horasMaquinaDia: number; horasMaquinaPeriodo: number; capacidadTDia: number; demandaTDia: number; rendEfectivo: number; cuello: boolean }[];
   guardavias: { frenteId: string; jornal12h: number; minimo: number; opciones: OpcionGuardavia[]; elegido: string; motivo: string; forzado: boolean; propioCostoPeriodoMM: number; terceroCostoPeriodoMM: number }[];
   tarifasRentables: FilaTarifaRentable[];
@@ -488,7 +497,7 @@ function construirEstructura(e: EntradaProyecto, m: ModeloInput, r: ResultadoMod
       operadores.push({ frenteId: fr.frente.id, labor, tipo: v.tipo, maquinas: v.maquinas, operadoresPorEquipo: mt.operadoresPorEquipo, operadores: v.maquinas * mt.operadoresPorEquipo, activosPorDia: v.maquinas * mt.turnos, horasMaquinaDia: d.horasPorMaquinaDia, horasMaquinaPeriodo: d.horasPorMaquinaPeriodo, capacidadTDia: d.capacidadInstaladaTDia, demandaTDia: fr.frente.tDia, rendEfectivo: d.rendEfectivo, cuello: d.capacidadInstaladaTDia < fr.frente.tDia * 1.0001 });
     });
   }
-  return { modelo: mt, turno: p.turno, operadores, guardavias: proponerGuardavias(e, m), tarifasRentables: rentables, modoTarifa: e.tarifas.modo === "calcular" ? "ingenio" : e.tarifas.modo, ingresoRequerido: r.total.costo / Math.max(1e-9, 1 - p.metaMargen) };
+  return { modelo: mt, turno: p.turno, turnoAuto: !e.detalle?.turno, turnoJustificacion: e.detalle?.turno ? `Turno fijado por el usuario: ${mt.id} (${mt.operadoresPorEquipo} operadores por equipo).` : `Turno elegido automáticamente: ${mt.id}, el de menor costo entre 12/24, 2x12 y 3x8.`, operadores, guardavias: proponerGuardavias(e, m), tarifasRentables: rentables, modoTarifa: e.tarifas.modo === "calcular" ? "ingenio" : e.tarifas.modo, ingresoRequerido: r.total.costo / Math.max(1e-9, 1 - p.metaMargen) };
 }
 function costoEquipoPack(eq: Equipo, m: ModeloInput, pid: string): number {
   const mix = m.mix.find(x => x.equipoId === eq.id); const pq = paqueteById(pid);
