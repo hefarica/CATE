@@ -1,0 +1,451 @@
+import { useMemo, useState } from "react";
+import { PageHeader, Kpi, Seccion, CampoNum } from "@/components/cate/ui";
+import { cop, mm, pct, t, h } from "@/components/cate/format";
+import { useModelo } from "@/contexts/ModeloContext";
+import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  calcularCapacidadFrente,
+  capacidadLabor,
+  PARAMS_PLAN,
+  type OpcionesCapacidad,
+} from "@shared/cate/plan";
+import { tarifaFrente } from "@shared/cate/engine";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Legend,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+
+export default function Capacidad() {
+  const { modelo, resultado } = useModelo();
+  const p = modelo.periodo;
+  const [frenteId, setFrenteId] = useState("todos");
+  const [opciones, setOpciones] = useState<
+    Record<string, Partial<OpcionesCapacidad>>
+  >({});
+  const capacidades = useMemo(
+    () =>
+      modelo.frentes
+        .filter(
+          f =>
+            f.activo &&
+            f.tDia > 0 &&
+            (frenteId === "todos" || f.id === frenteId)
+        )
+        .map(f => {
+          const ing = modelo.ingenios.find(i => i.nombre === f.ingenio);
+          const km =
+            modelo.distancias.find(
+              d => d.frenteId === f.id && d.ingenioId === ing?.id
+            )?.km ?? 0;
+          const personas = (
+            labor:
+              | "Corte manual"
+              | "Corte mecanico"
+              | "Alce"
+              | "Cadeneo"
+              | "Transporte"
+          ) =>
+            modelo.cargos
+              .filter(c => c.labor === labor)
+              .reduce((s, c) => s + (c.personasPorFrente[f.id] ?? 0), 0);
+          const opts = {
+            km,
+            tarifaCOP: tarifaFrente(f, modelo.ingenios, modelo.distancias),
+            manualCutTH: PARAMS_PLAN.corteManualTHPersona,
+            personasCorte: personas(
+              f.modalidad === "Mecanizado" ? "Corte mecanico" : "Corte manual"
+            ),
+            personasAlce: personas("Alce"),
+            personasCadeneo: personas("Cadeneo"),
+            personasTransporte: personas("Transporte"),
+            ...opciones[f.id],
+          };
+          return {
+            frente: f,
+            opciones: opts,
+            capacidad: calcularCapacidadFrente(f, modelo.equipos, p, opts),
+          };
+        }),
+    [modelo, frenteId, p, opciones]
+  );
+  const totalCuota = capacidades.reduce((s, f) => s + f.capacidad.cuotaTDia, 0);
+  const totalDemanda = capacidades.reduce(
+    (s, f) => s + f.capacidad.demandaTDia,
+    0
+  );
+  const grafica = capacidades.flatMap(f =>
+    f.capacidad.labores.map(l => ({
+      frente: f.frente.nombre,
+      labor: l.labor,
+      efectiva: l.efectivaTHDia,
+      nominal: l.nominalTHDia,
+    }))
+  );
+  const equiposDetalle = capacidades.flatMap(f =>
+    modelo.equipos
+      .filter(
+        e =>
+          e.frenteId === f.frente.id &&
+          e.unidades > 0 &&
+          e.labor !== "Mantenimiento" &&
+          e.labor !== "Todas"
+      )
+      .map(e => ({
+        e,
+        plan: capacidadLabor(e, p, f.capacidad.cuotaTDia, f.opciones),
+        costo: resultado.equipos.find(r => r.equipo.id === e.id),
+      }))
+  );
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        paso="19_EQUIPOS_CAPACIDAD · 20_HORAS_OPERACION · 25_GUIA_DIARIA"
+        titulo="Capacidad, cuello de botella y guía diaria"
+        descripcion="La capacidad nominal es unidades × t/h × horas/día; la efectiva descuenta uso, disponibilidad mecánica y eficiencia operacional. La entrega del frente es el MIN entre corte/alce, cadeneo y transporte, y la cuota es el MIN entre demanda y esa entrega; no sumes producciones de labores consecutivas."
+        actions={
+          <Select value={frenteId} onValueChange={setFrenteId}>
+            <SelectTrigger className="w-44">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="todos">Todos los frentes</SelectItem>
+              {modelo.frentes
+                .filter(f => f.activo)
+                .map(f => (
+                  <SelectItem key={f.id} value={f.id}>
+                    {f.nombre}
+                  </SelectItem>
+                ))}
+            </SelectContent>
+          </Select>
+        }
+      />
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <Kpi
+          etiqueta="Demanda seleccionada"
+          valor={t(totalDemanda, 0)}
+          unidad="t/día"
+        />
+        <Kpi
+          etiqueta="Cuota facturable"
+          valor={t(totalCuota, 0)}
+          unidad="t/día"
+          destacado
+          tono={totalCuota < totalDemanda ? "alerta" : "ok"}
+        />
+        <Kpi
+          etiqueta="Facturación diaria"
+          valor={mm(
+            capacidades.reduce((s, f) => s + f.capacidad.facturacionDia, 0)
+          )}
+          unidad="MM"
+          nota="Cuota × tarifa del frente, no ingreso real de báscula"
+        />
+        <Kpi
+          etiqueta="Diésel previsto"
+          valor={t(
+            equiposDetalle.reduce((s, x) => s + x.plan.dieselGalDia, 0),
+            1
+          )}
+          unidad="gal/día"
+          nota={`Uso ${pct(p.factorUso, 0)} · disp. ${pct(p.disponibilidadMecanica, 0)} · efic. ${pct(p.eficienciaOperacional, 0)}`}
+        />
+      </div>
+      <Seccion titulo="Comparar capacidad de cada labor (t/día)">
+        <div className="h-64">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart
+              data={grafica}
+              margin={{ top: 8, right: 8, left: -10, bottom: 0 }}
+            >
+              <CartesianGrid strokeDasharray="3 3" vertical={false} />
+              <XAxis dataKey="labor" fontSize={11} />
+              <YAxis fontSize={11} tickFormatter={v => t(v, 0)} />
+              <Tooltip formatter={v => `${t(Number(v), 1)} t/día`} />
+              <Legend />
+              <ReferenceLine
+                y={totalDemanda / Math.max(1, capacidades.length)}
+                stroke="oklch(0.66 0.14 60)"
+                strokeDasharray="5 4"
+              />
+              <Bar
+                dataKey="nominal"
+                name="Nominal"
+                fill="oklch(0.76 0.06 95)"
+                radius={[2, 2, 0, 0]}
+              />
+              <Bar
+                dataKey="efectiva"
+                name="Efectiva"
+                fill="oklch(0.40 0.09 155)"
+                radius={[2, 2, 0, 0]}
+              />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+        <p className="mt-2 text-xs text-muted-foreground">
+          La línea de demanda es promedio de los frentes seleccionados. El
+          detalle por frente compara su demanda propia. Los rendimientos de
+          cuadrillas manuales se estiman con una hipótesis editable y no
+          sustituyen la ficha certificada de equipo.
+        </p>
+      </Seccion>
+      {capacidades.map(({ frente, capacidad, opciones: opts }) => (
+        <div key={frente.id} className="space-y-4">
+          <Seccion
+            titulo={`${frente.nombre} · ${frente.modalidad}`}
+            extra={<Badge variant="outline">{capacidad.cuello}</Badge>}
+          >
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+              <Kpi
+                etiqueta="Demanda"
+                valor={t(capacidad.demandaTDia, 0)}
+                unidad="t/día"
+              />
+              <Kpi
+                etiqueta="Entrega mínima"
+                valor={t(capacidad.entregaTHDia, 0)}
+                unidad="t/día"
+                tono={
+                  capacidad.cuotaTDia < capacidad.demandaTDia ? "alerta" : "ok"
+                }
+              />
+              <Kpi
+                etiqueta="Cuota"
+                valor={t(capacidad.cuotaTDia, 0)}
+                unidad="t/día"
+                destacado
+              />
+              <Kpi
+                etiqueta="Ciclo por viaje"
+                valor={t(capacidad.cicloH, 2)}
+                unidad="h"
+                nota={`${t(opts.km, 0)} km · ${p.tViaje} t/viaje × 90 %`}
+              />
+            </div>
+            {capacidad.alerta && (
+              <p className="mt-3 text-sm text-destructive">
+                {capacidad.alerta}
+              </p>
+            )}
+            <div className="mt-4 grid gap-3 md:grid-cols-3">
+              <CampoNum
+                etiqueta="Distancia frente → ingenio"
+                valor={opts.km}
+                step={0.1}
+                sufijo="km"
+                onChange={v =>
+                  setOpciones(x => ({
+                    ...x,
+                    [frente.id]: { ...x[frente.id], km: Math.max(0, v) },
+                  }))
+                }
+              />
+              <CampoNum
+                etiqueta="Rendimiento manual hipotético"
+                valor={opts.manualCutTH}
+                step={0.1}
+                sufijo="t/h-persona"
+                onChange={v =>
+                  setOpciones(x => ({
+                    ...x,
+                    [frente.id]: {
+                      ...x[frente.id],
+                      manualCutTH: Math.max(0, v),
+                    },
+                  }))
+                }
+              />
+              <CampoNum
+                etiqueta="Tarifa para facturar"
+                valor={opts.tarifaCOP}
+                step={100}
+                sufijo="COP/t"
+                onChange={v =>
+                  setOpciones(x => ({
+                    ...x,
+                    [frente.id]: { ...x[frente.id], tarifaCOP: Math.max(0, v) },
+                  }))
+                }
+              />
+            </div>
+            <div className="mt-4 overflow-x-auto">
+              <table className="w-full min-w-[780px] text-sm">
+                <thead className="placa text-left text-muted-foreground">
+                  <tr>
+                    <th>Labor / origen</th>
+                    <th className="text-right">Unidades</th>
+                    <th className="text-right">t/h unidad</th>
+                    <th className="text-right">Nominal t/día</th>
+                    <th className="text-right">Efectiva t/día</th>
+                    <th className="text-right">h/unidad/día</th>
+                    <th className="text-right">h equipo/día</th>
+                    <th className="text-right">Diésel gal/día</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {capacidad.labores.map(l => (
+                    <tr
+                      key={`${l.labor}:${l.origen}`}
+                      className="border-t border-border"
+                    >
+                      <td className="py-2">
+                        <b>{l.labor}</b>
+                        <span className="block text-xs text-muted-foreground">
+                          {l.origen}
+                        </span>
+                      </td>
+                      <td className="num text-right">{t(l.unidades, 0)}</td>
+                      <td className="num text-right">{t(l.rendTH, 2)}</td>
+                      <td className="num text-right">{t(l.nominalTHDia, 1)}</td>
+                      <td
+                        className={`num text-right ${l.efectivaTHDia === capacidad.entregaTHDia ? "font-semibold text-destructive" : ""}`}
+                      >
+                        {t(l.efectivaTHDia, 1)}
+                      </td>
+                      <td className="num text-right">
+                        {t(l.horasUnidadDia, 2)}
+                      </td>
+                      <td className="num text-right">
+                        {t(l.horasEquipoDia, 2)}
+                      </td>
+                      <td className="num text-right">{t(l.dieselGalDia, 2)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Seccion>
+          <Seccion titulo="Guía diaria del jefe de frente">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[760px] text-sm">
+                <thead className="placa text-left text-muted-foreground">
+                  <tr>
+                    <th>Cuota t/día</th>
+                    <th>Viajes/día</th>
+                    <th>Operadores requeridos</th>
+                    <th>t a facturar del día</th>
+                    <th>Tarifa COP/t</th>
+                    <th>Cuota diaria en dinero</th>
+                    <th>Días con caña</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr className="border-t border-border">
+                    <td className="num py-3 text-lg font-semibold">
+                      {t(capacidad.cuotaTDia, 1)}
+                    </td>
+                    <td className="num">{t(capacidad.viajesDia, 0)}</td>
+                    <td className="num">
+                      {t(
+                        modelo.equipos
+                          .filter(
+                            e =>
+                              e.frenteId === frente.id &&
+                              e.unidades > 0 &&
+                              e.labor !== "Mantenimiento" &&
+                              e.labor !== "Todas" &&
+                              e.rendTH > 0
+                          )
+                          .reduce((s, e) => s + e.unidades, 0),
+                        0
+                      )}
+                    </td>
+                    <td className="num">{t(capacidad.cuotaTDia, 1)} t</td>
+                    <td className="num">{cop(capacidad.tarifaCOP)}</td>
+                    <td className="num">{cop(capacidad.facturacionDia)} COP</td>
+                    <td className="num">{p.diasConCaña}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">
+              Operadores requeridos = unidades activas por jornada de las clases
+              cargadas; no incluye una segunda dotación de relevos. Viajes =
+              ROUNDDOWN(cuota / (t/viaje × 90 %)); reserva operativa{" "}
+              {pct(PARAMS_PLAN.reservaOperativaViajes, 0)}. Ciclo =
+              carga/descarga/espera + 2 × km / velocidad. La guía planifica
+              caña, no certifica ingreso ni recaudo.
+            </p>
+          </Seccion>
+        </div>
+      ))}
+      <Seccion titulo="Horas y combustible por equipo cargado">
+        <div className="max-h-[460px] overflow-auto">
+          <table className="w-full min-w-[1100px] text-sm">
+            <thead className="placa text-left text-muted-foreground">
+              <tr>
+                <th>Equipo / frente</th>
+                <th className="text-right">Unidades</th>
+                <th className="text-right">h/unidad día</th>
+                <th className="text-right">Equipo día</th>
+                <th className="text-right">Semana</th>
+                <th className="text-right">Periodo</th>
+                <th className="text-right">Año</th>
+                <th className="text-right">Diésel día</th>
+                <th className="text-right">COP/gal</th>
+                <th className="text-right">Diésel día COP</th>
+              </tr>
+            </thead>
+            <tbody>
+              {equiposDetalle.map(({ e, plan, costo }) => (
+                <tr key={e.id} className="border-t border-border">
+                  <td className="py-2">
+                    {e.tipo}
+                    <span className="block text-xs text-muted-foreground">
+                      {e.id} ·{" "}
+                      {modelo.frentes.find(f => f.id === e.frenteId)?.nombre}
+                    </span>
+                  </td>
+                  <td className="num text-right">{e.unidades}</td>
+                  <td className="num text-right">
+                    {t(plan.horasUnidadDia, 2)}
+                  </td>
+                  <td className="num text-right">
+                    {t(plan.horasEquipoDia, 2)}
+                  </td>
+                  <td className="num text-right">
+                    {t(plan.horasEquipoSemana, 1)}
+                  </td>
+                  <td className="num text-right">
+                    {t(plan.horasEquipoPeriodo, 1)}
+                  </td>
+                  <td className="num text-right">
+                    {t(plan.horasEquipoAnio, 0)}
+                  </td>
+                  <td className="num text-right">{t(plan.dieselGalDia, 2)}</td>
+                  <td className="num text-right">{cop(e.precioGal)}</td>
+                  <td className="num text-right">
+                    {cop(plan.dieselGalDia * e.precioGal)}
+                  </td>
+                  <td className="hidden">{costo?.totalMes}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-3 text-xs text-muted-foreground">
+          Las horas son totales del equipo, incluida su cantidad de unidades, y
+          las de cada unidad se muestran por separado. Semana = 7 días de
+          operación; año = 365/30 periodos de la configuración. Combustible = h
+          × gal/h; esta guía no suma una segunda inversión de propiedad al
+          motor. Si falta una labor, la entrega queda en cero.
+        </p>
+      </Seccion>
+    </div>
+  );
+}

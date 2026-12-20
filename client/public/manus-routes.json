@@ -1,0 +1,84 @@
+{
+ "routes": [
+  {
+   "path": "/",
+   "title": "Nuevo proyecto"
+  },
+  {
+   "path": "/panel",
+   "title": "Panel de la zafra"
+  },
+  {
+   "path": "/config/periodo",
+   "title": "Periodo y ley"
+  },
+  {
+   "path": "/config/frentes",
+   "title": "Frentes e ingenios"
+  },
+  {
+   "path": "/config/cargos",
+   "title": "Personal y cargos"
+  },
+  {
+   "path": "/config/equipos",
+   "title": "Equipos y paquetes"
+  },
+  {
+   "path": "/simulador",
+   "title": "Simulador y optimizador"
+  },
+  {
+   "path": "/operacion",
+   "title": "Diario y horas"
+  },
+  {
+   "path": "/mantenimiento",
+   "title": "Mantenimiento y combustible"
+  },
+  {
+   "path": "/finanzas",
+   "title": "Facturas, gastos y caja"
+  },
+  {
+   "path": "/presupuesto",
+   "title": "Control presupuestal"
+  },
+  {
+   "path": "/importar",
+   "title": "Excel maestro"
+  },
+  {
+   "path": "/escenarios",
+   "title": "Escenarios y decisiones"
+  },
+  {
+   "path": "/pruebas",
+   "title": "Pruebas del modelo"
+  },
+  {
+   "path": "/turnos",
+   "title": "Turnos y dotación"
+  },
+  {
+   "path": "/capacidad",
+   "title": "Capacidad y guía diaria"
+  },
+  {
+   "path": "/activos",
+   "title": "Activos, alquiler justo y crédito"
+  },
+  {
+   "path": "/ofertas",
+   "title": "Ofertas y cotización de paquetes"
+  },
+  {
+   "path": "/guardavias",
+   "title": "Guardavías y jornales"
+  },
+  {
+   "path": "/campo",
+   "title": "Datos de campo y sensibilidad"
+  }
+ ]
+}

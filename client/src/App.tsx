@@ -1,36 +1,69 @@
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/NotFound";
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { toast } from "sonner";
 import { Route, Switch } from "wouter";
+import { Shell } from "./components/cate/Shell";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { loginErrorMessage } from "./const";
+import { ModeloProvider } from "./contexts/ModeloContext";
 import { ThemeProvider } from "./contexts/ThemeContext";
-import Home from "./pages/Home";
 
-// NOTE: About pages
-// - When the app has many pages, lazy-load them instead of importing each one above:
-//   `const Foo = lazy(() => import("./pages/Foo"))`, and wrap `<Switch>` in `<Suspense>`
-// - A page imported above is fetched on every load, and Preview requests each source file
-//   separately, so the number of requests grows with the number of pages
+const Home = lazy(() => import("./pages/cate/Home"));
+const NuevoProyecto = lazy(() => import("./pages/cate/NuevoProyecto"));
+const ConfigPeriodo = lazy(() => import("./pages/cate/ConfigPeriodo"));
+const ConfigFrentes = lazy(() => import("./pages/cate/ConfigFrentes"));
+const ConfigCargos = lazy(() => import("./pages/cate/ConfigCargos"));
+const ConfigEquipos = lazy(() => import("./pages/cate/ConfigEquipos"));
+const Simulador = lazy(() => import("./pages/cate/Simulador"));
+const Operacion = lazy(() => import("./pages/cate/Operacion"));
+const Mantenimiento = lazy(() => import("./pages/cate/Mantenimiento"));
+const Finanzas = lazy(() => import("./pages/cate/Finanzas"));
+const Presupuesto = lazy(() => import("./pages/cate/Presupuesto"));
+const Importar = lazy(() => import("./pages/cate/Importar"));
+const Escenarios = lazy(() => import("./pages/cate/Escenarios"));
+const Pruebas = lazy(() => import("./pages/cate/Pruebas"));
+const Turnos = lazy(() => import("./pages/cate/Turnos"));
+const Guardavias = lazy(() => import("./pages/cate/Guardavias"));
+const Capacidad = lazy(() => import("./pages/cate/Capacidad"));
+const Activos = lazy(() => import("./pages/cate/Activos"));
+const Ofertas = lazy(() => import("./pages/cate/Ofertas"));
+const Campo = lazy(() => import("./pages/cate/Campo"));
 
 function Router() {
-  // make sure to consider if you need authentication for certain routes
   return (
-    <Switch>
-      <Route path={"/"} component={Home} />
-      <Route path={"/404"} component={NotFound} />
-      {/* Final fallback route */}
-      <Route component={NotFound} />
-    </Switch>
+    <Shell>
+      <Suspense fallback={<div className="py-20 text-center text-sm text-muted-foreground">Cargando módulo…</div>}>
+        <Switch>
+          <Route path="/" component={NuevoProyecto} />
+          <Route path="/nuevo" component={NuevoProyecto} />
+          <Route path="/panel" component={Home} />
+          <Route path="/config/periodo" component={ConfigPeriodo} />
+          <Route path="/config/frentes" component={ConfigFrentes} />
+          <Route path="/config/cargos" component={ConfigCargos} />
+          <Route path="/config/equipos" component={ConfigEquipos} />
+          <Route path="/turnos" component={Turnos} />
+          <Route path="/capacidad" component={Capacidad} />
+          <Route path="/activos" component={Activos} />
+          <Route path="/ofertas" component={Ofertas} />
+          <Route path="/simulador" component={Simulador} />
+          <Route path="/operacion" component={Operacion} />
+          <Route path="/guardavias" component={Guardavias} />
+          <Route path="/campo" component={Campo} />
+          <Route path="/mantenimiento" component={Mantenimiento} />
+          <Route path="/finanzas" component={Finanzas} />
+          <Route path="/presupuesto" component={Presupuesto} />
+          <Route path="/importar" component={Importar} />
+          <Route path="/escenarios" component={Escenarios} />
+          <Route path="/pruebas" component={Pruebas} />
+          <Route path="/404" component={NotFound} />
+          <Route component={NotFound} />
+        </Switch>
+      </Suspense>
+    </Shell>
   );
 }
-
-// NOTE: About Theme
-// - First choose a default theme according to your design style (dark or light bg), than change color palette in index.css
-//   to keep consistent foreground/background color across components
-// - If you want to make theme switchable, pass `switchable` ThemeProvider and use `useTheme` hook
 
 function App() {
   useEffect(() => {
@@ -40,13 +73,12 @@ function App() {
 
   return (
     <ErrorBoundary>
-      <ThemeProvider
-        defaultTheme="light"
-        // switchable
-      >
+      <ThemeProvider defaultTheme="light">
         <TooltipProvider>
           <Toaster />
-          <Router />
+          <ModeloProvider>
+            <Router />
+          </ModeloProvider>
         </TooltipProvider>
       </ThemeProvider>
     </ErrorBoundary>
