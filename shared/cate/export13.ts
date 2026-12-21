@@ -24,7 +24,11 @@ export function tablas13(plan:any):Record<string,(string|number)[][]> {
   const meta=plan.entrada.meta, d=plan.entrada.dias, list:any[]=plan.frentes;
   const resumen=sheet('Decisión','Indicador|Valor|Unidad o criterio');
   const fr=sheet('Frentes','Frente|Nombre|Modo|Turno|Objetivo t/d|Plan t/d|Tope t/d|Restricción|t/ha|ha del plan|km ida|t periodo|Costo MM|Venta ref. MM|Resultado ref. MM|Margen ref. %|Propuesta COP/t|Venta prop. MM|Utilidad prop. MM|Margen prop. %|PE t/d|Meta t/d|Venta sugerida COP/t|Capital COP|Brecha caja COP|Observaciones');
-  const labor=sheet('Labores','Frente|Labor|t frente|Ref. COP/t|Prop. COP/t|Ajuste COP/t|Venta sugerida COP/t|Venta ref. COP|Personal COP|Equipo COP|Taller COP|GG COP|Fijo COP|Variable COP|Costo COP|Costo COP/t|Util. ref. COP|Venta prop. COP|Util. prop. COP|Margen prop. %');
+  const labor=sheet('Labores','Frente|Labor|t frente|Ref. COP/t|Prop. COP/t|Ajuste COP/t|Venta sugerida COP/t|Venta ref. COP|Personal COP|Equipo COP|Taller COP|GG COP|Fijo COP|Variable COP|Costo COP|Costo COP/t|Util. ref. COP|Venta prop. COP|Util. prop. COP|Margen prop. %|Corte contratado COP');
+  const corte=sheet('Corte manual','Frente|Vínculo|Origen del costo|Corteros por jornada|Días con caña|Días del periodo|Días sin caña|t día activo|t periodo|Tarifa ponderada COP/t|Costo medio COP/t|Costo directo día activo COP|Costo directo días sin caña COP|Costo directo periodo COP|Venta ref. corte COP/t');
+  const mezcla=sheet('Mezcla de corte','Frente|Tipo de corte|Participación %|Tarifa COP/t|Aporte ponderado COP/t|t día activo|Costo día activo COP|t periodo|Costo periodo COP|Fuente');
+  const flete=sheet('Flete por municipio','Frente|Municipio|Origen de km|km ida|Peso %|t día activo|t periodo|Tabla|Desde km|Hasta km|Fuente del tramo|Tramo COP/t|Importe del tramo COP|Criterio|Tarifa aplicada COP/t|Venta día activo COP|Venta periodo COP');
+  const comparacion=sheet('Comparación de fletes','Frente|Tabla|t periodo|km ponderados|Desde km|Hasta km|Fuente del tramo medio|Tarifa por km medios COP/t|Venta por km medios COP|Tarifa por municipios COP/t|Venta por municipios COP|Municipios menos km medios COP|Tarifa lineal COP/t|Criterio elegido|Tarifa aplicada COP/t|Venta aplicada COP|Costo transporte COP|Resultado de referencia COP');
   const ventanas=sheet('Costo por ventana','Frente|Nivel|Concepto|Periodo COP|15 días activos COP|7 días activos COP|Día activo COP|Día pagado COP|h operación COP|Costo COP/t');
   const ventana=(id:string,nivel:string,titulo:string,monto:any,horas:any,ton:any)=>{
     const activo=div(monto,d);
@@ -57,7 +61,7 @@ export function tablas13(plan:any):Record<string,(string|number)[][]> {
     }else inputs(scope,path,v);
   };
   const warn=(scope:string,arr:any[])=>{for(const a of new Set(arr??[]))alertas(scope,a);};
-  resumen('Proyecto',plan.entrada.nombre,'CATE 13');
+  resumen('Proyecto',plan.entrada.nombre,'CATE 14');
   resumen('Ingenio',plan.ingenio?.nombre??plan.entrada.ingenio,'Destino');
   resumen('Rentabilidad mínima',pct(meta),'% sobre ventas');
   resumen('Días activos',d,'Días con caña');
@@ -93,7 +97,10 @@ export function tablas13(plan:any):Record<string,(string|number)[][]> {
   resumen('Horas','Denominador','La clase usa las horas de la flota y el cargo las cubiertas.');
   resumen('Ventanas','Niveles','Solo sumar dentro de un nivel. Los equipos incluyen personal.');
   resumen('Proyección anual¹','Horas','Equivale a doce periodos iguales.');
-  resumen('Supuestos','Fracciones','Porcentaje en fracción salvo encabezados con %.');
+  resumen('Supuestos','Fracciones','Los campos de corte manual terminados en porcentaje están en escala de 0 a 100. Los demás porcentajes sin % se expresan en fracción.');
+  if(list.some(f=>f.modo==='Manual'))resumen('Corte manual','Costo de corteros antes de GG','En planta se prorratea el costo entre días pagados. El servicio externo solo se paga por toneladas. Los apoyos aparecen en Labores.');
+  if(list.some(f=>f.corteManual))resumen('Mezcla de corte','Proyección','La participación se aplica a las toneladas realizables. La suma de los aportes en COP/t da la tarifa ponderada.');
+  if(list.some(f=>f.flete))resumen('Flete','Venta de transporte','Solo la tarifa aplicada alimenta la venta de referencia. Las tablas y la curva lineal son alternativas. Los costos de máquina figuran en Equipos COP.');
   resumen('Alcance','Valores','Volvé a exportar al modificar el plan en CATE.');
   walk('Proyecto',plan.entrada);walk('Periodo',plan.per);walk('Ingenio',plan.ingenio);
   warn('Proyecto',plan.alertas);
@@ -112,9 +119,45 @@ export function tablas13(plan:any):Record<string,(string|number)[][]> {
     check(id,'Taller y movilidad',sum(f.labores,'taller'),add(f.movilidad,sum(f.personal.filter((p:any)=>['C13','C14','C15'].includes(p.cargoId)),'costo')));
     check(id,'Nómina de apoyo',sum(f.labores,'personal'),sum(f.personal.filter((p:any)=>!p.incluido&&!['C13','C14','C15'].includes(p.cargoId)),'costo'));
     for(const l of f.labores){
-      check(id,'Costo de '+l.labor,l.costo,add(add(l.personal,l.equipo),add(l.taller,l.gg)));
+      check(id,'Costo de '+l.labor,l.costo,add(add(l.personal,l.equipo),add(add(l.taller,l.gg),l.servicio??0)));
       ventana(id,'Labor',l.labor,l.costo,horas,ts);
-      labor(id,l.labor,ts,l.referencia,ts?l.propuesta:'Sin base',ts?diff(l.propuesta,l.referencia):'',ts?l.tarifaComercial:'Sin base',l.ingreso,l.personal,l.equipo,l.taller,l.gg,l.fijo,l.variable,l.costo,div(l.costo,ts),diff(l.ingreso,l.costo),l.ingresoMeta,l.utilidadMeta,pct(div(l.utilidadMeta,l.ingresoMeta)));
+      labor(id,l.labor,ts,l.referencia,ts?l.propuesta:'Sin base',ts?diff(l.propuesta,l.referencia):'',ts?l.tarifaComercial:'Sin base',l.ingreso,l.personal,l.equipo,l.taller,l.gg,l.fijo,l.variable,l.costo,div(l.costo,ts),diff(l.ingreso,l.costo),l.ingresoMeta,l.utilidadMeta,pct(div(l.utilidadMeta,l.ingresoMeta)),l.servicio??0);
+    }
+    if(f.modo==='Manual'){
+      const c=f.corteManual,lab=f.labores.find((l:any)=>l.labor==='Corte');
+      const planta=f.personal.filter((p:any)=>p.cargoId==='C5');
+      const origen=c?(c.fuente==='Referencia'?'10_PARAMETROS · E6:H12':'Tarifa ingresada'):'Nómina C5';
+      const directo=c?c.costo:sum(planta,'costo'),sinCana=plan.entrada.pagados-d;
+      const diario=div(directo,c?d:plan.entrada.pagados),ocioso=c?0:diario==null?null:diario*sinCana;
+      corte(id,c?'Contratado por tonelada':'Propio',origen,fl.corteros,d,plan.entrada.pagados,sinCana,div(ts,d),ts,c?.tarifaPonderada,
+        div(directo,ts),diario,ocioso,directo,lab?.referencia);
+      check(id,'Corteros · periodo',directo,diario==null?null:add(diario*d,ocioso));
+      check(id,'Corte · servicio directo',c?.costo??0,lab?.servicio??0);
+      if(c){
+        for(const z of c.tipos)mezcla(id,z.nombre,z.porcentaje,z.tarifa,z.aporte,z.toneladasDia,z.costoDia,z.toneladas,z.costo,origen);
+        check(id,'Corte · corteros en nómina',0,planta.length,0);
+        check(id,'Corte · participación %',100,sum(c.tipos,'porcentaje'),1e-8);
+        check(id,'Corte · t por jornada',div(ts,d),sum(c.tipos,'toneladasDia'),1e-7);
+        check(id,'Corte · t del periodo',ts,sum(c.tipos,'toneladas'),1e-7);
+        check(id,'Corte · tarifa ponderada',c.tarifaPonderada,sum(c.tipos,'aporte'),1e-7);
+        check(id,'Corte · factura por tipo',lab?.servicio,sum(c.tipos,'costo'));
+        check(id,'Corte · costo por tonelaje',lab?.servicio,c.tipos.reduce((s:number,z:any)=>s+z.toneladas*z.tarifa,0));
+      }
+    }
+    if(f.flete){
+      const v=f.flete,medio=v.promedio,lab=f.labores.find((l:any)=>l.labor==='Transporte');
+      for(const [i,r] of v.filas.entries()){
+        flete(id,r.nombre,f.rutas[i]?.origen,r.km,pct(r.proporcion),r.toneladasDia,r.toneladas,v.tabla,r.banda?.desde,r.banda?.hasta,
+          r.banda?.fuente??'Fuera de tabla',r.tarifa,r.importe,v.criterio,r.aplicada,div(r.total,d),r.total);
+      }
+      comparacion(id,v.tabla,ts,v.km,medio?.desde,medio?.hasta,medio?.fuente??'Fuera de tabla',medio?.tarifa,medio?medio.tarifa*ts:null,
+        v.ponderada,sum(v.filas,'importe'),v.diferencia,v.lineal,v.criterio,v.activa,v.total,lab?.costo,lab?.utilidad);
+      check(id,'Flete · suma de pesos',1,sum(v.filas,'proporcion'),1e-8);
+      check(id,'Flete · km ponderados',f.km,v.filas.reduce((s:number,r:any)=>s+r.km*r.proporcion,0),1e-7);
+      check(id,'Flete · t por destino',ts,sum(v.filas,'toneladas'),1e-7);
+      check(id,'Flete · ventas por municipio',lab?.ingreso,sum(v.filas,'total'));
+      check(id,'Flete · tarifa elegida',lab?.referencia,v.activa,1e-7);
+      if(ok(v.ponderada))check(id,'Flete · ingresos por tramos',v.ponderada*ts,sum(v.filas,'importe'));
     }
     for(const r of f.rutas)rutas(id,r.nombre,r.km,r.tDia,r.tServidas,r.ciclo,r.viajesPorTracto,r.viajes,r.necesarias,r.tractos,r.capacidad,r.horasDiaFlota,r.horasMes,r.kmDia);
     for(const e of f.equipos){
@@ -164,5 +207,6 @@ export function tablas13(plan:any):Record<string,(string|number)[][]> {
   if(!list.some(f=>f.alce?.unidades)) delete out['Alzadores y recogedores'];
   resumen('Alzador','Operador obligatorio de la alzadora','Uno por equipo en cada turno, propio o a cargo del proveedor.');
   resumen('Recogedores','Apoyo manual tras el paso de la máquina','Se dimensionan por separado. Cero recogedores mantiene todos los operadores.');
+  for(const name of ['Corte manual','Mezcla de corte','Flete por municipio','Comparación de fletes'])if(out[name].length===1)delete out[name];
   return out;
 }

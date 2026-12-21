@@ -151,6 +151,8 @@ export interface CostoEquipo {
   unidades: number;
   /** MO de operadores propios que sale de la nómina si el operador es tercero. */
   nominaOperadorLiberadaMes: number;
+  horasTecnico13?: number;
+  variable13?: number;
   dotacion13?: { cargo: string; porTurno: number; activosDia: number; grupos: number; plantilla: number; externo: boolean; nomina: number };
   cobertura: number;
 }
@@ -167,13 +169,13 @@ export function demandaLabor(frente: Frente, labor: Labor, equipos: Equipo[]): n
  * Los precios explícitos por contrato sólo sustituyen su propia modalidad.
  * El operador se valora una vez en el equipo y se clasifica al consolidar. */
 type Contrato13 = {
-  cargo: string; salario: number; retenido: number; tenencia: number;
+  cargo: string; idCargo?: string; salario: number; retenido: number; tenencia: number;
   diasSemana: number; reserva: number; horas: number; hTransporte: number;
   paquetes: Record<number, number>; seleccionado: number; alquilerBase: number;
 };
 const contrato13 = (eq: Equipo) => (eq as Equipo & { operacion13?: Contrato13 }).operacion13;
 
-export function costoEquipo(eq: Equipo, mix: MixEquipo | undefined, paqueteId: string, p: Periodo, frente: Frente, equipos: Equipo[]): CostoEquipo {
+export function costoEquipo(eq: Equipo, mix: MixEquipo | undefined, paqueteId: string, p: Periodo, frente: Frente, equipos: Equipo[], cargos?: Cargo[]): CostoEquipo {
   const paquete = PAQUETES.find(x => x.id === paqueteId) ?? PAQUETES[0];
   const base = mix ?? { equipoId: eq.id, operadorPropioH: 0, operadorTerceroH: 0 };
   const m: MixEquipo = {
@@ -195,18 +197,22 @@ export function costoEquipo(eq: Equipo, mix: MixEquipo | undefined, paqueteId: s
     const hDia = unidades && productividad > 0 ? Math.min(acuerdo.horas, demanda / unidades * Math.max(1 / productividad, acuerdo.hTransporte || 0)) : 0;
     const hMes = hDia * (p.diasConCaña ?? p.diasOperacion);
     const horas = hMes * unidades;
+    const operador = acuerdo.idCargo && cargos?.find(c => c.id === acuerdo.idCargo);
     const plantilla = jornadas13({puestos:acuerdo.cargo ? unidades : 0,
       esquema:frente.turno === "12/24" ? "12x24" : frente.turno,per:p,
       semana:p.jornadaMaxSemanal,dias:p.diasConCaña ?? p.diasOperacion,pagados:p.diasPagados,
-      diasSemana:acuerdo.diasSemana,reserva:acuerdo.reserva,salario:acuerdo.salario});
+      diasSemana:acuerdo.diasSemana,reserva:acuerdo.reserva,
+      salario:operador ? operador.salarioBase : acuerdo.salario,auxilio:operador ? operador.auxilio : undefined});
     const precio = numero === acuerdo.seleccionado || acuerdo.seleccionado < 5 || acuerdo.seleccionado > 8
       ? eq.alquilerH : acuerdo.alquilerBase;
     const alquilerH = numero === acuerdo.seleccionado ? eq.alquilerH : acuerdo.paquetes[numero] ?? precio;
-    const r = paquete13({equipo:{...eq,alquilerH},fila:{tipo:eq.tipo,unidades,horasMes:horas,toneladas},
+    const { intervalo, horometro } = eq as Equipo & { intervalo?:number; horometro?:number };
+    const r = paquete13({intervalo,horometro,equipo:{...eq,alquilerH},fila:{tipo:eq.tipo,unidades,horasMes:horas,toneladas},
       operador:plantilla.costoPropio,horaExterna:m.operadorTerceroH,per:p,numero,
       retenido:acuerdo.retenido,tenencia:acuerdo.tenencia});
     const h = (c: number) => horas ? c / horas : 0;
     return {equipo:eq,paquete,hDia,hMes,unidades,
+      horasTecnico13:r.horasTecnico,variable13:r.variable,
       maquinaH:h(r.maquina+r.seguro+r.tenenciaRetenida),
       operadorH:h(r.operador+r.nominaRetenida+r.detalleAdministracion.operador),
       dieselH:h(r.combustible+r.detalleAdministracion.combustible),
@@ -299,6 +305,9 @@ export interface ResultadoFrente {
   labores: ResultadoLabor[];
   personas: number;
   costoPersonal: number;
+  /** Componente variable directo de diseños importados, antes de gastos generales. */
+  variable13?: number;
+  servicioCorte?: number;
   servicioGuardavias?: { jornales: number; valor: number };
   horasExtraEstimadas: number;
   alertas: string[];
@@ -341,11 +350,12 @@ export function evaluarModelo(input: ModeloInput, paquetePorEquipo?: Record<stri
     // Alzador propio en planta y operador por hora son alternativas excluyentes.
     const enPlanta = !contrato13(eq) && /alzadora/i.test(eq.tipo)
       && input.cargos.some(c => c.id === "C2" && c.personasPorFrente[frente.id] > 0);
-    return costoEquipo(eq, enPlanta && mix ? {...mix,operadorPropioH:0} : mix, pid, p, frente, input.equipos);
+    return costoEquipo(eq, enPlanta && mix ? {...mix,operadorPropioH:0} : mix, pid, p, frente, input.equipos, input.cargos);
   });
 
   const frentes = input.frentes
-    .filter(f => f.activo && f.tDia > 0)
+    // Un diseño con la flota limitada a cero conserva los costos comprometidos.
+    .filter(f => f.activo && (f.tDia > 0 || (f.tDia === 0 && input.proyecto13?.frentes.some(d => d.id === f.id))))
     .map(f => evaluarFrente(f, input, costosCargo, equipos));
 
   const total = {
@@ -412,6 +422,8 @@ function evaluarFrente(f: Frente, input: ModeloInput, cc: Record<string, CostoCa
   const ing = input.ingenios.find(i => i.nombre === f.ingenio);
   const km = input.distancias.find(d => d.frenteId === f.id && d.ingenioId === ing?.id)?.km ?? 0;
   const eqsF = equipos.filter(e => e.equipo.frenteId === f.id);
+  const origen = input.proyecto13?.frentes.find(d => d.id === f.id);
+  const plantilla = origen?.personal;
 
   const laboresList: Labor[] = f.modalidad === "Mecanizado"
     ? ["Corte mecanico", "Cadeneo", "Transporte"]
@@ -437,13 +449,15 @@ function evaluarFrente(f: Frente, input: ModeloInput, cc: Record<string, CostoCa
     ?? input.cargos.find(c => cargoVial(c) && c.propietario === "Propio"));
   if (propios) for (const c of input.cargos) if (cargoVial(c) && c.propietario === "Propio") faltanGuardas -= Math.max(0, c.personasPorFrente[f.id] ?? 0);
   const valorVial = jornales * Math.max(0, vial?.jornal ?? 0);
-  let guardaviaEnNomina = false;
+  const corteContratado = f.modalidad === 'Manual' ? f.corteContratadoT ?? 0 : 0;
+  let guardaviaEnNomina = false, valorRecogedores = 0;
   // Mano de obra de planta por periodo.
   let mo = 0, moLib = 0, personas = 0, costoPersonal = 0, moComun = 0, moTaller = 0;
   const moPorLabor: Record<string, number> = {};
   for (const c of input.cargos) {
     const id = c.id.split("-")[0];
     if (f.modalidad === "Mecanizado" && (id === "C2" || id === "C16" || id === "C4")) continue;
+    if (id === 'C5' && corteContratado > 0) continue;
     if (eqsF.some(e => e.dotacion13?.cargo === id)) continue;
     let n = c.personasPorFrente[f.id] ?? 0;
     if (id === "C2" && f.modalidad === "Manual") {
@@ -461,18 +475,35 @@ function evaluarFrente(f: Frente, input: ModeloInput, cc: Record<string, CostoCa
       guardaviaEnNomina = true;
       continue;
     }
-    const cst = cc[c.id]?.totalMes ?? 0;
-    if (!(id === "C16" && c.propietario === "Tercero" && c.jornalRecogedor)) personas += n;
-    costoPersonal += n * cst;
-    if (c.labor === "Todas") {
-      moComun += n * cst; // se prorratea entre las labores del frente
+    // Del diseño solo se lee la estructura de puestos. El tiempo pagado, el
+    // salario, los aportes, los turnos y la cantidad siguen a la maestra actual.
+    const puesto = plantilla?.find(x => x.cargoId === id);
+    let costo = n * (cc[c.id]?.totalMes ?? 0);
+    if (puesto && c.propietario === "Propio") {
+      const taller = c.labor === "Mantenimiento";
+      const jornada = jornadas13({
+        puestos: cargoVial(c) && propios ? puestos : puesto.puestos,
+        esquema: puesto.turnos === 1 ? '3x8' : f.turno === '12/24' ? '12x24' : f.turno,
+        turnosCubiertos: puesto.turnos === 1 ? 1 : undefined, per:p,
+        dias:diasActivos,pagados:p.diasPagados,diasSemana:puesto.diasSemana,
+        reserva:taller ? 0 : input.proyecto13?.entrada.reserva,
+        salario:c.salarioBase,auxilio:c.auxilio
+      });
+      if (jornada.plantilla) costo = jornada.costoPropio * n / jornada.plantilla;
+    }
+    if (id === "C16" && c.propietario === "Tercero" && c.jornalRecogedor) valorRecogedores += costo;
+    else personas += n;
+    costoPersonal += costo;
+    const labor = puesto && id === 'C12' && c.labor === 'Todas' ? laboresList[0] : c.labor;
+    if (labor === "Todas") {
+      moComun += costo;
       continue;
     }
-    if (c.labor === "Mantenimiento") {
-      moTaller += n * cst; // taller propio asignado a equipos
+    if (labor === "Mantenimiento") {
+      moTaller += costo;
       continue;
     }
-    moPorLabor[c.labor] = (moPorLabor[c.labor] ?? 0) + n * cst;
+    moPorLabor[labor] = (moPorLabor[labor] ?? 0) + costo;
   }
   const eqPorLabor: Record<string, number> = {};
   let eqTotal = 0;
@@ -491,7 +522,7 @@ function evaluarFrente(f: Frente, input: ModeloInput, cc: Record<string, CostoCa
   // Prorrateo de cargos 'Todas' (guardavías, ayudantes, supervisores) entre las labores con MO.
   const moLabores = Object.values(moPorLabor).reduce((s, v) => s + v, 0);
   laboresList.forEach(l => {
-    const share = moLabores > 0 ? (moPorLabor[l] ?? 0) / moLabores : 1 / laboresList.length;
+    const share = !plantilla && moLabores > 0 ? (moPorLabor[l] ?? 0) / moLabores : 1 / laboresList.length;
     moPorLabor[l] = (moPorLabor[l] ?? 0) + moComun * share;
   });
   if (vial) {
@@ -501,16 +532,32 @@ function evaluarFrente(f: Frente, input: ModeloInput, cc: Record<string, CostoCa
     costoPersonal += valorVial;
   }
   // Taller propio: se suma al mantenimiento de los equipos activos del frente.
-  const eqActivosF = eqsF.filter(e => e.hMes > 0);
-  const horasEqF = eqActivosF.reduce((s, e) => s + e.hMes * e.unidades, 0);
-  eqActivosF.forEach(e => {
-    const taller = horasEqF > 0 ? (moTaller * e.hMes * e.unidades) / horasEqF : 0;
-    eqPorLabor[e.equipo.labor] = (eqPorLabor[e.equipo.labor] ?? 0) + taller;
-  });
-  if (eqActivosF.length === 0) moComun += moTaller;
-  mo = Object.values(moPorLabor).reduce((s, v) => s + v, 0) + (eqActivosF.length === 0 ? moTaller : 0);
+  const horasTaller = (e: CostoEquipo) => plantilla ? e.horasTecnico13 ?? 0 : e.hMes * e.unidades;
+  const horasEqF = sum(eqsF, horasTaller);
+  if (plantilla) {
+    // Cada cuadrilla de cuatro técnicos requiere una movilidad. El taller es
+    // un costo único, prorrateado por horas técnicas, nunca por horas de motor.
+    const cuadrillas = horasEqF > 0 ? Math.ceil(horasEqF / (4 * p.horasOrdinariasMes)) : 0;
+    moTaller += cuadrillas * p.camionetaTallerMes;
+    eqTotal += moTaller;
+  }
+  if (horasEqF > 0) {
+    for (const e of eqsF) {
+      const taller = moTaller * horasTaller(e) / horasEqF;
+      eqPorLabor[e.equipo.labor] = (eqPorLabor[e.equipo.labor] ?? 0) + taller;
+    }
+  } else if (plantilla && moTaller) {
+    // Si cambió el paquete y se conservó el taller, sus fijos siguen vigentes.
+    for (const l of laboresList) eqPorLabor[l] = (eqPorLabor[l] ?? 0) + moTaller / laboresList.length;
+  }
+  mo = Object.values(moPorLabor).reduce((s, v) => s + v, 0) + (!plantilla && horasEqF === 0 ? moTaller : 0);
 
   const t = f.tDia * p.diasConCaña;
+  const servicioCorte = t * corteContratado;
+  if (servicioCorte > 0) {
+    moPorLabor['Corte manual'] = (moPorLabor['Corte manual'] ?? 0) + servicioCorte;
+    mo += servicioCorte;
+  }
   const labores: ResultadoLabor[] = laboresList.map(l => {
     const tarifa = tarifaLabor(ing, l, f.modalidad, km);
     const m = moPorLabor[l] ?? 0;
@@ -559,6 +606,9 @@ function evaluarFrente(f: Frente, input: ModeloInput, cc: Record<string, CostoCa
     labores,
     personas,
     costoPersonal,
+    ...(plantilla ? {variable13: servicioCorte + valorVial + valorRecogedores +
+      sum(eqsF, e => e.variable13 ?? e.totalMes)} : {}),
+    ...(corteContratado ? { servicioCorte } : {}),
     ...(vial ? { servicioGuardavias: { jornales, valor: valorVial } } : {}),
     horasExtraEstimadas,
     alertas,
@@ -663,7 +713,7 @@ export function optimizar(input: ModeloInput, paquetesFijos?: Record<string, str
   for (const eq of activos) {
     const frente = input.frentes.find(f => f.id === eq.frenteId) ?? input.frentes[0];
     const ranking = PAQUETES.map(paq => {
-      const c = costoEquipo(eq, mixFor(input, eq), paq.id, p, frente, input.equipos);
+      const c = costoEquipo(eq, mixFor(input, eq), paq.id, p, frente, input.equipos, input.cargos);
       const motivos: string[] = [];
       const cob = coberturaPaquete(paq);
       if (cob < p.coberturaMin) motivos.push(`Cobertura ${cob}/5`);
@@ -724,12 +774,18 @@ export function puntoEquilibrio(input: ModeloInput, r?: ResultadoModelo): PuntoE
   const res = r ?? evaluarModelo(input);
   return res.frentes.map(f => {
     const ingresoPorT = f.toneladas > 0 ? f.ingreso / f.toneladas : 0;
-    const costoVariablePorT = f.toneladas > 0 ? (f.equipos + f.materiales) / f.toneladas : 0;
+    const variable = f.variable13 ?? (f.equipos + f.materiales + (f.servicioCorte ?? 0));
+    const costoVariablePorT = f.toneladas > 0 ? variable / f.toneladas : 0;
     const ggVar = costoVariablePorT * input.periodo.ggPct;
     const contrib = ingresoPorT - costoVariablePorT - ggVar;
-    const fijo = f.manoObra * (1 + input.periodo.ggPct) - f.manoObraLiberada;
+    const fijo = f.variable13 == null
+      ? (f.manoObra - (f.servicioCorte ?? 0)) * (1 + input.periodo.ggPct) - f.manoObraLiberada
+      : f.costo - variable * (1 + input.periodo.ggPct);
     const tEq = contrib > 0 ? fijo / contrib : Infinity;
-    const metaT = contrib > 0 ? (fijo + input.periodo.metaMargen * ingresoPorT * tEq) / contrib : Infinity;
+    const aporteMeta = contrib - input.periodo.metaMargen * ingresoPorT;
+    const metaT = f.variable13 != null
+      ? (aporteMeta > 0 ? fijo / aporteMeta : Infinity)
+      : contrib > 0 ? (fijo + input.periodo.metaMargen * ingresoPorT * tEq) / contrib : Infinity;
     const lab = [...f.labores].sort((a, b) => a.copT - b.copT);
     const resiente = lab[lab.length - 1];
     return {

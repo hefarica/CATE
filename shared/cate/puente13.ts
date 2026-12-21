@@ -70,7 +70,7 @@ function destino13(plan:any,f:any):Ingenio {
  const km=rutasKm13(f);
  const flete=tarifa('Transporte');
  const kmPrecio=plan.entrada.tarifas==='Ingresar'?num13(plan.entrada.precios?.fleteKm):num13(ing.fleteKm);
- const porKm = flete >= km*kmPrecio-1e-6 ? kmPrecio : 0;
+ const porKm = (!f.flete||f.flete.criterio==='Lineal') && flete >= km*kmPrecio-1e-6 ? kmPrecio : 0;
  // El modelo clásico identifica el destino por nombre. Los precios editados por
  // frente no se deben perder al compartir un mismo ingenio entre dos rutas.
  const sufijo=plan.frentes.length>1?' · '+f.id:'';
@@ -98,9 +98,10 @@ export function aCRM13(plan:any):ModeloInput {
   } : {
     guardaviasPropios: {puestos:g.puestos,diasSemana:num13(g.diasSemana,7),reserva:num13(e.reserva)}
   };
-  m.frentes.push({...servicio,id:f.id,nombre:f.nombre,modalidad:f.modo,ingenio:ing.nombre,turno:turno13(f),
+  m.frentes.push({...servicio,...(f.corteManual?{corteContratadoT:f.corteManual.tarifaPonderada}:{}),id:f.id,nombre:f.nombre,modalidad:f.modo,ingenio:ing.nombre,turno:turno13(f),
     tDia:dia13(f),tHa:tch,hectareas:num13(f.hectareas,tch>0?f.t*e.dias/tch:0),activo:true});
   m.distancias.push({frenteId:f.id,ingenioId:ing.id,km:rutasKm13(f)});
+  const idsCargo: Record<string,string> = {};
   for (const item of f.personal) {
    const r=atributos13(item);
    const externo=!!r.externo || (r.cargoId==='C1' && f.pago==='Tercero');
@@ -119,6 +120,7 @@ export function aCRM13(plan:any):ModeloInput {
      propietario,recargoTercero:0,esGuardavia:id==='C1',personasPorFrente:{}};
     m.cargos.push(cargo);c=cargo;
    }
+   idsCargo[id]=c.id;
    // El servicio de un operador externo ya se incluye en el paquete. Los
    // jornales por demanda se asignan al frente y quedan fuera de la nómina.
    c.personasPorFrente[f.id]=jornalRecogedor?r.jornales/e.dias:externo&&id!=='C2'?0:num13(r.plantilla);
@@ -127,7 +129,7 @@ export function aCRM13(plan:any):ModeloInput {
    const n=paq13(row), cl=clase13(row.tipo);
    const labor:Labor=cl==='Cosechadora'?'Corte mecanico':cl==='Tractor'?'Cadeneo':cl==='Alzadora'?'Alce':'Transporte';
    const op=dotacion13(f,claseCargo13[cl]);
-   const operacion13={cargo:claseCargo13[cl]||'',porTurno:op?row.unidades:0,grupos:num13(op?.grupos),
+   const operacion13={cargo:claseCargo13[cl]||'',idCargo:idsCargo[claseCargo13[cl]],porTurno:op?row.unidades:0,grupos:num13(op?.grupos),
       plantilla:num13(op?.plantilla),nomina:num13(op?.costoPropio),salario:num13(op?.salario),
       retenido:num13(e.retenido),tenencia:num13(e.tenencia),diasSemana:num13(e.diasSemana,7),
       reserva:num13(e.reserva),horas:num13(e.frentes?.[f.id]?.horas,num13(e.horas,24)),
@@ -166,13 +168,15 @@ export function aLocal13(plan:any,z:any) {
  for(const f of plan.frentes){
   const ing=destino13(plan,f),frente=f.id,turnos=turno13(f)==='3x8'?3:2;
   const tch=num13(f.tHa,num13(e.tHa)),manual=f.modo==='Manual';
+  const vinculo=e.frentes?.[frente]?.corteManual?.vinculo??e.corteManual?.vinculo;
+  const destajo=manual&&vinculo!=='Propio'?(f.corteManual?.tarifaPonderada??num13(e.destajo)):0;
   local.Ingenios.push({id:ing.id,corteManual:ing.corteManual,corteMec:ing.corteMecanico,cadManual:ing.cadeneoManual,
    cadMec:ing.cadeneoMecanico,alce:ing.alce,flete:ing.fleteFijo,fleteKm:ing.fleteKm,cana:0,costoCana:0});
   local.Rutas.push({frente,ingenio:ing.id,km:rutasKm13(f)});
   local.Frentes.push({id:frente,ingenio:ing.id,modo:manual?'Manual':'Mecánico',pctManual:manual?1:0,
    rotacion13:turno13(f),grupos13:turno13(f)==='2x12'?2:3,horasPorTurno13:24/turnos,
    ha:num13(f.hectareas,tch>0?f.t*e.dias/tch:0),tch,meta:f.t,turnos,horas:num13(e.frentes?.[frente]?.horas,num13(f.horas,num13(e.horas,p.horasPorDia))),diasSemana:num13(e.diasSemana,7),
-   destinoValidado:'No',ciclo:'Completos',destajo:manual?num13(e.destajo):0,corteros:f.flota.corteros,tCortero:num13(e.cortePersona),
+   destinoValidado:'No',ciclo:'Completos',destajo,corteros:f.flota.corteros,tCortero:num13(e.cortePersona),
    relevos:'No',rutaPropia:'Sí',velocidad:p.velKmh,espera:p.tCargaDescarga,carga:p.tViaje});
   for(const row of f.equipos) {
    const eq=preciosEquipo13(e,f,row),n=paq13(row),cl=clase13(row.tipo),op=dotacion13(f,claseCargo13[cl]);
@@ -198,8 +202,7 @@ export function aLocal13(plan:any,z:any) {
    const r=atributos13(item);
    if(Object.values(claseCargo13).includes(r.cargoId)||r.cargoId==='C8')continue;
    const guard=r.cargoId==='C1'&&(r.externo||f.pago==='Tercero');
-   const destajo=r.cargoId==='C5' && num13(e.destajo)>0;
-   if(destajo)continue;
+   if(r.cargoId==='C5'&&destajo>0)continue;
    const recTercero=r.cargoId==='C16'&&r.externo;
    const cnt=guard?num13(r.puestos,f.guardas):recTercero?r.jornales/e.dias:num13(r.plantilla);
    const labor=r.cargoId==='C16'?'Alce':['C4','C5'].includes(r.cargoId)?'Corte':r.cargoId==='C10'?'Transporte':'Apoyo';

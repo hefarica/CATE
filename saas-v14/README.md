@@ -17,3 +17,50 @@ Usá Node 24. Desde la carpeta de este módulo dentro de CATE, ejecutá `npm ci`
 Las migraciones de drizzle se aplican antes de servir. Consultá INFRAESTRUCTURA.md para el entorno local. El proveedor verifica el acceso a la aplicación. La ruta /api/estado rechaza las solicitudes sin sesión. Nunca expongas el servidor de desarrollo como puerta de entrada pública.
 
 El servicio persiste el documento de cada cuenta en una transacción D1, con una revisión común para los espacios y un límite de 12 MiB por escritura y 200 espacios por cuenta. La base es independiente de la instancia MySQL del entorno Express. No hay replicación ni migración implícita entre instalaciones. No se incluyen secretos, usuarios reales ni movimientos de producción en el código. Los importes comerciales son supuestos hasta confirmarlos en campo.
+
+## Tarifas de servicio por frente
+
+En **Nuevo proyecto → Manual → Tarifas de servicio**, elegí **Planta propia** para
+mantener la nómina C5 o **Tercerizado por tonelada** para pagar directamente por
+volumen. El alzador, los recogedores y los supervisores conservan sus propios
+rubros. En varios frentes, **Aplicar a** permite intervenir uno solo o usar la
+mezcla general. Reabrir un proyecto anterior conserva sus supuestos.
+
+- La referencia de `10_PARAMETROS!E6:H12` valora quemada ordinaria, verde ordinaria,
+  quemada festiva y verde festiva. Los porcentajes son sobre toneladas y deben
+  sumar 100 %. Con **Ingresar tarifas** se pueden editar, agregar y quitar tipos.
+- El costo directo es la suma de toneladas realizables de cada tipo por su
+  precio en COP/t. No se redondea el promedio antes de multiplicar ni se cobra
+  el servicio en días sin caña. Los gastos generales se aplican una sola vez.
+- En la exportación aparecen **Corte manual**, **Mezcla de corte**, **Flete por
+  municipio** y **Comparación de fletes** cuando corresponda. En **Ejecución →
+  Corte por día** se reparte la caña recibida a la mezcla prevista para cada
+  fecha contable (06:00 a 06:00). Es una estimación. Solo los comprobantes
+  ingresados afectan el costo causado y las cuentas por pagar.
+
+### Transporte
+
+El peso de reparto es relativo. Dos municipios con pesos 2 y 1 aportan dos
+tercios y un tercio del volumen. Los proyectos nuevos toman el flete de venta
+por municipio. También se puede cobrar el tramo de la distancia promedio
+ponderada, o una tarifa fija más el precio por kilómetro de ida. La comparación
+muestra la diferencia de los dos métodos por tramos. Cada viaje se dimensiona
+por ruta y jornada, independientemente del método de cobro.
+
+| Tabla del libro V12 | Uso |
+|---|---|
+| M Rangos Q8:S36 | Integral de referencia, de 1 a 150 km |
+| M Rangos L35:M37 | Manual o mecánica entre 50,01 y 65 km. Los demás tramos usan la integral |
+| 13_FUENTE_TRANSPORTE A6:B14 | Curva técnica de referencia hasta 55 km. Se interpreta cada banda como límite superior |
+| M Rangos B35:C38 | Distancias de cuatro municipios a Manuelita para cobro por bandas |
+
+Los kilómetros ingresados tienen prioridad. Para los demás orígenes sin dato
+del anexo se estima la distancia de cabecera a planta con factor 1,30. Se usan
+centésimas de kilómetro para consultar el rango y la distancia sin redondear
+para los ciclos. Si falta un rango, se exige revisar los km o cambiar de tabla.
+
+El precio de venta del flete se compara con el costo de la operación y el piso
+para el margen solicitado. Los costos de alquiler por hora y de los contratos
+P10 por tonelada se pagan al proveedor según el paquete. El flete de referencia
+no se suma como costo de máquina. Las condiciones históricas del ZIP se
+conservan solo como comparativo. Para negociar usá el plan del proyecto.

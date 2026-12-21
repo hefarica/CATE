@@ -31,10 +31,13 @@ const instrucciones:Record<string,string>={
  'Ejecución':'El día operativo empieza a las 06:00. El informe compara el rango con el presupuesto completo del diseño guardado. Los registros de origen se conservan íntegros. La caja considera los movimientos anteriores al rango.',
  'Ejecución CRM':'Toma las fechas contables registradas en el CRM. Sin tarifa capturada, valora las entradas con la tarifa del frente. El rango se aplica al seguimiento y la caja. Balance CRM y registros muestran el periodo completo.',
  'Maestra activa':'Datos del espacio activo o del archivo importado y sus paquetes recalculados. Los resultados del proyecto, la maestra y la referencia son vistas independientes.',
- 'Condiciones CRM':'Simulador alterno del ZIP. Recalcula con sus propias reglas usando modalidad, destino, toneladas, municipios, plazo, días, turnos y margen del proyecto. Comprobá las condiciones aplicadas y rechazadas. Los cambios de esta sección se mantienen separados del presupuesto principal.',
+ 'Condiciones CRM':'Comparativo histórico del ZIP. Este ejercicio no incluye la mezcla de corte contratado ni las bandas de flete. Para cotizar usá el plan vigente. Recalcula con sus propias reglas usando modalidad, destino, toneladas, municipios, plazo, días, turnos y margen del proyecto. Comprobá las condiciones aplicadas y rechazadas. Los cambios de esta sección se mantienen separados del presupuesto principal.',
  'Historial':'Cada versión conserva su propia configuración. Abrí un diseño guardado para volver a calcular su matriz de alternativas.'
 };
 const explicacion:Record<string,string>={
+ 'Corte por día':'Participación prevista por tipo sobre las toneladas del día contable, de 06:00 a 06:00. Se estima el servicio antes de gastos generales. El costo causado proviene únicamente de los comprobantes.',
+ 'Mezcla de corte':'Cada participación corresponde a las toneladas de corte manual realizables del frente. El costo del proveedor excluye los gastos generales.',
+ 'Flete por municipio':'El rango se consulta con la distancia de ida. La tarifa aplicada depende de la modalidad elegida. La cantidad de viajes y las horas de equipo siempre se calculan por ruta.',
  'Personal simulado':'El desglose salarial muestra el equivalente de planta propia. El importe del cargo refleja la modalidad elegida. Cuando el proveedor incluye el operador, su remuneración queda dentro del paquete.',
  'Equipos simulados':'Las toneladas indican el flujo atendido por cada clase. La misma caña pasa por varias labores. Sumá costos por clase y tomá las toneladas del frente una sola vez.',
  'Datos de campo':'Sensibilidad individual del alquiler equivalente. Ingresá los valores medidos y el documento de respaldo. Aplicar mediciones lleva inversión, gal/h, COP/gal y mantenimientos al diseño. Vida útil y operador se revisan por separado.',

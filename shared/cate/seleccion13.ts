@@ -13,7 +13,7 @@ export function seleccion13(f: any, meta: number, gg: number) {
   };
   const filas: Fila[] = [];
   const activas = f.labores.filter((l: any) => l.activa);
-  const personal = activas.reduce((s: number, l: any) => s + l.personal, 0);
+  const personal = activas.reduce((s: number, l: any) => s + l.personal + (l.servicio ?? 0), 0);
   const recBase = f.personal.find((p: any) => p.cargoId === 'C16')?.costo ?? 0;
   const corto = (tipo: string) => tipo === 'Vagón cañero' ? 'Vagón' : tipo;
   const resumen = (r: any) => {
@@ -54,7 +54,7 @@ export function seleccion13(f: any, meta: number, gg: number) {
       const taller = f.candidatosTaller(totalHH).total;
       const tallerLabor = totalHH ? taller * hh / totalHH : 0;
       const equipos = lista.reduce((s, a) => s + a.p.total, 0);
-      const costoLabor = (l.personal + ajuste + equipos + tallerLabor) * (1 + gg);
+      const costoLabor = (l.personal + (l.servicio ?? 0) + ajuste + equipos + tallerLabor) * (1 + gg);
       const costoFrente = (personal + ajuste + costoOtras + equipos + taller) * (1 + gg);
       const costoT = f.toneladas > 0 ? costoLabor / f.toneladas : null;
       const tarifa = costoT === null ? null : Math.ceil(costoT / (1 - meta) * 100 - 1e-7) / 100;
@@ -65,8 +65,9 @@ export function seleccion13(f: any, meta: number, gg: number) {
       const posiciones = corteros?.puestos ?? f.flota?.corteros ?? 0;
       bloque.push({
         labor: l.labor,
-        paquetes: lista.length ? lista.map(a => corto(a.r.tipo) + ' P' + a.r.numero).join(' + ') : 'Corteros manuales',
+        paquetes: lista.length ? lista.map(a => corto(a.r.tipo) + ' P' + a.r.numero).join(' + ') : f.corteManual ? 'Corte contratado por tonelada' : 'Corteros manuales',
         detalle: lista.length ? lista.map(a => resumen(a.r)).join(' · ') + (alce?.recogedores ? ', recogedores ' + alce.vinculoRec : '') :
+          f.corteManual ? posiciones + ' corteros estimados del contratista por día. Pago por tonelada, sin nómina propia de corteros.' :
           posiciones + ' corteros por jornada, ' + (corteros?.plantilla ?? 0) + ' en planta. Sin cosechadora.',
         recogedores: alce?.recogedores ?? null,
         costoLabor, costoFrente, tarifa, costoT, referencia: l.referencia,

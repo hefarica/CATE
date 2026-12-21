@@ -92,6 +92,8 @@ export interface Frente {
   ingenio: string;
   turno: Turno;
   activo: boolean;
+  /** Servicio variable del contratista en COP por tonelada manual. */
+  corteContratadoT?: number;
   /** Puestos simultáneos. Cada puesto cubre 24 h por día de actividad.
    * El frente determina dos turnos de 12 h o tres de 8 h, sin fracciones. */
   guardaviasPorDemanda?: { puestos: number; jornal: number };
@@ -171,13 +173,19 @@ export interface MixEquipo {
 export interface ModeloInput {
   /** Diseño original para comparar una propuesta con el simulador de operación. */
   proyecto13?: {
-    entrada: { meta: number };
+    entrada: { meta: number; reserva?: number };
     costo: number;
     ingreso: number;
     tarifa: number | null;
     ingresoMeta: number | null;
     utilidadMeta: number | null;
-    frentes: { turno: string; rutas: unknown[]; flota?: { factible?: boolean } }[];
+    frentes: {
+      id?: string;
+      turno: string;
+      rutas: unknown[];
+      flota?: { factible?: boolean };
+      personal?: { cargoId: string; puestos: number; turnos: number; diasSemana: number }[];
+    }[];
     [key: string]: unknown;
   };
   periodo: Periodo;

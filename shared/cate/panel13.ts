@@ -2,6 +2,8 @@ import { montar14 } from './interfaz14';
 import { calcular13, escenarios13, normalizar13, ficha13, clases13 } from './diseno13';
 import { MUNICIPIOS, INGENIOS_UBICACIONES, distanciaKm } from './ubicacion';
 import { CARGOS_BASE, PERIODO_BASE, INGENIOS_BASE } from './seed';
+import { calcularCorte14, referenciaCorte14 } from './corte14';
+import { bandas14, fletes14, ruta14 } from './fletes14';
 import { tablas13 } from './export13';
 export const estilo13=`
 :host{display:block;color:#17392d;font:14px/1.5 "IBM Plex Sans",Segoe UI,system-ui,sans-serif;--ink:#123d2d;--edge:#d6ded2;--soft:#edf3ea;--paper:#fffef9;--gold:#e9a23e;--sub:#637269}
@@ -9,7 +11,9 @@ export const estilo13=`
 .wrap{max-width:1530px;margin:0 auto 28px}.box{background:var(--paper);border:1px solid var(--edge);border-radius:12px;margin-bottom:14px;overflow:hidden}section,.pad{padding:18px 21px}section+section{border-top:1px solid var(--edge)}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(167px,100%),1fr));gap:13px;align-items:end}.maininputs{grid-template-columns:1.55fr .95fr 1.04fr 1fr;align-items:end}label,.field{font-size:12px;font-weight:650;display:grid;gap:5px;color:#345342}.help{font-size:12px;color:#5d6d63}.units{font-size:11px;font-weight:500;margin-left:6px;color:#708275}
 button,select,input{font:inherit;color:inherit;min-width:0;outline-offset:3px}button,select{cursor:pointer}select,input{padding:10px;border:1px solid #cdd9ca;background:white;border-radius:7px;min-height:41px;width:100%;font-size:14px;font-weight:550}input[type=number]{font-variant-numeric:tabular-nums}input:focus,select:focus,button:focus-visible{outline:2px solid #c67a1c}button{background:transparent;border:1px solid #bfcebf;padding:9px 14px;line-height:1.32;font-size:13px;font-weight:600;border-radius:7px}button:hover{background:#e8f0e6}button.main,button.sel{background:#19583e;color:white;border-color:#19583e}button.main{padding:12px 20px;font-size:14px}button:disabled{opacity:.53;cursor:wait}.segments{display:flex;gap:3px;background:#edf1e8;border-radius:8px;padding:3px}.segments button{flex:1;border-color:transparent;font-size:13px;padding:8px}.segments button.sel{background:#fff;color:#184d31;box-shadow:0 1px 5px #28342420;border-color:#bdcdb7}.search{max-width:228px;min-height:34px;padding:7px 10px;font-size:12px}.chips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}.chips button{border-radius:22px;padding:6px 12px;font-weight:500;font-size:12px}.chips button.sel{background:#205e42}.mu{max-height:237px;overflow:auto;padding:2px}.mu p{margin-top:8px}.modes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 6px}.modes button{text-align:left;padding:12px}.modes button.sel{background:#eff6ec;color:#123e29;border-color:#2b724c;box-shadow:inset 3px 0 #25734c}.modes small{display:block;font-weight:400;font-size:12px;line-height:1.48;margin-top:5px;color:#536359}details{border-top:1px solid var(--edge)}details>summary{cursor:pointer;color:#274837;font-weight:650;padding:13px 20px;font-size:14px}details>summary:hover{background:var(--soft)}details[open]>summary{background:var(--soft)}details>div{padding:16px 21px}.space{margin-top:14px}.bar{padding:15px 20px;background:#f3f6ee;border-top:1px solid var(--edge)}.hint{color:#573c13;background:#fff3d7;border:1px solid #ecd5a1;border-radius:7px;padding:11px 14px;font-size:13px;line-height:1.55}.bad{color:#9c3325!important}.ok{color:#176643!important}.badbox{background:#fff1ea;color:#983923;padding:12px 16px;border-left:3px solid #c15131;border-radius:5px}.dark{background:#123d2d;color:white;padding:20px 22px}.dark .ey{color:#ffd599}.dark .minor{color:#d5e8d9}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:22px}.metric{border-left:1px solid #ffffff40;padding:0 14px}.metric:first-child{border:0;padding-left:0}.metric span{display:block;font-size:12px;color:#d9e9db}.metric b{display:block;color:#fff;font-size:clamp(18px,2.1vw,28px);letter-spacing:-.045em;white-space:nowrap}.metric b.mark{color:#ffd08b}.metric small{color:#d9e9db;font-size:11px}.badge{display:inline-flex;align-items:center;background:#e8f3e7;color:#235237;padding:5px 10px;border-radius:24px;font-size:12px;font-weight:650}.dark .badge{color:#fcdb96;background:#ffffff16;border:1px solid #ffffff38}
 .scroller{overflow:auto;overscroll-behavior-inline:contain;margin-top:12px;border:1px solid var(--edge);border-radius:8px;scrollbar-width:thin}table{border-collapse:separate;border-spacing:0;width:100%;font-size:12.5px;white-space:nowrap;font-variant-numeric:tabular-nums}th,td{padding:10px 11px;text-align:right;border-bottom:1px solid #e1e8df}th{font-size:11.5px;font-weight:650;white-space:normal;line-height:1.35;min-width:82px;background:#ebf2e9;color:#466453}tr:last-child td{border-bottom:0}tr:nth-child(2n) td{background:#fbfbf7}tr:hover td{background:#eff5ec}th:first-child,td:first-child{position:sticky;left:0;z-index:1;text-align:left;border-right:1px solid #dae4d7;font-weight:600}td:first-child{background:var(--paper)}tr.sum td,tr.hit td{background:#e3f0e4!important;color:#15442c;font-weight:700}.num{font-variant-numeric:tabular-nums}.rowtab{display:flex;gap:7px;padding:10px 18px;overflow:auto;border-bottom:1px solid var(--edge)}.rowtab button{flex-shrink:0;border:0}.rowtab button:not(.sel){color:var(--sub)}.plano{padding:20px 21px}.subt{margin:22px 0 8px}.rule{background:#f6f5ed;border-radius:7px;padding:10px 14px;margin-top:12px;border-left:3px solid #d4963f;font-size:13px}.bars{display:grid;gap:12px;margin:16px 0}.line{display:grid;grid-template-columns:92px minmax(100px,1fr) 100px;align-items:center;gap:10px;font-size:12px}.line b{text-align:right;font-variant-numeric:tabular-nums}.trk{background:#ecf0e6;border-radius:6px;height:14px;display:flex;overflow:hidden}.trk i{display:block;height:100%;background:#216344}.trk i:nth-child(2){background:#91b67a}.trk i:nth-child(3){background:#e8b569}.legend{display:flex;flex-wrap:wrap;gap:18px;color:var(--sub);font-size:12px}.legend i{display:inline-block;border-radius:2px;width:9px;height:9px;margin-right:4px}ul{padding-left:20px;margin:8px 0}li{margin:5px 0}#alerta:empty{display:none}#alerta{margin-bottom:12px}.action{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.action button{font-size:12px}.two{display:grid;grid-template-columns:1fr 1fr;gap:20px}.tag{padding:2px 5px;color:#5c624f;background:#f2f0e7;font-size:11px;border-radius:5px}.off{opacity:.58}.result{scroll-margin-top:20px}.hero{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}.link{font-size:12px;padding:5px 9px}.condition{display:grid;grid-template-columns:1fr 1.5fr 1.2fr auto;gap:8px;align-items:end;margin:10px 0}
-@media(max-width:960px){.maininputs,.metrics{grid-template-columns:repeat(2,1fr)}.metric{padding:5px 0;border:0}.two{grid-template-columns:1fr}.modes{grid-template-columns:1fr}.condition{grid-template-columns:1fr 1fr}.hero{display:block}.hero>*+*{margin-top:12px}}
+.servicio{border-top:1px solid var(--edge);padding-top:17px;margin-top:18px}.cm input{min-width:102px;text-align:right;padding:7px 9px}.cm input[type=text]{min-width:215px;text-align:left}
+ .servicio .minor{margin:8px 0}.servicio details{margin-top:12px}.servicio .grid{margin-top:8px}
+ @media(max-width:960px){.maininputs,.metrics{grid-template-columns:repeat(2,1fr)}.metric{padding:5px 0;border:0}.two{grid-template-columns:1fr}.modes{grid-template-columns:1fr}.condition{grid-template-columns:1fr 1fr}.hero{display:block}.hero>*+*{margin-top:12px}}
 @media(max-width:560px){section,.pad,.plano,details>div,.bar,.dark{padding:14px}.maininputs{grid-template-columns:1fr}.grid{grid-template-columns:1fr 1fr}.metrics{gap:13px}.metric b{font-size:18px}.modes button{padding:9px}.top{display:block}.top .action{margin-top:12px}.search{max-width:none}.scroller{max-width:100%}th,td{padding:9px}.line{grid-template-columns:70px 1fr 78px}.ey{letter-spacing:1px}}
 @media print{.form,.top button,.action,.rowtab,#alerta{display:none}.scroller{overflow:visible;border:none}th,td{font-size:8px;white-space:normal;padding:4px;min-width:0}.dark,.dark *{color:#17392d!important;background:white}.plano{padding:8px}section{break-inside:avoid}.box{border:none}}
 `;
@@ -46,7 +50,17 @@ export function montar13(host:HTMLElement, api:any={}){
    $('centro').scrollIntoView({block:'start'});
   }catch(err){cerrarCentro();throw err;}
  }
- let e=normalizar13(api.entrada||{meta:.08}), q:any, tab=0, ix=0, lab='', busy=false;
+ // Las entradas históricas sin criterio conservan su flete lineal y el cargo C5.
+ function abrirEntrada(){
+  const inicio=api.entrada;
+  if(!inicio||Object.keys(inicio).every(k=>k==='meta'))
+    return normalizar13({meta:inicio?.meta??.08,fleteCalculo:'Municipios',corteManual:referenciaCorte14()});
+  // Un borrador puede estar a medio editar, por ejemplo sin precio de venta.
+  // La validación completa se repite al calcular, antes de mostrar o guardar resultados.
+  try{return normalizar13(inicio);}
+  catch{return {...normalizar13({meta:.08}),...structuredClone(inicio)};}
+ }
+ let e=abrirEntrada(), q:any, tab=0, ix=0, lab='', busy=false;
  const leer=(key:string)=>key.split('.').reduce((w:any,k)=>w?.[k],e);
  const poner=(key:string,v:any)=>{
    const parts=key.split('.'),k=parts.pop()!;
@@ -64,12 +78,148 @@ export function montar13(host:HTMLElement, api:any={}){
  const fields=(list:string[][],prefix='')=>list.map(([k,t])=>inp(prefix+k,t)).join('');
  const campoTurno=(pref='')=>sel(pref+'turno','Esquema de trabajo',pref?[['','Heredar'],...turnos]:turnos);
  const salar=()=>grid(CARGOS_BASE.map(x=>inp('salarios.'+x.id,x.id+' · '+(x.id==='C16'?'Recogedores manuales':x.id==='C2'?'Alzador · operador de la alzadora':x.nombre),x.salarioBase)).join(''));
+ // La edición porcentual actualiza solo la vista previa para conservar el foco.
+ const idsFrentes=()=>Array.from({length:Math.max(1,Math.min(e.numero||1,32))},(_,i)=>'F'+(i+1));
+ const manuales=()=>idsFrentes().filter(id=>(e.frentes[id]?.modo||e.modo)==='Manual');
+ let ambito='';
+ const prefijoCorte=()=>ambito?'frentes.'+ambito+'.corteManual':'corteManual';
+ const servicio=()=>leer(prefijoCorte())??e.corteManual;
+ function editarCorte(){
+   const p=prefijoCorte();
+   if(!leer(p))poner(p,structuredClone(e.corteManual||{vinculo:'Propio'}));
+   if(!leer(p).tipos)poner(p,{...referenciaCorte14(),vinculo:leer(p).vinculo});
+   return leer(p);
+ }
+ function campoCorte(t:any,i:number,k:string,label:string) {
+   const tipo=k==='nombre'?'text" maxlength="100':'number" step="any" min="0'+(k==='porcentaje'?'" max="100':'');
+   return '<input type="'+tipo+'" data-cm="'+k+'" data-fila="'+i+'" aria-label="'+label+' · fila '+(i+1)+'" value="'+esc(t[k])+'">';
+ }
+ function opcionesCorte(){
+   const ids=manuales();
+   if(!ids.length)return '';
+   if(!ids.includes(ambito))ambito='';
+   const local=ids.filter(id=>!!e.frentes[id]?.corteManual);
+   const mostrar=ids.length>1||local.length;
+   if(!mostrar)ambito='';
+   const c=servicio(),tercero=c?.vinculo==='Tercero',manual=c?.fuente==='Ingresar';
+   return '<div class="servicio"><div class="row split"><h3>Corte manual · costo de los corteros</h3>'+
+     (mostrar?'<label>Aplicar a<select id="cm-frente"><option value="">Todos los manuales sin ajuste</option>'+ids.map(id=>'<option value="'+id+'"'+(id===ambito?' selected':'')+'>'+id+(local.includes(id)?' · personalizado':' · general')+'</option>').join('')+'</select></label>':'')+'</div>'+
+     (mostrar?'<div id="cm-local"></div>':'')+
+     '<div class="row space">'+btn('vinculo:Propio','Planta propia',!tercero)+btn('vinculo:Tercero','Tercerizado por tonelada',tercero)+'</div>'+
+     (!tercero?ayuda('El cargo C5 se presupuesta en nómina durante el período pagado. Configurá su salario en los detalles avanzados.') :
+      ayuda('El contratista cobra solo las toneladas de corte manual. El alzador y los recogedores se presupuestan por separado.')+
+      '<div class="row space">'+btn('origenCM:Referencia','Tarifas de referencia',!manual)+btn('origenCM:Ingresar','Ingresar tarifas',manual)+'</div>'+
+      ayuda(manual?'Definí nombre, COP/t y participación de cada tipo. Usá 0 % para excluir una modalidad.':'Maestro CATE · 10_PARAMETROS, filas 6 a 9. Los porcentajes se aplican a las toneladas, no al número de días.')+
+      '<div class="scroller"><table class="cm"><thead><tr><th>Tipo de corte</th><th>Tarifa COP/t</th><th>Participación %</th><th>Aporte COP/t</th><th>t/día</th><th>t período</th>'+(manual?'<th>Editar</th>':'')+'</tr></thead><tbody>'+
+      c.tipos.map((r:any,i:number)=>'<tr><td>'+(manual?campoCorte(r,i,'nombre','Tipo de corte'):esc(r.nombre))+'</td><td>'+(manual?campoCorte(r,i,'tarifa','Tarifa COP por tonelada'):cop(r.tarifa,3))+'</td><td>'+campoCorte(r,i,'porcentaje','Participación %')+'</td><td id="cm-a'+i+'"></td><td id="cm-d'+i+'"></td><td id="cm-m'+i+'"></td>'+(manual?'<td>'+btn('borrarCM:'+i,'Quitar',false,'link')+'</td>':'')+'</tr>').join('')+
+      '</tbody></table></div><div class="row split space"><div role="status" id="cm-total"></div><div class="row">'+(manual?btn('agregarCM','+ Agregar tipo de corte'):'')+btn('baseCM','Restaurar mezcla del Excel',false,'link')+'</div></div><div id="cm-aviso"></div>'+
+      ayuda('La vista previa usa el volumen solicitado. El plan final limita el pago a lo que puede cortar y transportar el frente.'))+'</div>';
+ }
+ function vistaCorte(){
+   const c=servicio(),ids=manuales();
+   if($('cm-local')){
+     const lista=ids.filter(id=>e.frentes[id]?.corteManual);
+     $('cm-local').innerHTML=ambito?(lista.includes(ambito)?btn('heredarCM','Volver al ajuste general',false,'link'):ayuda('Al editar, se crea una condición propia para '+ambito+'.')):ayuda(lista.length?'Con ajuste propio · '+lista.join(', '):'Esta mezcla se aplica a los frentes manuales.');
+   }
+   if(!$('cm-total')||!c)return;
+   const peso=(id:string)=>e.frentes[id]?.peso??1;
+   const suma=(ids:string[])=>ids.reduce((s,id)=>s+peso(id),0);
+   const destinatarios=ambito?[ambito]:ids.filter(id=>!e.frentes[id]?.corteManual);
+   const t=e.t*suma(destinatarios)/suma(idsFrentes());
+   let total=0;
+   c.tipos.forEach((r:any,i:number)=>{
+     total+=r.porcentaje||0;
+     $('cm-a'+i).textContent=r.tarifa&&r.porcentaje!=null?cop(r.tarifa*r.porcentaje/100,5):'—';
+     $('cm-d'+i).textContent=r.porcentaje!=null?n(t*r.porcentaje/100,2):'—';
+     $('cm-m'+i).textContent=r.porcentaje!=null?n(t*e.dias*r.porcentaje/100,2):'—';
+   });
+   const partes=Number(total.toFixed(8)).toLocaleString('es-CO',{maximumFractionDigits:8})+' %';
+   try{
+    const s=calcularCorte14(c,t*e.dias,e.dias)!;
+    $('cm-total').innerHTML='<b class="ok">'+partes+' · '+cop(s.tarifaPonderada,5)+'/t</b> &nbsp; '+n(t,2)+' t/día × '+n(e.dias)+' días = '+n(s.toneladas,2)+' t';
+    $('cm-aviso').innerHTML=nota('Servicio directo · <b>'+cop(s.costoDia,2)+'</b> por día con caña · <b>'+cop(s.costo,2)+'</b> en el período · '+n(e.pagados-e.dias)+' días sin corte a $0.');
+   }catch(err:any){
+    $('cm-total').innerHTML='<b class="bad">'+partes+' de 100 %</b>';
+    $('cm-aviso').innerHTML='<p class="bad">'+esc(err.message)+'</p>';
+   }
+ }
+ function accionCorte(a:string,v:string){
+   if(a==='heredarCM')poner(prefijoCorte(),null);
+   else if(a==='baseCM')poner(prefijoCorte(),referenciaCorte14());
+   else {
+    const c=editarCorte();
+    if(a==='vinculo')c.vinculo=v;
+    if(a==='origenCM'&&v!==c.fuente){
+      if(v==='Referencia'){
+        c.personalizadas=c.tipos;
+        c.tipos=c.referencia||referenciaCorte14().tipos;
+      }else{
+        c.referencia=c.tipos;
+        c.tipos=c.personalizadas||structuredClone(c.tipos);
+      }
+      c.fuente=v;
+    }
+    if(a==='agregarCM')c.tipos.push({nombre:'',tarifa:null,porcentaje:0});
+    if(a==='borrarCM'){
+      if(c.tipos.length===1)throw Error('Conservá al menos un tipo de corte.');
+      c.tipos.splice(+v,1);
+    }
+   }
+   $('cm-ui').innerHTML=opcionesCorte();vistaCorte();invalidate();
+   if(a==='agregarCM')$('cm-ui').querySelectorAll<HTMLInputElement>('[data-cm="nombre"]')[servicio().tipos.length-1]?.focus();
+ }
+ const tramo=(b:any)=>b?n(b.desde,2)+' – '+n(b.hasta,2):'Fuera de tabla';
+ const criterio=(v:string)=>v==='Municipios'?'Por municipio':v==='Promedio'?'Por distancia media':'Fijo + km';
+ const fuenteFlete=(v:string)=>v==='Integral'?'Integral · M Rangos':v==='Modal'?'Por modalidad · M Rangos':'Curva CATE · hoja 13';
+ function opcionesFlete(){
+   return '<div class="servicio"><h3>Transporte · tarifa del servicio</h3>'+
+    grid(sel('fleteCalculo','Cómo se cobra',[['Municipios','Por municipio · ponderar COP/t'],['Promedio','Un tramo por km promedio'],['Lineal','Flete fijo + COP/t por km']])+
+       sel('fleteTabla','Tabla de referencia',[['Integral','Integral · 1 a 150 km'],['Modal','Manual o mecánico · anexo'],['CATE','Curva CATE · hasta 55 km']]))+
+    ayuda('El flete se cobra por tonelada transportada. Las horas de tractomula y los contratos de equipos son costos operativos independientes.')+
+    '<div id="rutas">'+rutas()+'</div><div id="flete-vivo" aria-live="polite"></div>'+
+    col('Ver rangos y valores de referencia',ayuda('M Rangos · Q8 a S36. El anexo por modalidad distingue de 50,01 a 65 km y usa el integral en los demás tramos. La curva de la hoja 13 usa la tarifa de la columna B hasta cada límite superior.')+
+    tabla('Rango km|Integral COP/t|Manual COP/t|Mecánico COP/t|Fuente de la fila',bandas14('Integral',e.modo).map((b,i)=>[tramo(b),cop(b.tarifa),cop(bandas14('Modal','Manual')[i].tarifa),cop(bandas14('Modal','Mecanizado')[i].tarifa),b.fuente]))+
+    tabla('Rango km|Curva CATE COP/t|Fuente de la fila',bandas14('CATE',e.modo).map(b=>[tramo(b),cop(b.tarifa,4),b.fuente])),'bandas')+'</div>';
+ }
+ function vistaFlete(){
+   const ing=INGENIOS_UBICACIONES.find(x=>x.id===e.ingenio)!;
+   const total=e.municipios.reduce((s:number,id:string)=>s+(e.pesos[id]??1),0);
+   if(!total){$('flete-vivo').innerHTML=ayuda('Seleccioná el origen de la caña.');return;}
+   const base=INGENIOS_BASE.find(i=>i.id===e.ingenio);
+   const valor=(k:'fleteFijo'|'fleteKm')=>e.tarifas==='Ingresar'?e.precios[k]??0:base?.[k]??(INGENIOS_BASE[0][k]+INGENIOS_BASE[2][k])/2;
+   try{
+    const filas=e.municipios.map((id:string)=>{
+      const m=MUNICIPIOS.find(a=>a.id===id)!;
+      const tDia=e.t*(e.pesos[id]??1)/total;
+      return {nombre:m.nombre,...ruta14(e,id,distanciaKm(m,ing)),tDia,tServidas:tDia};
+    });
+    const f=fletes14(e,filas,valor('fleteFijo'),valor('fleteKm'));
+    $('flete-vivo').innerHTML=resumenFlete(f,filas,true);
+   }catch(err:any){$('flete-vivo').innerHTML='<p class="bad">'+esc(err.message)+'</p>';}
+ }
+ function resumenFlete(f:any,rutas:any[],previa=false){
+   const cols=f.filas.map((r:any,i:number)=>[r.nombre,pct(r.proporcion),n(r.km,2),rutas[i].origen,tramo(r.banda),cop(r.tarifa,2),n(r.toneladasDia,2),n(r.toneladas,2),cop(r.aplicada,2),cop(r.total,2)]);
+   return '<div class="row split space"><b>'+esc(fuenteFlete(f.tabla))+' · '+criterio(f.criterio)+'</b><b>'+cop(f.activa,2)+'/t · '+cop(f.total,2)+'</b></div>'+
+     ayuda(previa?'Proyección sobre el volumen solicitado y la modalidad general. El plan detalla cada frente con su capacidad real.':'El importe aplicado corresponde a la referencia de venta antes de compararla con el piso de margen.')+
+     tabla('Municipio|Reparto|Km ida|Distancia|Rango km|Tabla COP/t|t/día|t período|Aplicada COP/t|Flete período COP',cols)+
+     nota('<b>'+n(f.km,2)+' km ponderados</b> · Rango '+tramo(f.promedio)+' km · '+cop(f.promedio?.tarifa,2)+'/t por distancia media · '+cop(f.ponderada,2)+'/t por municipio. Diferencia del período (municipios menos media) <b>'+cop(f.diferencia,2)+'</b>.')+
+     ayuda('Se usan los pesos de reparto para promediar la distancia y, por separado, el valor de los tramos. Los ciclos y viajes se calculan por municipio.');
+ }
+ function resumenCorte(f:any){
+   const s=f.corteManual;
+   if(f.modo!=='Manual')return '';
+   if(!s)return titulo('Corte manual · planta propia')+ayuda('Se incluye la nómina C5 de corteros. No se agrega un servicio por tonelada.');
+   return titulo('Corte manual · pago al contratista')+
+    ayuda((s.fuente==='Referencia'?'10_PARAMETROS · tarifa del Excel':'Tarifas ingresadas')+' · '+n(f.flota.corteros)+' corteros diarios de referencia del proveedor. Sin nómina propia de corteros.')+
+    tabla('Tipo|Peso %|COP/t|Aporte COP/t|t/día|COP/día|t período|COP período',s.tipos.map((t:any)=>[t.nombre,n(t.porcentaje,3),cop(t.tarifa,3),cop(t.aporte,5),n(t.toneladasDia,2),cop(t.costoDia,2),n(t.toneladas,2),cop(t.costo,2)]).concat([['Total ponderado','100','—',cop(s.tarifaPonderada,5),n(s.toneladasDia,2),cop(s.costoDia,2),n(s.toneladas,2),cop(s.costo,2)]]),r=>r[0]==='Total ponderado')+
+    nota('Costo directo por '+n(s.dias)+' días con caña de '+n(e.pagados)+' · '+n(e.pagados-e.dias)+' días sin corte a $0. El costo completo de la labor incluye además sus apoyos y gastos generales.');
+ }
  function rutas(){
    const i=INGENIOS_UBICACIONES.find(x=>x.id===e.ingenio)!;
    return e.municipios.map((key:string)=>{
      const m=MUNICIPIOS.find(x=>x.id===key)!;
-     return '<div class="grid space"><b>'+esc(m.nombre)+'</b>'+inp('km.'+key,'Km de ida',n(distanciaKm(m,i),2))+inp('pesos.'+key,'Peso de reparto',1)+'</div>';
-   }).join('')+ayuda('Los pesos se normalizan al total. Usá 2 y 1 para repartir dos tercios y un tercio. Los km en gris se estiman desde la cabecera, con factor vial 1,30.');
+     return '<div class="grid space"><b>'+esc(m.nombre)+'</b>'+inp('km.'+key,'Km de ida',n(ruta14({...e,km:{}},key,distanciaKm(m,i)).km,2))+inp('pesos.'+key,'Peso de reparto',1)+'</div>';
+   }).join('')+ayuda('Los pesos se normalizan al total. Usá 2 y 1 para repartir dos tercios y un tercio. Los km de ida ingresados tienen prioridad. Las estimaciones usan la distancia entre cabecera y planta × 1,30. Manuelita tiene cuatro distancias de anexo en los modos por tramos.');
  }
  function flota(){
   return clases13.map((t,i)=>{
@@ -97,11 +247,12 @@ export function montar13(host:HTMLElement, api:any={}){
     ayuda(e.municipios.length+' en el plan · La distancia y el volumen se ajustan por municipio en los detalles.')+'</section>'+
     '<section><h3><span class="ico">3</span>Tarifas de servicio</h3><div class="modes">'+
     [['Rentable','Calcular con ingenio y distancia','Calcula el piso de venta por labor para lograr tu margen.'],['Referencia','Usar tarifa de referencia','Mide el resultado con las tarifas de la base y muestra la brecha.'],['Ingresar','Ingresar tarifas','Usa los precios acordados y calcula cuánto necesitás negociar.']].map(([v,t,d])=>btn('tar:'+v,t+'<small>'+d+'</small>',v===e.tarifas)).join('')+'</div>'+
-    (e.tarifas==='Ingresar'?grid(fields([['corte','Corte COP/t'],['cadeneo','Cadeneo COP/t'],['alce','Alce manual COP/t'],['fleteFijo','Flete base COP/t'],['fleteKm','Flete COP/t·km']],'precios.')):e.modo==='Manual'?grid(inp('precios.alce','Referencia de alce COP/t · opcional',INGENIOS_BASE.find(x=>x.id===e.ingenio)?.alce??'Base')):'')+
+    (e.tarifas==='Ingresar'?grid(fields([['corte','Corte COP/t'],['cadeneo','Cadeneo COP/t'],['alce','Alce manual COP/t'],...(e.fleteCalculo==='Lineal'?[['fleteFijo','Flete base COP/t'],['fleteKm','Flete COP/t·km']]:[])],'precios.')):e.modo==='Manual'?grid(inp('precios.alce','Referencia de alce COP/t · opcional',INGENIOS_BASE.find(x=>x.id===e.ingenio)?.alce??'Base')):'')+
+    '<div id="cm-ui">'+opcionesCorte()+'</div>'+opcionesFlete()+
     '<div class="rule" id="cover"></div></section>'+
     col('Detalles avanzados · Período, rutas y frentes',
     grid(inp('nombre','Nombre del proyecto','Proyecto de cosecha',1,true)+fields([['numero','Frentes'],['dias','Días con caña'],['pagados','Días pagados'],['diasSemana','Días activos · semana pico'],['horas','Horas disponibles de flota'],['tHa','Toneladas por ha'],['vagones','Vagones por tractomula'],['cortePersona','t/día por cortero']]))+
-    titulo('Rutas de transporte')+'<div id="rutas">'+rutas()+'</div>'+titulo('Configuración por frente')+ayuda('Se reparten las toneladas entre los frentes según su peso. Las condiciones locales prevalecen sobre las generales.')+'<div id="frentes">'+frentes()+'</div>','r')+
+    titulo('Configuración por frente')+ayuda('Se reparten las toneladas entre los frentes según su peso. Las condiciones locales prevalecen sobre las generales.')+'<div id="frentes">'+frentes()+'</div>','r')+
     col('Turnos, guardavías y personal de apoyo',
      grid(campoTurno()+sel('pago','Guardavías',pago)+inp('minimo','Mínimo de puestos viales')+inp('guardas','Puestos fijados · 0 auto')+inp('jornal8','Jornal cotizado 8 h · 0 estima')+inp('jornal12','Jornal cotizado 12 h · 0 estima')+inp('semana','Horas por semana')+inp('reserva','Reserva de personal %',5,100))+
      nota('Los puestos viales se cubren de 06:00 a 06:00 cada día con caña. En 12/24 hay tres grupos y dos turnos activos. La jornada y los descansos se revisan antes de programar.')+
@@ -115,7 +266,7 @@ export function montar13(host:HTMLElement, api:any={}){
       grid(([['factorUso','Uso %'],['disponibilidadMecanica','Disponibilidad %'],['eficienciaOperacional','Eficiencia %'],['ggPct','Gastos generales %'],['velKmh','Velocidad km/h'],['tViaje','t por viaje'],['tCargaDescarga','Carga y espera h'],['horasMesCanon','Horas de posesión'],['camionetaTallerMes','Movilidad del taller'],['smmlv','Salario mínimo'],['auxilioTransporte','Auxilio mensual'],['horasOrdinariasMes','Horas ordinarias/mes']] as string[][]).map(([k,l])=>inp('ajustes.'+k,l,(PERIODO_BASE as any)[k],l.includes('%')?100:1)).join('')+inp('capital','Caja inicial COP')+inp('plazo','Días para cobrar'))+
       titulo('Salario base por cargo · COP al mes')+salar()+titulo('Aportes, recargos y prestaciones · %')+grid([['saludPct','Salud'],['pensionPct','Pensión'],['arlPct','ARL'],['cajaPct','Caja'],['icbfPct','ICBF'],['senaPct','SENA'],['cesantiasPct','Cesantías'],['interesesCesantiasPct','Intereses'],['primaPct','Prima'],['vacacionesPct','Vacaciones'],['pctDominicalFestivo','Peso de festivos'],['recargoNocturno','Noche'],['horaExtraDiurna','Extra día'],['horaExtraNocturna','Extra noche'],['dominicalFestivo','Descanso obligatorio']].map(([k,l])=>inp('ajustes.'+k,l,(PERIODO_BASE as any)[k],100)).join('')),'s')+
     '<div class="bar row split">'+btn('calcular','Generar proyecto completo &nbsp; →',false,'main')+'<span class="help" id="dirty">El proyecto se guarda solo cuando lo confirmás.</span></div>';
-  for(const id of keep){if($(id))($(id) as HTMLDetailsElement).open=true;} cobertura();
+  for(const id of keep){if($(id))($(id) as HTMLDetailsElement).open=true;} cobertura();vistaCorte();vistaFlete();
  }
  function cobertura(){
   const a=e.guardas||e.minimo||5,d=e.dias??25,k=e.turno==='3x8'?3:2;
@@ -145,7 +296,7 @@ export function montar13(host:HTMLElement, api:any={}){
     '<div class="two space">'+rows.map(hacer).join('')+'</div>'+
     titulo('Dónde se concentra el costo')+
     '<div class="legend"><span><i style="background:#216344"></i>Equipo con operador</span><span><i style="background:#91b67a"></i>Personal de apoyo y corte manual</span><span><i style="background:#e8b569"></i>Taller y gastos generales</span></div>'+
-    '<div class="bars">'+rows.map((l:any)=>'<div class="line"><span>'+l.labor+'</span><div class="trk">'+[l.equipo,l.personal,l.taller+l.gg].map(v=>'<i style="width:'+100*v/Math.max(1,...rows.map((x:any)=>x.costo))+'%"></i>').join('')+'</div><b>'+mm(l.costo)+' MM</b></div>').join('')+'</div>'+
+    '<div class="bars">'+rows.map((l:any)=>'<div class="line"><span>'+l.labor+'</span><div class="trk">'+[l.equipo,l.personal+(l.servicio||0),l.taller+l.gg].map(v=>'<i style="width:'+100*v/Math.max(1,...rows.map((x:any)=>x.costo))+'%"></i>').join('')+'</div><b>'+mm(l.costo)+' MM</b></div>').join('')+'</div>'+
     ayuda('La combinación se elige para todo el frente. Las tarifas de alquiler incluidas en la base requieren cotización del proveedor.');
  }
  function contrato(f:any){
@@ -204,7 +355,7 @@ export function montar13(host:HTMLElement, api:any={}){
  }
  function costos(f:any){
    return '<h2>Presupuesto por labor</h2>'+ayuda('Importes en millones de pesos. El operador del equipo se incluye en su paquete. Las ventanas muestran costos medios distribuidos entre los días con caña.')+
-   tabla('Labor|Personal y apoyo|Equipo|Taller|Generales|Fijo|Variable|Total|Por día|Por semana|Quincena',f.labores.filter((a:any)=>a.activa).map((l:any)=>[l.labor,...[l.personal,l.equipo,l.taller,l.gg,l.fijo,l.variable,l.costo,l.costo/e.dias,l.costo/e.dias*Math.min(e.dias,7),l.costo/e.dias*Math.min(15,e.dias)].map(mm)]))+
+   tabla('Labor|Personal y apoyo|Corte contratado|Equipo|Taller|Generales|Fijo|Variable|Total|Por día|Por semana|Quincena',f.labores.filter((a:any)=>a.activa).map((l:any)=>[l.labor,...[l.personal,l.servicio||0,l.equipo,l.taller,l.gg,l.fijo,l.variable,l.costo,l.costo/e.dias,l.costo/e.dias*Math.min(e.dias,7),l.costo/e.dias*Math.min(15,e.dias)].map(mm)]))+
    titulo('Volumen y contribución')+tabla('Fijo del período|Variable/t|Aporte/t ref.|Equilibrio t/día|Meta t/día|Capacidad t/día',[[mm(f.fijo)+' MM',cop(f.toneladas?f.variable/f.toneladas:null),cop(f.aporte),n(f.pe,2),n(f.peMeta,2),n(f.flota.capacidad,2)]])+
    nota('Equilibrio indicativo = costo fijo ÷ contribución por tonelada ÷ días activos. Solo vale con la estructura y mezcla actuales. Al cambiar de flota o de viajes, volvé a simular.'+(f.pe===null?' La tarifa de referencia no genera contribución suficiente.':f.pe>f.flota.capacidad?' El volumen de equilibrio supera la capacidad instalada.':''))+
    titulo('Capital de trabajo · proyecto')+tabla('Días hasta el cobro|Costo día pagado|Capital estimado|Caja inicial|Faltante',[[e.plazo,mm(q.costo/e.pagados)+' MM',mm(q.capital)+' MM',mm(e.capital)+' MM',mm(q.brechaCaja)+' MM']])+ayuda('Necesidad de caja aproximada con costo diario uniforme hasta el primer cobro. Confirmá los plazos de nómina y proveedores.');
@@ -218,6 +369,13 @@ export function montar13(host:HTMLElement, api:any={}){
  function checks(f:any){
    const check=(a:number,b:number,t=.01)=>Math.abs(a-b)<=t?'Cuadra':'Revisar';
    const lista=[['Costo del frente',f.costo,f.labores.reduce((s:number,l:any)=>s+l.costo,0)],['Fijo más variable',f.costo,f.fijo+f.variable],['Horas cubiertas de guardavías',f.guardia.puestos*24*e.dias,f.guardia.horasCubiertas],['Alzador por puesto',f.alce.unidades,f.alce.operadoresTurno],['Recogedores por turno',f.alce.unidades*f.dotacion,f.alce.recogedoresTurno],['Toneladas entregables',f.toneladas,f.rutas.reduce((s:number,r:any)=>s+r.tServidas*e.dias,0)]];
+   if(f.corteManual){
+    const c=f.corteManual;
+    lista.push(['Toneladas por tipo de corte',f.toneladas,c.tipos.reduce((s:number,r:any)=>s+r.toneladas,0)],
+      ['Pago por corte manual',f.labores[0].servicio,c.tipos.reduce((s:number,r:any)=>s+r.costo,0)],
+      ['Corteros en nómina propia',0,f.personal.filter((p:any)=>p.cargoId==='C5').length]);
+   }
+   lista.push(['Flete por municipios',f.labores[3].ingreso,f.flete.filas.reduce((s:number,r:any)=>s+r.total,0)]);
    return '<h2>Validación de la simulación</h2>'+tabla('Control|Modelo|Reconstruido|Estado',lista.map(([k,a,b])=>[k,n(a,2),n(b,2),check(a,b)]))+
     titulo('Condiciones antes de contratar')+'<ul>'+q.alertas.map((x:string)=>'<li>'+esc(x)+'</li>').join('')+'</ul>'+ayuda('Se priorizan capacidad, cobertura y jornada. Entre candidatos admisibles se minimiza el costo del frente y se calcula el piso de venta. La aprobación comercial exige confirmar el alcance de las tarifas, incluso el de los servicios a todo costo.');
  }
@@ -233,6 +391,8 @@ export function montar13(host:HTMLElement, api:any={}){
    '<div class="plano"><p class="ey">'+esc(f.id)+' · '+esc(f.modo)+' · '+ht(f.turno)+' · '+n(f.km,1)+' km · '+n(f.plantilla)+' plazas con relevos</p>'+
    (!q.aptoOperativo?'<div class="hint" style="margin-bottom:14px"><b>Simulación con restricciones.</b> '+esc(f.alertas.filter((x:string)=>/jornada|guardavías|incumple|requiere |sin capacidad|recogedores/.test(x)).join(' ')||'Revisá los controles de capacidad y jornada antes de programar.')+'</div>':'')+
    ((tab===0||tab===3||tab===1&&(!lab||lab==='Alce'))?roles(f):'')+screens[tab](f)+
+   (tab===0||tab===3||tab===4||tab===1&&lab==='Corte'?resumenCorte(f):'')+
+   (tab===0||tab===2||tab===4||tab===1&&lab==='Transporte'?titulo('Flete de referencia por municipio')+resumenFlete(f.flete,f.rutas):'')+
    '<div class="row split space"><span class="help">Valores simulados · '+n(e.pagados)+' días pagados · '+n(e.dias)+' días con caña</span>'+btn('tab:6','Ver controles y supuestos',false,'link')+'</div></div>';
  }
  function invalidate(){
@@ -254,16 +414,27 @@ export function montar13(host:HTMLElement, api:any={}){
     const norm=(s:string)=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
     root.querySelectorAll<HTMLButtonElement>('.chips button').forEach(b=>b.hidden=!norm(b.innerText||b.textContent||'').includes(norm(target.value)));return;
    }
+   if(target.id==='cm-frente'){
+     ambito=target.value;$('cm-ui').innerHTML=opcionesCorte();vistaCorte();return;
+   }
+   const cm=target.dataset.cm;
+   if(cm){
+     const r=editarCorte().tipos[Number(target.dataset.fila)];
+     r[cm]=cm==='nombre'?target.value:target.value===''?null:Number(target.value);
+     vistaCorte();invalidate();return;
+   }
    const key=target.dataset.key;if(!key)return;
-   const isText=target.type==='text'||['modo','turno','ingenio','pago'].includes(key.split('.').pop()!);
+   const isText=target.type==='text'||['modo','turno','ingenio','pago','fleteCalculo','fleteTabla','vinculoRec'].includes(key.split('.').pop()!);
    const v=target.value===''?null:isText?target.value:Number(target.value)/Number(target.dataset.factor||1);
    poner(key,v);
    if(key==='numero'){
     for(const k of Object.keys(e.frentes))if(+k.slice(1)>Number(v||1))delete e.frentes[k];
     $('frentes').innerHTML=frentes();
    }
+   if(key==='fleteCalculo'||key==='fleteTabla'){form();invalidate();return;}
    if(key==='ingenio')$('rutas').innerHTML=rutas();
-   invalidate();
+   if(key==='numero'||key.endsWith('.modo'))$('cm-ui').innerHTML=opcionesCorte();
+   vistaCorte();vistaFlete();invalidate();
  }
  async function click(event:Event){
   const b=(event.target as HTMLElement).closest<HTMLButtonElement>('button[data-do]');if(!b||busy)return;
@@ -271,15 +442,19 @@ export function montar13(host:HTMLElement, api:any={}){
   try{
    if(a==='centro'){centro();return;}
    if(a==='abrir'){$('file').click();return;}
-   if(a==='ejemplo'){e=normalizar13({modo:'Manual',t:400,meta:.08,precios:{alce:10000},nombre:'Alce · Miranda a INCAUCA'});form();calcular(true);tab=1;lab='Alce';render();return;}
-   if(a==='ej24'){e=normalizar13({t:400,meta:.08,minimo:3,guardas:3,turno:'12x24',pago:'Tercero',jornal12:193000,nombre:'Cobertura vial de 24 horas'});form();calcular(true);tab=3;render();return;}
+   if(a==='ejemplo'){e=normalizar13({modo:'Manual',corteManual:referenciaCorte14(),fleteCalculo:'Municipios',t:400,meta:.08,precios:{alce:10000},nombre:'Alce · Miranda a INCAUCA'});form();calcular(true);tab=1;lab='Alce';render();return;}
+   if(a==='ej24'){e=normalizar13({fleteCalculo:'Municipios',t:400,meta:.08,minimo:3,guardas:3,turno:'12x24',pago:'Tercero',jornal12:193000,nombre:'Cobertura vial de 24 horas'});form();calcular(true);tab=3;render();return;}
+   if(['vinculo','origenCM','agregarCM','borrarCM','baseCM','heredarCM'].includes(a)){accionCorte(a,v);return;}
    if(a==='modo'||a==='mun'||a==='tar'){
     if(a==='modo')e.modo=v;
     if(a==='mun'){
      e.municipios=e.municipios.includes(v)?e.municipios.filter((k:string)=>k!==v):[...e.municipios,v];
      for(const f of Object.values(e.frentes) as any[])if(f.municipios){f.municipios=f.municipios.filter((m:string)=>e.municipios.includes(m));if(!f.municipios.length)delete f.municipios;}
     }
-    if(a==='tar')e.tarifas=v;
+    if(a==='tar'&&e.tarifas!==v){
+      if(v==='Ingresar')e.fleteCalculo='Lineal';
+      e.tarifas=v;
+    }
     form();invalidate();return;
    }
    if(a==='calcular'){if(e.t==null)throw Error('Ingresá las toneladas del proyecto.');calcular(true);return;}

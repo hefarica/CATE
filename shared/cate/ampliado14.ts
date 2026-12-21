@@ -24,7 +24,7 @@ export function ampliado14(q:any,cond:any[]=[]):Libro14{
  const b:Libro14={},entrada=baseCondiciones14(q);
  const r=aplicarCondiciones(entrada as any,cond),v:any=r.viabilidad;
  const ss=v.estructura;
- lista14(b,'Resumen alterno',[{estado:v.veredicto,paquete:v.paqueteOptimo,meta:v.metaMargen,...v.kpis,tMetaDia:v.tMetaDia,turno:ss.turno,criterio:ss.turnoJustificacion}]);
+ lista14(b,'Resumen alterno',[{estado:v.veredicto,paquete:v.paqueteOptimo,meta:v.metaMargen,...v.kpis,tMetaDia:v.tMetaDia,turno:ss.turno,criterio:ss.turnoJustificacion,alcance:'Comparativo histórico del ZIP. Excluye la mezcla de corte contratado y los fletes por tramos. Consultá el plan vigente para presupuestar.'}]);
  lista14(b,'Reglas aplicadas',r.condicionesAplicadas,['condicion','valor','nota','efecto']);
  lista14(b,'Reglas rechazadas',r.condicionesNoAplicables,['condicion','valor','motivo']);
  const detalle:any[]=[],equipos:any[]=[],pos:any[]=[],of:any[]=[],guardas:any[]=[],cruces:any[]=[];

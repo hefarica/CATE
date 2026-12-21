@@ -38,7 +38,7 @@ function modulo(nombre) {
   if (nombre==='panel13' && !simbolos.includes('montar13')) throw Error('Falta montar13() en panel13.ts.');
   return 'modulos.'+nombre+'=(()=>{\n'+js+'\nreturn {'+simbolos.join(',')+'};\n})();';
 }
-const modulos=['seed','ubicacion','flota13','paquete13','jornadas13','seleccion13','diseno13','export13','puente13','paquetes','engine','plan','proyecto','fuentepaquetes','fuenteengine','fuenteseed','archivo14','control14','integral14','ampliado14','casos14','datos14','interfaz14','excel14','panel13'];
+const modulos=['seed','ubicacion','corte14','fletes14','flota13','paquete13','jornadas13','seleccion13','diseno13','export13','puente13','paquetes','engine','plan','proyecto','fuentepaquetes','fuenteengine','fuenteseed','archivo14','control14','integral14','ampliado14','casos14','datos14','interfaz14','excel14','panel13'];
 const lote=modulos.map(modulo).join('\n').replace(/<\/script/gi,'<\\/script');
 
 editar('<title>CATE 12 · Control de cosecha</title>','<title>CATE 14 · Planeación y control de cosecha</title>');
@@ -61,6 +61,28 @@ editar('CATE-Maestra-V12.xlsx','CATE-Maestra-V14.xlsx');
 // un calendario que se valida por separado antes de aceptar cualquier planta.
 editar('ts=f.turnos, shift=div(24,ts)','ts=f.turnos, grupos=ts===2&&f.rotacion13==="12/24"?3:ts, shift=div(24,ts)');
 editar('function crearTransporte(parametros){return null}', 'function crearTransporte(parametros){return cate13.transporteDiario13(parametros)}');
+// Al optimizar con una copia, conservar las rutas y los cargos del frente copiado.
+editar('const mix=simulate(alternate,f);','const mix=simulate(alternate,alternate.Frentes.find(r=>r.id===f.id)??f);');
+editar('movilidad:frente.movilidad||0,cargos,taller};',`movilidad:frente.movilidad||0,cargos,taller,
+   tramos:frente.flete&&frente.flete.criterio!=='Lineal'?{tabla:frente.flete.tabla,criterio:frente.flete.criterio,tarifa:frente.flete.activa,modo:frente.modo}:null};`);
+editar("const i=fees||def('Ingenios'),rates=",`const i=fees||def('Ingenios');
+ const plantaCorte=perfil?.cargos?.some(c=>c.id==='C5'&&fr('Apoyos').some(a=>a.cargo===c.nombre&&a.puestos>0));
+ const servicioCorte=plantaCorte?0:f.destajo*x*t;
+ if(plantaCorte&&x&&f.destajo>0)add('Hay corteros en planta. Se excluyó el destajo. Reabrí el diseño para cambiar el vínculo.');
+ let flete=i.flete+km*i.fleteKm;
+ const tramos=perfil?.tramos;
+ if(tramos&&Math.abs(tramos.tarifa-flete)<1e-6&&(!mismaRuta||tramos.tabla==='Modal'&&tramos.modo!==(x===1?'Manual':'Mecanizado'))){
+   add('Ruta o modalidad modificada. Reabrí el diseño para validar los rangos antes de aprobar.');
+   const modo=x===1?'Manual':'Mecanizado';
+   try{
+    const filas=recorridos.map(r=>({...r,tServidas:r.tDia}));
+    flete=cate13.fletes14({fleteCalculo:tramos.criterio,fleteTabla:tramos.tabla,dias:days,modo},filas,0,0).activa;
+   }catch{flete=0;add('No se pudo verificar el tramo del flete.');}
+ }
+ const rates=`);
+editar('i.flete+km*i.fleteKm,0];','flete,0];');
+editar('variable:j===0?f.destajo*x*t:0','variable:j===0?servicioCorte:0');
+editar('return {f,t,limit,q,days,route,','return {f,t,limit,q,days,servicioCorte,flete,route,');
 editar('const base=j===4?0:u*ts,legal=', 'const base=j===4?0:u*grupos,legal=');
 editar('const base=fix?spots:spots*ts;', 'const base=fix?spots:spots*(guard?ts:grupos);');
 editar('const shifts=guard?base*a.diasJornal:0;', 'const shifts=guard?base*days:0;');
@@ -81,13 +103,16 @@ editar("if(z.origen)out.origen=String(z.origen);",`if(z.origen)out.origen=String
 editar('function persist(){try{localStorage.setItem(', 'function persist(){ajustarJornales13(data());try{localStorage.setItem(');
 editar("const old=item[col];item[col]=v;",`const old=item[col];item[col]=v;
  if(k==='Frentes'&&col==='turnos'&&old!==v)item.rotacion13=v===3?'3x8':'2x12';`);
+editar('s+=note(a.warn.length?',`if(a.servicioCorte>0)s+=note('<b>Corte tercerizado</b> · '+money(f.destajo)+'/t ponderada · '+money(a.servicioCorte)+' antes de gastos generales. El servicio está incluido una sola vez en el variable de Corte.');
+ if(perfilTransporte(data(),f)?.tramos)s+=note('<b>Flete de referencia</b> · '+money(a.flete)+'/t · '+money(a.flete*a.t)+' por el período. Reabrí el diseño para ver los tramos municipales.');
+ s+=note(a.warn.length?`);
 editar('function draw(keep=false){',`function draw(keep=false){
  $('panel13').hidden=true;
  $('zona12').hidden=$('panel').hidden=false;
  $('nuevo13').className=$('reanudar13').className='nav';
  $('reanudar13').hidden=!data().proyecto13?.entrada;`);
 editar("const html=[summary,master",`const previo13=data().proyecto13;
- const ficha13=previo13&&page===0?'<h2>Diseño guardado · V13</h2>'+kpi([['Toneladas',int(previo13.toneladas,1)+' t',int(previo13.servidas,1)+' t/d'],['Costo estimado · MM',mm(previo13.costo),'Propuesta inicial'],['Tarifa objetivo',money(previo13.tarifa)+'/t','Margen '+pct(previo13.entrada.meta)],['Resultado objetivo · MM',mm(previo13.utilidadMeta),'Sujeto a negociación']])+note('Esta propuesta se conserva al editar la maestra. La simulación clásica toma las tarifas de referencia y agrupa la ruta por distancia media. '+button('reabrir13','Reabrir diseño')):'';
+ const ficha13=previo13&&page===0?'<h2>Diseño guardado · V13</h2>'+kpi([['Toneladas',int(previo13.toneladas,1)+' t',int(previo13.servidas,1)+' t/d'],['Costo estimado · MM',mm(previo13.costo),'Propuesta inicial'],['Tarifa objetivo',money(previo13.tarifa)+'/t','Margen '+pct(previo13.entrada.meta)],['Resultado objetivo · MM',mm(previo13.utilidadMeta),'Sujeto a negociación']])+note('Esta propuesta se conserva al editar la maestra. La simulación calcula viajes diarios por origen y toma la tarifa de referencia del diseño. Para editar el corte o los tramos de flete, reabrí el diseño. '+button('reabrir13','Reabrir diseño')):'';
  const html=ficha13+[summary,master`);
 editar("if(op==='go'){page=+k;",`if(op==='reabrir13')return abrir13(true);
  if(op==='go'){page=+k;`);
@@ -95,7 +120,7 @@ editar('\ndraw();\n\n</script>',`
 const cate13=(()=>{
  const modulos=Object.create(null);
  ${lote}
- return Object.freeze({xlsx:modulos.excel14,transporteDiario13:modulos.flota13.transporteDiario13,base:modulos.seed.modeloBase,montar13:modulos.panel13.montar13,aLocal13:modulos.puente13.aLocal13,calcular13:modulos.diseno13.calcular13,tablas13:modulos.export13.tablas13});
+ return Object.freeze({xlsx:modulos.excel14,fletes14:modulos.fletes14.fletes14,transporteDiario13:modulos.flota13.transporteDiario13,base:modulos.seed.modeloBase,montar13:modulos.panel13.montar13,aLocal13:modulos.puente13.aLocal13,calcular13:modulos.diseno13.calcular13,tablas13:modulos.export13.tablas13});
 })();
 function ajustarJornales13(z) {
  for(const a of z.Apoyos)a.diasJornal=a.base==='Guardavías'?z.Periodo[0].dias:0;

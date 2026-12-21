@@ -36,7 +36,7 @@ test('Excel maestro conserva el costo integral del diseño multicontrato',()=>{
 // Ejecutar la función de la propia página, incluido el enlace al motor de rutas.
 // Nunca sustituir el cálculo de la simulación por el costo guardado.
 const {fresh,simulate}=Function('cate13',html.slice(html.indexOf('const packs='),html.indexOf('const SEED='))+
-  '\nreturn {fresh,simulate}')({transporteDiario13:mod.flota13.transporteDiario13});
+  '\nreturn {fresh,simulate}')({transporteDiario13:mod.flota13.transporteDiario13,fletes14:mod.fletes14.fletes14});
 const crear=datos=>mod.puente13.aLocal13(mod.diseno13.calcular13({meta:.08,...datos}),fresh());
 const cerca=(a,b,detalle)=>assert.ok(Math.abs(a-b)<.00001,detalle+' · '+a+' vs '+b);
 function conciliar(z){
@@ -127,4 +127,69 @@ test('Se cobra el volumen servido, con restricciones de flota, vagones y capacid
   const z=crear({t:300,equipos:{Tractomula:{rendTH:6}}});
   const [s]=conciliar(z);
   assert.ok(s.horasRuta>=s.viajesPeriodo*s.cycle-1e-8);
+});
+
+const siete=['miranda','corinto','caloto','guachene','puerto-tejada','padilla','villa-rica'].map(s=>'cauca-'+s);
+const contratado={modo:'Manual',t:400,municipios:siete,dias:25,pagados:30,corteManual:mod.corte14.referenciaCorte14(),fleteCalculo:'Municipios'};
+test('Mezcla contratada, siete municipios y fletes en ambos simuladores, paquetes P1 a P10',()=>{
+  for (const fleteCalculo of ['Municipios','Promedio'])for(let paquete=1;paquete<=10;paquete++){
+    const z=crear({...contratado,fleteCalculo,paquete});
+    const [s]=conciliar(z);
+    assert.equal(s.viajesDia,14);
+    cerca(s.servicioCorte,328920459.2,'Contrato de corte manual');
+    cerca(s.flete,fleteCalculo==='Promedio'?14136:95947/7,'Flete por tonelada');
+    assert.equal(simulate(z,z.Frentes[0],0,0).servicioCorte,0);
+    assert.equal(z.Apoyos.some(a=>a.cargo==='Cortador manual'),false);
+  }
+});
+test('La selección de paquetes conserva rutas, turnos y servicio contratado al copiar el plan',()=>{
+  const optimizar=Function('cate13',html.slice(html.indexOf('const packs='),html.indexOf('const SEED='))+
+    '\nconst clone=structuredClone;\n'+html.slice(html.indexOf('function basex('),html.indexOf('function labTable('))+
+    '\nreturn optimized;')({...mod.flota13,...mod.fletes14});
+  const z=crear(contratado);
+  const {test:a,mix}=optimizar(z,z.Frentes[0]);
+  assert.equal(mix.rutasDiarias.length,7);
+  assert.equal(mix.viajesDia,14);
+  assert.equal(mix.viajesPeriodo,350);
+  cerca(a.servicioCorte,mix.servicioCorte,'Corte');
+  cerca(a.horasRuta,mix.horasRuta,'Horas de transporte');
+  cerca(a.cost,mix.cost,'Paquetes de menor costo');
+});
+test('Cambio en la distancia, mezcla propia y externa. El destajo residual no duplica C5',()=>{
+  const z=crear({...contratado,numero:2,frentes:{F2:{corteManual:{vinculo:'Propio'}}}});
+  const [a,b]=conciliar(z);
+  cerca(a.servicioCorte,164460229.6,'F1');
+  assert.equal(b.servicioCorte,0);
+  z.Frentes[1].destajo=30000;
+  const segundo=simulate(z,z.Frentes[1]);
+  assert.equal(segundo.cost,b.cost);
+  assert.ok(segundo.warn.some(x=>x.includes('corteros en planta')));
+  z.Rutas[0].km=50.01;
+  const primero=simulate(z,z.Frentes[0]);
+  assert.equal(primero.flete,21561);
+  assert.ok(primero.warn.some(x=>x.includes('validar los rangos')));
+});
+test('El plan, la maestra y la importación conservan los tipos propios y el precio ponderado',()=>{
+  const corteManual={fuente:'Ingresar',vinculo:'Tercero',tipos:[{nombre:'Selección A',tarifa:33000,porcentaje:25},{nombre:'Selección B',tarifa:38000,porcentaje:75}]};
+  const p=mod.diseno13.calcular13({meta:.08,...contratado,corteManual});
+  const imp=revisar(mod.puente13.aCRM13(p));
+  assert.deepEqual(imp.proyecto13.entrada.corteManual,corteManual);
+  assert.equal(imp.frentes[0].corteContratadoT,36750);
+  const r=mod.engine.evaluarModelo(imp);
+  cerca(r.frentes[0].servicioCorte,367500000,'Servicio importado');
+  cerca(r.total.ingreso,p.ingreso,'Venta importada');
+});
+test('Seguimiento de corte por fecha contable · proyección con toneladas recibidas, sin causar otro gasto',()=>{
+  const z=crear(contratado);
+  z.Entrada.push(...['05:59','06:00'].map((hora,i)=>({frente:'F1',fecha:'2026-12-01',hora,ticket:'A'+i,toneladas:100*(i+1),tarifa:80000})));
+  z.Costos.push({frente:'F1',fecha:'2026-12-02',valor:5000,labor:'Corte'});
+  const b=mod.control14.control14(z.proyecto13,z);
+  const d=b['Corte por día'].slice(1);
+  for(const [fecha,t] of [['2026-11-30',100],['2026-12-01',200],['2026-12-02',0]]){
+    const dia=d.filter(r=>r[1]===fecha);
+    assert.equal(dia.length,4);
+    cerca(dia.reduce((s,f)=>s+f[4],0),t,'Volumen del día');
+    cerca(dia.reduce((s,f)=>s+f[6],0),32892.04592*t,'Costo del día');
+  }
+  assert.equal(b['Flujo de caja'].find(r=>r[0]==='Costo causado')[1],5000);
 });

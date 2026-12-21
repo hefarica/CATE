@@ -89,3 +89,34 @@ test('D1 · al reabrir el proyecto, el cliente desplegable cobra los viajes por 
  assert.equal(Math.round(actual.profit),Math.round(z.proyecto13.utilidad))
  assert.deepEqual(await (await api(d)).json(),vuelta)
 })
+
+test('D1 · borrador y diseño recuperan precios, mezcla propia y tercerizada y fletes municipales',async()=>{
+ const d=bd(),s=estado()
+ const municipios=['miranda','corinto','caloto','guachene','puerto-tejada','padilla','villa-rica'].map(k=>'cauca-'+k)
+ const corteManual=motor.corte14.referenciaCorte14()
+ corteManual.fuente='Ingresar'
+ corteManual.tipos[0].porcentaje=60
+ corteManual.tipos.push({nombre:'Corte adicional',tarifa:38000,porcentaje:10})
+ const entrada={meta:.08,t:400,dias:25,pagados:30,modo:'Manual',ingenio:'INCAUCA',municipios,
+   numero:2,frentes:{F2:{corteManual:{vinculo:'Propio'}}},corteManual,fleteCalculo:'Municipios'}
+ const plan=motor.diseno13.calcular13(entrada)
+ s.draft={entrada}
+ s.spaces[0].z=motor.puente13.aLocal13(plan,vacio())
+ assert.equal((await api(d,'A',s)).status,200)
+ const {estado:v}=await (await api(d)).json()
+ assert.deepEqual(v.draft.entrada,entrada)
+ const z=v.spaces[0].z
+ const recalculado=motor.diseno13.calcular13(z.proyecto13.entrada)
+ assert.equal(recalculado.costo,plan.costo)
+ assert.deepEqual(recalculado.frentes[0].corteManual.tipos,plan.frentes[0].corteManual.tipos)
+ const simular=Function('cate13',js.slice(js.indexOf('const packs='),js.indexOf('const SEED='))+'\nreturn simulate')({...motor.flota13,...motor.fletes14})
+ for(const [i,f] of z.Frentes.entries()){
+  const a=simular(z,f),base=plan.frentes[i]
+  assert.equal(a.viajesDia,7)
+  assert.equal(a.viajesPeriodo,175)
+  assert.equal(base.flete.filas.length,7)
+  assert.ok(Math.abs(a.servicioCorte-(i===0?168264229.6:0))<.01)
+  for (const [k,l] of [['cost','costo'],['fixed','fijo'],['variable','variable'],['income','ingreso'],['profit','utilidad']])
+    assert.equal(Math.round(a[k]),Math.round(base[l]),l)
+ }
+})

@@ -36,7 +36,9 @@ export function presupuestoCRM14(m:any){
   }
   const gap=x.costo-add(Object.values(grupos),'costo');
   if(Math.abs(gap)>.01)grupos.comun={labor:'Común CRM',activa:true,costo:gap};
-  return {id:x.frente.id,costo:x.costo,toneladas:x.toneladas,referencia:x.tarifa,labores:Object.values(grupos)};
+  const mezclaBase=m.proyecto13?.frentes?.find((f:any)=>f.id===x.frente.id)?.corteManual;
+  const corteManual=x.frente.modalidad==='Manual'&&x.frente.corteContratadoT===mezclaBase?.tarifaPonderada?mezclaBase:null;
+  return {id:x.frente.id,costo:x.costo,toneladas:x.toneladas,referencia:x.tarifa,labores:Object.values(grupos),corteManual};
  })};
 }
 export function control14(q:any,z:any={},desde='',hasta=''):Libro14{
@@ -85,6 +87,8 @@ export function control14(q:any,z:any={},desde='',hasta=''):Libro14{
  const frente=hoja14(b,'Ejecución por frente','Frente|Meta t periodo|t ingresadas|Días con caña|Días activos restantes|t por día restantes|Capacidad t día|Recuperación|Devengado COP|Facturas COP|Por facturar COP|Presupuesto COP|Causado COP|Resultado provisional COP|Gal|Gal por t|Horas persona|Horas extra|Horas equipo|t adicionales equilibrio|t adicionales meta');
  const labor=hoja14(b,'Control por labor','Frente|Labor|Presupuesto periodo COP|Flexible periodo a t recibidas COP|Causado COP|Presupuesto menos causado COP|Flexible menos causado COP|Clasificación');
  const diario=hoja14(b,'Seguimiento diario','Frente|Día contable|t recibidas|t acumuladas|Meta acumulada t|Desvío t|Cuota futura t día|Devengado COP|Causado COP|Facturado COP|Resultado provisional COP|Galones|Horas equipo|Horas persona|Extras');
+ const mezcla=q.frentes.some((f:any)=>f.corteManual)
+   ?hoja14(b,'Corte por día','Frente|Fecha contable|Modalidad de corte|Peso proyectado %|t estimadas del tipo|Tarifa COP/t|Costo estimado COP antes de GG|Base del cálculo'):null;
  const lineas=hoja14(b,'Indicadores de campo','Frente|Unidad|Horas registradas|Galones|Toneladas del equipo|Gal por h|Gal por t|t por h|Trabajos reportados');
  const horas=hoja14(b,'Horas por persona','Frente|Labor|Cargo|Puesto|Persona|Turno|Horas plan|Horas trabajadas|Extra diurna|Extra nocturna');
  const vistos=Array.from(new Set(Object.values(a).flatMap((r:any)=>r.map((x:any)=>String(x.frente||''))))) as string[];
@@ -113,6 +117,11 @@ export function control14(q:any,z:any={},desde='',hasta=''):Libro14{
   for(const dt of [...new Set<string>([...ent,...cos,...bit,...fact,...jor].map(x=>x.contable))].sort()){
    const sub=(ys:any[],k:string)=>add(ys.filter(x=>x.contable===dt),k);
    const t=sub(ent,'toneladas'),c=sub(ent,'devengado'),d=sub(cos,'valor');acumulado+=t;if(t>0)trabajados++;
+   // No convertir una estimación por mezcla en un egreso ni en un comprobante.
+   if(mezcla&&f?.corteManual)for(const tipo of f.corteManual.tipos){
+    const estimadas=t*tipo.porcentaje/100;
+    mezcla(nombre,dt,tipo.nombre,tipo.porcentaje,estimadas,tipo.tarifa,estimadas*tipo.tarifa,'t recibidas × participación proyectada');
+   }
    diario(nombre,dt,t,acumulado,tplan*trabajados/dias,acumulado-tplan*trabajados/dias,dias>trabajados?Math.max(0,tplan-acumulado)/(dias-trabajados):null,c,d,sub(fact,'valor'),c-d,sub(bit,'galones'),sub(bit,'horas'),sub(jor,'horas'),sub(jor,'extraDia')+sub(jor,'extraNoche'));
   }
   const group=(xs:any[],keys:string[])=>{
