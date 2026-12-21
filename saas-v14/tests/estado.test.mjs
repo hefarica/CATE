@@ -1,0 +1,74 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync,readdirSync} from 'node:fs'
+import {DatabaseSync} from 'node:sqlite'
+import {atender} from '../servicio/estado.mjs'
+const r=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
+const carpeta=p=>readdirSync(new URL('../'+p,import.meta.url))
+const js=r('public/'+r('app/pantalla.ts').match(/cate-[a-f0-9]{16}\.js/)[0])
+const motor=Function(js.split('const cate13=(()=>{')[1].split('return Object.freeze({xlsx:')[0]+'\nreturn modulos;')()
+const vacio=()=>Object.fromEntries(['Periodo','Ingenios','Frentes','Rutas','Equipos','Apoyos','Entrada','Jornadas','Bitacora','Servicios','Costos','Caja'].map(k=>[k,k==='Periodo'?[{}]:[]]))
+const estado=()=>({spaces:[{name:'Control de integración',z:vacio(),hist:[],approved:{}}],draft:null,index:0})
+function bd(){
+ const sqlite=new DatabaseSync(':memory:')
+ for(const x of carpeta('drizzle').filter(x=>x.endsWith('.sql')).sort())sqlite.exec(r('drizzle/'+x))
+ return {sqlite,
+   prepare(query){const q=sqlite.prepare(query);return {bind(...values){return {
+     all:()=>({results:q.all(...values)}), run:()=>({meta:q.run(...values)})
+   }}}},
+   batch(ops){sqlite.exec('BEGIN');try{const rr=ops.map(o=>o.run());sqlite.exec('COMMIT');return rr}catch(e){sqlite.exec('ROLLBACK');throw e}}
+ }
+}
+function api(db,id='A',s,revision=0,origin='https://cate.test'){
+ return atender(new Request('https://cate.test/api/estado',s===undefined?{}:{
+  method:'PUT',headers:{origin,'Content-Type':'application/json','x-cate-app':'14'},body:JSON.stringify({estado:s,revision})
+ }),db,id)
+}
+test('No hay identidades de prueba ni registros locales en el cliente',()=>{
+ assert.doesNotMatch(r('app/api/estado/route.ts'),/DEV|ejercicio-aislado|local_seedy/)
+ assert.doesNotMatch(js,/localStorage|sessionStorage/)
+})
+test('No permite acceso anónimo ni escritura de otro origen',async()=>{
+ const d=bd();assert.equal((await api(d,null)).status,401);assert.equal((await api(d,null,estado())).status,401)
+ assert.equal((await api(d,'A',estado(),0,'https://ajeno.test')).status,403)
+ assert.equal((await api(d,'A',{spaces:[]})).status,422)
+ assert.equal((await api(d,'A',JSON.parse('{"constructor":{}}'))).status,400)
+})
+test('Cuentas, espacios y borradores aislados con cambio de versión',async()=>{
+ const d=bd(),a=estado(),b=estado();a.spaces.push({...a.spaces[0],name:'Dos'});a.index=1;a.draft={entrada:{t:600}}
+ assert.equal((await api(d,'A',a)).status,200)
+ assert.equal((await (await api(d,'B')).json()).estado,null)
+ await api(d,'B',b)
+ assert.equal((await api(d,'A',b)).status,409)
+ assert.deepEqual((await (await api(d,'A')).json()).estado,a)
+ assert.equal((await api(d,'A',a,1)).status,200)
+ assert.equal((await api(d,'A',b,1)).status,409)
+ assert.deepEqual((await (await api(d,'B')).json()).estado,b)
+})
+test('Carga extensa en bloques, caracteres multibyte y reversión ante fallo de escritura',async()=>{
+ const d=bd(),s=estado();s.spaces[0].hist=[{nota:'🌱Ñ'.repeat(335000)}]
+ assert.equal((await api(d,'A',s)).status,200);assert.ok(d.sqlite.prepare('SELECT COUNT(*) n FROM cate_bloques').get().n>3)
+ d.sqlite.exec("CREATE TRIGGER fallo BEFORE INSERT ON cate_bloques BEGIN SELECT RAISE(ABORT,'prueba'); END")
+ assert.equal((await api(d,'A',estado(),1)).status,503)
+ const x=await (await api(d)).json();assert.equal(x.revision,1);assert.deepEqual(x.estado,s)
+})
+for(const modo of ['Manual','Mecanizado'])test('Motor integrado, presupuesto, operación y conciliación SQL · '+modo,async()=>{
+ const d=bd(),s=estado()
+ const plan=motor.diseno13.calcular13({modo,t:400,meta:.08,turno:'12x24',minimo:3,guardas:3,pago:'Tercero',jornal12:193000,ingenio:'INCAUCA',municipios:['cauca-miranda']})
+ assert.equal(plan.frentes[0].guardia.costo,28950000)
+ const z=motor.puente13.aLocal13(plan,vacio());s.spaces[0].z=z
+ assert.equal((await api(d,'A',s)).status,200)
+ const x={frente:'F1',fecha:'2026-11-30'}
+ z.Entrada.push({...x,fecha:'2026-12-01',hora:'05:59',toneladas:100,tarifa:80000,ticket:'PRUEBA'}, {...x,fecha:'2026-12-01',hora:'06:00',toneladas:20,tarifa:80000,ticket:'OTRA'})
+ z.Jornadas.push({...x,horas:8,cargo:'C1',extraDia:1})
+ z.Bitacora.push({...x,equipo:'Tractor',horas:3,galones:27})
+ z.Servicios.push({...x,factura:'F-1',valor:6000000})
+ z.Costos.push({...x,documento:'G-1',valor:3000000,labor:'Cadeneo'})
+ z.Caja.push({...x,ref:'F-1',tipo:'Cobro',valor:4000000},{...x,ref:'G-1',tipo:'Pago',valor:1000000})
+ assert.equal((await api(d,'A',s,1)).status,200)
+ const vuelta=(await (await api(d)).json()).estado.spaces[0].z
+ assert.equal(vuelta.proyecto13.costo,plan.costo)
+ const out=motor.control14.control14(vuelta.proyecto13,vuelta,'2026-11-30','2026-11-30')
+ const flujo=out['Flujo de caja'];assert.equal(flujo[2][1],8e6);assert.equal(flujo[6][1],5e6);assert.equal(flujo[9][1],2e6);assert.equal(flujo[10][1],2e6)
+ assert.equal(flujo[11][1],3e6+(vuelta.Periodo[0].capital||0)); assert.equal(out['Indicadores de campo'][1][5],9)
+})

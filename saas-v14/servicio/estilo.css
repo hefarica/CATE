@@ -1,0 +1,16 @@
+#conectado{margin:9px 0 16px;border-bottom:1px solid #40694c;padding-bottom:13px;color:#e8f4dc;font-size:13px}
+#nube{display:flex;align-items:center;gap:8px}
+#nube:before{content:"";width:8px;height:8px;border-radius:50%;background:#a0d47c;flex-shrink:0}
+#nube[data-modo=espera]:before{background:#efad58}
+#nube[data-modo=error]{color:#ffdbad}
+#nube[data-modo=error]:before{background:#f9764b}
+#accionesNube button{font-size:13px;margin:6px 4px 0 0}
+aside footer a,#retirar{color:#d8e6ce;text-decoration:underline;text-underline-offset:4px;margin-top:10px;display:inline-block}
+#retirar{border:none;padding:0;background:none;font:inherit}
+#conexionInicial{background:#193d2b;position:fixed;inset:0;color:#fffdf6;z-index:1000;display:grid;place-items:center;text-align:center;line-height:1.6;font-size:16px}
+#conexionInicial p{margin:0 auto 22px;max-width:450px;padding:0 12px}
+#conexionInicial strong{display:block;font-weight:700;font-size:32px;margin-bottom:10px;color:#e9f6db}
+#conexionInicial a{background:#ffcc82;font-weight:bold;display:inline-block;margin:6px;padding:10px 20px;color:#163f2c;text-decoration:none;border-radius:6px}
+[hidden]{display:none!important}
+@media(max-width:960px){#conectado{margin:5px 0;padding:0;border:0}#nube{justify-content:center}}
+@media print{#conectado{display:none}}

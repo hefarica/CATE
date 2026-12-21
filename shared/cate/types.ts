@@ -92,6 +92,10 @@ export interface Frente {
   ingenio: string;
   turno: Turno;
   activo: boolean;
+  /** Puestos simultáneos. Cada puesto cubre 24 h por día de actividad.
+   * El frente determina dos turnos de 12 h o tres de 8 h, sin fracciones. */
+  guardaviasPorDemanda?: { puestos: number; jornal: number };
+  guardaviasPropios?: { puestos: number; diasSemana: number; reserva: number };
 }
 
 export interface Ingenio {
@@ -124,6 +128,10 @@ export interface Cargo {
   recargoTercero: number;
   /** Cargo de guardavía: se cuenta por cada kilómetro/frente según programación. */
   esGuardavia?: boolean;
+  /** C16 externo. Precio por persona y turno efectivamente cubierto. */
+  jornalCuadrilla?: number;
+  jornalRecogedor?: number;
+  horasJornalRecogedor?: 8 | 12;
 }
 
 export interface Equipo {
@@ -161,6 +169,17 @@ export interface MixEquipo {
 }
 
 export interface ModeloInput {
+  /** Diseño original para comparar una propuesta con el simulador de operación. */
+  proyecto13?: {
+    entrada: { meta: number };
+    costo: number;
+    ingreso: number;
+    tarifa: number | null;
+    ingresoMeta: number | null;
+    utilidadMeta: number | null;
+    frentes: { turno: string; rutas: unknown[]; flota?: { factible?: boolean } }[];
+    [key: string]: unknown;
+  };
   periodo: Periodo;
   frentes: Frente[];
   ingenios: Ingenio[];

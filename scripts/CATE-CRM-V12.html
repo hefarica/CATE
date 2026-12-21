@@ -1,0 +1,650 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; object-src 'none'; base-uri 'none'; form-action 'none'"><title>CATE 12 · Control de cosecha</title>
+<style>
+:root{--forest:#193d2b;--light:#e4efda;--green:#1f5b3a;--orange:#d78324;--brown:#8b4f0b;--line:#dddcca;--bad:#ab3929;--off:#f7f3e8;--ink:#17392b;--paper:#fffdf6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--off);color:var(--ink);font:14px/1.5 "IBM Plex Sans", "Segoe UI",sans-serif}
+h1,h2,h3{font-family:"Bricolage Grotesque","Segoe UI",sans-serif;margin:0;color:var(--forest);line-height:1.18;letter-spacing:-.02em}
+h1{font-size:clamp(26px,2.45vw,39px)} h2{font-size:20px;margin:28px 0 12px}h3{margin:16px 0 9px}p{margin:8px 0 15px;max-width:1020px}
+body>aside{position:fixed;inset:0 auto 0 0;width:224px;background:linear-gradient(#163b28,#214b34);color:#fffdf3;padding:22px 14px;overflow:auto}
+.brand{display:flex;align-items:center;font:bold 34px/1 Arial;letter-spacing:-.045em;gap:13px;margin-bottom:16px}
+label,.eyebrow,small{font-size:11px;font-weight:650;letter-spacing:.06em;text-transform:uppercase}
+.eyebrow{color:var(--brown);margin:0 0 5px}small{display:block;color:#5d725c}aside label,aside small{color:#bed9aa}aside select{width:100%;margin-top:5px}
+button,select,input{font:inherit;color:inherit;border:1px solid #b6beaa;background:var(--paper);padding:8px 12px;border-radius:6px;max-width:100%}
+button{font-weight:600;cursor:pointer}button:hover{background:#edf1dc}button:focus-visible,input:focus,select:focus{outline:2px solid var(--orange)}
+select{color:var(--ink);cursor:pointer}
+button.main{background:var(--green);color:white;border-color:var(--green)}button.main:hover{background:var(--forest)}button:disabled{opacity:.48;cursor:not-allowed}button.out{color:var(--bad)}
+button.nav{display:block;width:100%;border:none;background:none;color:#e4ecd9;border-radius:5px;text-align:left;font-weight:500;font-size:14px;margin-bottom:3px;padding:8px}
+button.nav:hover,button.nav.on{background:#345c3d;color:white}
+button.nav.on{box-shadow:inset 3px 0 var(--orange);font-weight:700}button.nav b{color:#abd598;margin-right:12px;font:12px monospace}
+aside nav{margin-top:23px;border-top:1px solid #4b7056;padding-top:15px}aside footer{margin:20px 7px 0;font-size:12px;color:#c5d5c8}
+main{margin-left:224px;padding:22px clamp(18px,2.7vw,56px) 72px;max-width:1860px}.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.between{justify-content:space-between;gap:12px}
+header{border-bottom:1px solid var(--line);padding-bottom:15px;margin-bottom:23px}
+.kpis{background:var(--paper);display:flex;flex-wrap:wrap;border-top:3px solid var(--forest);border-bottom:1px solid var(--line);margin:21px 0 15px}
+.kpis>div{padding:14px 16px;flex:1;min-width:150px;border-right:1px solid var(--line)}
+.kpis b{display:block;line-height:1.9;letter-spacing:-.025em;font-size:clamp(19px,1.6vw,25px);white-space:nowrap}
+.kpis em{font-size:12px;font-style:normal;color:#48604b}
+.pos{color:var(--green);font-weight:650}.neg{color:var(--bad);font-weight:650}
+.note,.ok,.warn{border-left:4px solid var(--orange);background:#faeccd;padding:12px 16px;margin:15px 0;max-width:none}
+.ok{background:var(--light);border-color:#63944f}.warn{background:#f9e5dc;border-color:#b23a2e}
+.strip{border:1px solid var(--line);background:var(--paper);margin:10px 0 16px;overflow:auto;max-height:485px;border-radius:5px}
+table{border-collapse:separate;border-spacing:0;min-width:100%;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;font-size:13px}
+th{font-size:12.5px;position:sticky;top:0;background:#225338;color:white;font-weight:600;z-index:2}
+td,th{padding:10px 13px;border-bottom:1px solid #e5e1d2}
+td:first-child,th:first-child{position:sticky;left:0;text-align:left;z-index:1}
+td:first-child{background:#f4f6e9;font-weight:650}
+th:first-child{z-index:3}
+tr:hover td{background:#f2f4df}
+tr.pick td{background:#e0f1d2}
+td:has(input),td:has(select){padding:4px}
+td input,td select{padding:5px 7px;color:#47360d;background:#fff6cf;border-color:#eadba9;width:128px}
+td input[type=number]{text-align:right;width:113px}
+td input[type=date],td input.wide{width:177px}
+td button{padding:4px 9px}
+.meter{height:10px;border-radius:2px;background:#dddac9;overflow:hidden;margin:7px 0 5px}
+.meter span{background:repeating-linear-gradient(120deg,#497b44,#497b44 7px,#548c4f 7px,#548c4f 11px);display:block;height:100%}
+.tabs{display:flex;flex-wrap:wrap;margin:14px 0;gap:4px}
+.tabs button{border:none;border-radius:0;padding:9px 14px;background:transparent;border-bottom:2px solid #d1d2bf}
+.tabs button.on{border-color:var(--orange);background:var(--paper)}
+.info,.help{font-size:13px;color:#516451;line-height:1.5}
+.split{display:grid;grid-template-columns:repeat(2,1fr);gap:18px}
+.split>div{min-width:0}
+#msg{position:fixed;bottom:16px;left:50%;max-width:90%;transform:translateX(-50%);background:var(--forest);color:white;padding:11px 20px;border-radius:8px;z-index:9;box-shadow:0 5px 18px #0002}
+#msg:empty,[hidden]{display:none!important}
+#panel li{margin-bottom:10px}.date input{padding:6px}
+@media(max-width:960px){.split{grid-template-columns:1fr}body>aside{position:static;width:100%;padding:12px}aside nav{display:flex;overflow:auto;margin-top:10px;padding-top:5px}button.nav{white-space:nowrap}aside footer{display:none}main{margin:0;padding:15px}.brand{font-size:23px;margin-bottom:7px}aside select{width:230px}aside small{display:none}}
+@media print{body>aside,button,header,.tabs{display:none}main{margin:0;padding:0}.strip{overflow:visible;max-height:none}table{font-size:8pt}td,th{padding:4px}*{print-color-adjust:exact}}
+</style></head><body><aside><div class="brand"><svg width="41" height="44" viewBox="0 0 45 45" fill="none" aria-hidden="true"><path d="M1 33Q7 21 17 23L32 6Q29 19 21 24Q36 22 44 16Q36 31 23 29L16 42M6 3Q20 10 18 21Q9 16 6 3" fill="#88B675"/><path d="M6 42L39 3" stroke="#f1a349" stroke-width="4"/></svg>CATE <small>12</small></div><label for="ws">Espacio de trabajo</label><select id="ws"></select><nav id="nav"></nav><footer>Cosecha de caña<br>Valle del Cauca · 2026<br><br>Edición local. Respaldá los datos antes de cerrar la sesión.</footer></aside>
+<main><header class="row between"><div class="row"><select id="front" aria-label="Frente elegido"></select><span id="src" class="info"></span></div><div class="row"><button data-do="import">Importar Excel</button><button data-do="excel" class="main">Exportar Excel</button><button data-do="backup" title="Exporta la maestra, registros e historial">Respaldo</button></div></header><div id="panel"></div></main>
+<input id="upload" type="file" hidden accept=".xlsx,.xlsm,.json"><div id="msg" role="status"></div>
+<script>
+"use strict";
+const packs=['','Propio','Operador externo','Taller externo','Gestión externa','Alquiler integral','Alquiler seco','Alquiler + taller','Alquiler + operador','Canon mensual','Integral por tonelada'],cover=[0,1,2,2,4,5,2,3,4,2,5],kl=['Cosechadora','Alzadora','Tractor','Tractomula','Vagón'],lab=['Corte','Alce','Cadeneo','Transporte','Apoyo'];
+const DEF={Periodo:'dias pagados gg margen cobertura uso disponibilidad eficiencia velocidad espera carga minimo auxilio semana jornadaMes nocturno extraDia extraNoche festivo salud pension arl caja icbf sena cesantias intereses prima vacaciones dotacion capital cxcc cxpc',
+Frentes:'id ingenio modo pctManual ha tch meta turnos horas diasSemana destinoValidado ciclo destajo corteros tCortero',
+Ingenios:'id corteManual corteMec cadManual cadMec alce flete fleteKm cana costoCana',Rutas:'frente ingenio km',
+Equipos:'frente clase unidades tph fijo hora canon tonelada galHora precioGal preventivo correctivo otros tallerExt opExt sueldo opMes paquete soltarOp soltarActivo rutina horometro ultimoPM soporte',
+Apoyos:'frente cargo labor base puestos reserva salario porPersona diasJornal jornal',
+Entrada:'fecha hora frente suerte toneladas tarifa ticket',Jornadas:'fecha frente labor cargo puesto persona turno plan horas extraDia extraNoche',Bitacora:'fecha frente clase equipo labor horas galones toneladas mtto',Servicios:'fecha frente ingenio contrato factura valor vencimiento',Costos:'fecha frente labor concepto tercero documento valor vencimiento',Caja:'fecha frente tipo ref valor recibo'};
+const config=['Periodo','Frentes','Ingenios','Rutas','Equipos','Apoyos'],exec=['Entrada','Jornadas','Bitacora','Servicios','Costos','Caja'];
+const lists={clase:kl,labor:lab,modo:['Manual','Mecánico','Mixto','Inactivo'],base:['Fijo','Turno','Recogedores','Guardavías'],paquete:packs.slice(1).map((_,i)=>'P'+(i+1)),destinoValidado:['No','Sí'],soltarOp:['No','Sí'],soltarActivo:['No','Sí'],tipo:['Cobro','Pago'],ciclo:['Completos','Continuo']};
+const textFields=('id ingenio frente suerte soporte ticket cargo puesto persona turno equipo mtto contrato factura tercero concepto documento ref recibo fecha hora'.replace(' fecha hora',' fecha')).split(' ');
+function fields(k){return DEF[k].split(' ')}
+function kind(k,j){return lists[j]?'list':j==='fecha'?'date':k==='Entrada'&&j==='hora'?'time':textFields.includes(j)?'text':'number'}
+const num=a=>Number.isFinite(+a)?+a:0, sum=(xs,f=x=>x)=>xs.reduce((s,a)=>s+f(a),0),clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)), div=(a,b)=>b>0?a/b:0;
+function def(k){return Object.fromEntries(fields(k).map(j=>[j,lists[j]?.[0]??(kind(k,j)==='number'?0:'')]))}
+function fresh(){const z=Object.fromEntries(Object.keys(DEF).map(k=>[k,[]]));z.Periodo=[{...def('Periodo'),dias:25,pagados:25,gg:.06,margen:.08,cobertura:4,uso:.85,disponibilidad:.92,eficiencia:.88,velocidad:30,espera:3.5,carga:35,minimo:1750905,auxilio:249095,semana:42,jornadaMes:210,nocturno:.35,extraDia:.25,extraNoche:.75,festivo:.9,salud:.085,pension:.12,arl:.0435,caja:.04,icbf:.03,sena:.02,cesantias:.0833,intereses:.01,prima:.0833,vacaciones:.0417,dotacion:.03}];return z}
+function employer(p,sal){
+ const b=Math.max(p.minimo,sal),aux=b<=2*p.minimo?p.auxilio:0;
+ return (b*(1+p.salud+p.pension+p.arl+p.caja+p.icbf+p.sena+p.vacaciones+p.dotacion)+(b+aux)*(p.cesantias+p.intereses+p.prima)+aux)*p.pagados/30
+}
+function simulate(z,f,uniform=0,request=null){
+ const p=f.rutaPropia==='Sí'?{...z.Periodo[0],velocidad:f.velocidad,espera:f.espera,carga:f.carga}:z.Periodo[0],fees=z.Ingenios.find(i=>i.id===f.ingenio),r=z.Rutas.find(a=>a.frente===f.id&&a.ingenio===f.ingenio);
+ const warn=[],add=s=>{if(!warn.includes(s))warn.push(s)},fr=k=>z[k].filter(e=>e.frente===f.id);
+ const eff=p.uso*p.disponibilidad*p.eficiencia, days=p.dias, ts=f.turnos, shift=div(24,ts),h=f.horas, x=f.modo==='Manual'?1:f.modo==='Mixto'?clamp(f.pctManual):0;
+ const km=r?.km||0, cycle=div(2*km,p.velocidad)+p.espera, cont=f.ciclo==='Continuo', equip=fr('Equipos').filter(e=>e.unidades>0),gr=kl.map(c=>equip.filter(e=>e.clase===c));
+ const trips=div(h*p.uso*p.disponibilidad,cycle),daily=cont?trips:Math.floor(trips), route=km>0&&p.velocidad>0&&cycle>0?sum(gr[3],e=>e.unidades)*daily*p.carga:0,cap=gr.map(arr=>sum(arr,e=>e.unidades*e.tph*h*eff));
+ if(!fees||!r||!km)add('Falta tarifa o distancia');
+ if(f.destinoValidado!=='Sí')add('Validar ruta y precios');
+ if(![2,3].includes(ts)||!days||!p.pagados||days>p.pagados||h>24||!h||!f.diasSemana||f.diasSemana>7||!p.semana||!p.jornadaMes||!p.minimo||!p.carga||!p.velocidad||p.margen>=1||!p.cobertura||p.cobertura>5||p.uso>1||p.eficiencia>1||p.disponibilidad>1||f.pctManual>1)add('Verificar periodo y límites');
+ if(f.modo==='Inactivo')add('Frente inactivo');
+ if(gr.some(a=>a.length>1)||!f.id||!f.ingenio||z.Frentes.filter(a=>a.id===f.id).length!==1||z.Ingenios.filter(a=>a.id===f.ingenio).length!==1||fr('Rutas').filter(a=>a.ingenio===f.ingenio).length!==1)add('Revisar claves y duplicados');
+ if(x>0&&(!f.corteros||!f.tCortero||!f.destajo))add('Validar cuadrilla y destajo');
+ if(!f.ha||!f.tch)add('Validar área y TCH');
+ const demand=request??f.meta;
+ const machine=Math.min(x<1?cap[0]/(1-x):Infinity,x>0?cap[1]/x:Infinity,cap[2],cap[3],cap[4]);
+ const limit=f.modo==='Inactivo'?0:Math.min(machine,route,x*f.corteros*f.tCortero?f.corteros*f.tCortero/x:Infinity,f.ha*f.tch?div(f.ha*f.tch,days):Infinity);
+ const q=Math.min(limit,demand),t=q*days;
+ if(limit+1e-8<demand)add('Capacidad inferior a la meta');
+ if(!q)add('Sin volumen viable');
+ const i=fees||def('Ingenios'),rates=[x*i.corteManual+(1-x)*i.corteMec,x*i.alce,x*i.cadManual+(1-x)*i.cadMec,i.flete+km*i.fleteKm,0];
+ if(rates.some((v,j)=>!v&&j<4&&(j!==1||x>0)))add('Tarifa incompleta');
+ const rate=sum(rates),income=t*rate;
+ const table=lab.map((name,j)=>({name,rate:rates[j],income:rates[j]*t,fixed:0,variable:j===0?f.destajo*x*t:0}));
+ const details=[],support=[];
+ let relief=0,operators=0,spent=0;
+ for(const e of equip){
+ const j=kl.indexOf(e.clase),idx=Math.min(j,3),n=uniform||num(e.paquete.slice(1)),u=e.unidades,mult=j===0?1-x:j===1?x:1,ton=t*mult,rateH=e.tph*eff;
+ const hours=Math.max(div(ton,rateH),j===3&&p.carga?(cont?ton/p.carga:Math.ceil(ton/p.carga-1e-9))*cycle:0);
+ const base=j===4?0:u*ts,legal=j===4?0:Math.ceil(div(u*24*f.diasSemana,p.semana)),need=Math.max(base,legal),own=base*(e.opMes||employer(p,e.sueldo)),back=(need-base)*(e.opMes||employer(p,e.sueldo));
+ const leave=[2,4,5,8,10].includes(n),outside=[5,6,7,8,9,10].includes(n),bundled=n===5||n===10;
+ const ownFixed=e.fijo*u, retained=outside&&(e.soltarActivo!=='Sí'||!e.soporte)?ownFixed:0, vendor=n===10?e.tonelada*ton:[5,6,7,8].includes(n)?e.hora*hours:0;
+ const machineFixed=outside?(n===9?u*e.canon:0):ownFixed;
+ const staff=leave?0:own+back,reserve=leave&&(e.soltarOp!=='Sí'||!e.soporte)?own+back:0;
+ const hired=base&&[2,4,8].includes(n)?e.opExt*hours:0;
+ const fuel=bundled?0:e.galHora*e.precioGal*hours,maint=bundled||n===8?0:(n===4||n===7||n===3?e.tallerExt:e.preventivo+e.correctivo)*hours;
+ const other=bundled?0:e.otros*hours,fix=machineFixed+retained+staff+reserve,variable=vendor+fuel+maint+other+hired;
+ if((outside&&e.soltarActivo==='Sí'||leave&&e.soltarOp==='Sí')&&!e.soporte)add('Falta soporte de liberación en '+e.clase);
+ if(!Number.isInteger(u)||!rateH||!n||n>10||(!outside&&!e.fijo)||(!e.opMes&&!e.sueldo&&base&&!leave)||(n===9&&!e.canon)||(n===10&&!e.tonelada)||([5,6,7,8].includes(n)&&!e.hora)||([2,4,8].includes(n)&&base&&!e.opExt)||([3,4,7].includes(n)&&!e.tallerExt)||(!bundled&&j!==4&&(!e.precioGal||!e.galHora))||(![3,4,5,7,8,10].includes(n)&&!e.preventivo&&!e.correctivo))add('Costo o rendimiento incompleto en '+e.clase);
+ if(cover[n]<p.cobertura)add('Cobertura de paquete insuficiente');
+ if(hours>days*u*h+.001)add('Horas insuficientes en '+e.clase);
+ table[idx].fixed+=fix;table[idx].variable+=variable;
+ const cost=(fix+variable)*(1+p.gg);
+ details.push({e,n,ton,base,need,relief:need-base,hours,machineFixed,vendor,retained,staff,reserve,hired,fuel,maint,other,cost,cap:cap[j],cov:cover[n]});
+ spent+=cost;relief+=need-base;operators+=base;
+ }
+ if(!fr('Apoyos').length)add('Faltan cargos de apoyo');
+ if(!fr('Apoyos').some(a=>a.puestos>0&&(a.base==='Guardavías'||/guardav/i.test(a.cargo))))add('Revisar cobertura vial');
+ if(x&&!fr('Apoyos').some(a=>a.base==='Recogedores'))add('Verificar recogedores');
+ for(const a of fr('Apoyos')){
+ const j=lab.indexOf(a.labor),pick=a.base==='Recogedores',guard=a.base==='Guardavías',fix=a.base==='Fijo';
+ const spots=pick?sum(gr[1],e=>e.unidades)*(div(q*x,cap[1])>=.8?3:2):a.puestos;
+ const base=fix?spots:spots*ts;
+ const count=guard?0:Math.max(Math.ceil(base*(1+a.reserva)),fix?base:Math.ceil(div(spots*24*f.diasSemana,p.semana)));
+ const shifts=guard?base*a.diasJornal:0;
+ const monthly=guard?0:count*(a.porPersona||employer(p,a.salario)),cost=monthly+shifts*a.jornal;
+ if(guard&&(!a.puestos||!a.diasJornal||a.diasJornal>days||a.jornal<Math.max(div(p.minimo,30),shift*div(p.minimo,p.jornadaMes))))add('Verificar jornales y cobertura vial');
+ if((!guard&&!a.porPersona&&!a.salario)||!a.cargo)add('Falta dato de apoyo');
+ table[j].fixed+=cost;support.push({a,spots,base,count,shifts,cost});
+ }
+ table.forEach(a=>{a.cost=(a.fixed+a.variable)*(1+p.gg);a.profit=a.income-a.cost});
+ const fixed=sum(table,a=>a.fixed)*(1+p.gg),variable=sum(table,a=>a.variable)*(1+p.gg),cost=fixed+variable,profit=income-cost,margin=div(profit,income),contribution=rate-div(variable,t),eq=t&&contribution>0?fixed/contribution/days:null,goal=t&&contribution-p.margen*rate>0?fixed/(contribution-p.margen*rate)/days:null;
+ if(!income||margin<p.margen)add('Margen inferior al objetivo');
+ if((!f.relevos||f.relevos!=='Sí')&&relief>0)add('Confirmar relevos antes de aprobar');
+ if(f.diasSemana*shift>p.semana&&f.relevos!=='Sí')add('Jornada sin rotación validada');
+ return {f,t,limit,q,days,route,daily,cycle,km,machine,rate,income,cost,variable,fixed,contribution,profit,eq,goal,margin,table,details,support,warn,operators,relief,spent,cane:t*i.cana,caneCost:t*i.costoCana};
+}
+DEF.Frentes+=' relevos rutaPropia velocidad espera carga'; lists.relevos=['No','Sí']; lists.rutaPropia=['No','Sí'];
+
+const SEED={"eq":[{"frenteId":"F1","j":1,"precioOfertaT":6262,"mttoTerceroH":88000,"op":19320},{"frenteId":"F1","j":2,"precioOfertaT":11434,"mttoTerceroH":99000,"op":19320},{"frenteId":"F1","j":3,"precioOfertaT":14547,"mttoTerceroH":82500,"op":24150},{"frenteId":"F1","j":4,"precioOfertaT":6517,"mttoTerceroH":11000,"op":15060},{"frenteId":"F3","j":0,"precioOfertaT":26867,"mttoTerceroH":231000,"op":28175},{"frenteId":"F3","j":2,"precioOfertaT":11434,"mttoTerceroH":99000,"op":19320},{"frenteId":"F3","j":3,"precioOfertaT":14547,"mttoTerceroH":82500,"op":24150},{"frenteId":"F3","j":4,"precioOfertaT":6517,"mttoTerceroH":11000,"op":15060}]};
+// Fuentes de la demostración: celdas de V11 y tarifas de shared/cate/seed.ts.
+function desdeV11(h){
+ const v12=!!h['Plan V12'], data=fresh(),p=data.Periodo[0];
+ const read=(s,row,c)=>h[s]?.[row-1]?.[c-1]??'',v=(...args)=>num(read(...args)),pr=n=>v('PASO01_PERIODO',n,2);
+ if(!pr(8)||!v('PASO06_EQUIPOS',7,5))throw Error('Falta el cálculo guardado. Abrí el modelo en Excel, recalculá y guardá una copia.');
+ Object.assign(p,{dias:pr(8),pagados:pr(7),gg:pr(16),margen:v('Bases por equipo',7,10)||p.margen,uso:pr(13),disponibilidad:pr(14),eficiencia:pr(15),velocidad:pr(18),espera:pr(20),carga:pr(19),minimo:pr(10),auxilio:pr(11),semana:pr(12)});
+ const norm=x=>String(x).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
+ for(let k=0;k<8;k++){
+  const s='PASO04_TARIFAS';const id=norm(read(s,6+k,1));if(!id)continue;
+  data.Ingenios.push(Object.fromEntries(fields('Ingenios').map((key,j)=>[key,j?v(s,6+k,j+1):id])))
+ }
+ data.origen=v12?'V12':'V11';data.referencia=[];if(v12&&h['Paquetes V12']?.[9]?.[5]>0)data.paquetes=h['Paquetes V12'].slice(9,19).map(r=>r.slice(0,13));
+ const keyF=['F1','F3','F4','F19','AD1'];
+ for(let k=0;k<5;k++){
+ const row=k+6,id=keyF[k],idx=6+5*k,pl=n=>read('Plan V12',row,n),e2='PASO02_FRENTES',en='Capacidad útil',tipo=norm(read(e2,row,2)),ing=norm(read(e2,row,10));
+ const f={...def('Frentes'),id,ingenio:ing,modo:tipo.startsWith('MEC')?'Mecánico':tipo.startsWith('MIX')?'Mixto':tipo==='MANUAL'&&v(e2,row,4)?'Manual':'Inactivo',pctManual:v(en,row+9,4),ha:v(e2,row,3),tch:v(e2,row,5),meta:v(e2,row,4),turnos:String(pl(3)||read('Turnos V9',idx+1,4)).startsWith('2')?2:3,horas:num(pl(4))||pr(9),diasSemana:num(pl(16))||v(en,row+9,9)||7,rutaPropia:v12?'Sí':'No',velocidad:pl(7)===''?p.velocidad:num(pl(7)),espera:pl(8)===''?p.espera:num(pl(8)),carga:pl(9)===''?p.carga:num(pl(9)),ciclo:pl(5)==='Continuo'?'Continuo':'Completos',destajo:v('10_PARAMETROS',11,6),corteros:v(en,row+9,2),tCortero:v(en,row+9,3)};
+ data.Frentes.push(f);if(v12&&read('Control V12',row,1))data.referencia.push([read('Control V12',row,1),read('Control V12',row,2),...Array.from({length:10},(_,j)=>read('Control V12',row,j+3))]);
+ for(let j=0;j<data.Ingenios.length;j++)data.Rutas.push({frente:id,ingenio:data.Ingenios[j].id,km:v12&&ing===data.Ingenios[j].id&&pl(6)!==''?num(pl(6)):v('PASO03_DISTANCIAS',row,j+3)});
+ for(let j=0;j<5;j++){
+ const r=idx+j,b=n=>v('Bases por equipo',r,n),eq=n=>v('PASO06_EQUIPOS',r,n),e=SEED.eq.find(d=>d.frenteId===id&&d.j===j),sal=n=>v('Salarios por cargo',6+k*15+n,10);
+ const item={...def('Equipos'),frente:id,clase:kl[j],unidades:eq(4),tph:eq(5),fijo:b(3)||(j===4?v('Activos',11,41):0),hora:b(4)||eq(8),canon:b(5)||eq(9),tonelada:e?.precioOfertaT||0,galHora:b(6),precioGal:b(7),preventivo:b(8),otros:b(9),tallerExt:e?.mttoTerceroH||0,opExt:e?.op||0,sueldo:sal([5,3,6,8,7][j]),paquete:({'Alquiler':'P6','Canon mensual':'P9','Tonelada':'P10'})[read('PASO06_EQUIPOS',r,7)]||'P1'};
+ data.Equipos.push(item)
+ }
+ for(const [n,l,base,pst] of [[0,3,'Turno',v12&&pl(13)!==''?num(pl(13)):v('01_CAPACIDAD',24,k===1?14:13)],[1,1,'Recogedores',0],[2,4,'Turno',v12&&pl(14)!==''?num(pl(14)):v('01_CAPACIDAD',23,k===1?14:13)],[10,4,'Turno',v12&&pl(15)!==''?num(pl(15)):1],[12,4,'Fijo',v('PASO05_STAFF',18,4+k)],[13,4,'Fijo',v('PASO05_STAFF',19,4+k)],[14,4,'Fijo',v('PASO05_STAFF',20,4+k)]]){
+ data.Apoyos.push({...def('Apoyos'),frente:id,cargo:String(read('PASO05_STAFF',6+n,1)),labor:lab[l],base,puestos:pst,salario:v('Salarios por cargo',6+n+k*15,10),reserva:base==='Fijo'?0:v12&&pl(12)!==''?num(pl(12)):v('10_PARAMETROS',8,2)});
+ }
+ }
+ return data
+}
+function plantilla(data){
+ const out={};
+ for(const k of Object.keys(DEF)){const names=fields(k);out[k]=[names,...data[k].map(x=>names.map(j=>x[j]??''))]}
+ out.Leeme=[['CATE · Maestra 12','Importar en un espacio nuevo'],['Unidades','Precios en COP enteros o decimales. Tasas como fracción, por ejemplo 0,08.'],['Fuente','La maestra de ejemplo proviene de la V12 y el CRM, con parámetros financieros editables. No contiene cotizaciones confirmadas.'],['Periodo','Una sola fila. Los parámetros son editables y deben validarse.'],['Frentes','Un ID por frente. Modo Manual, Mecánico, Mixto o Inactivo. Turnos de 2 o 3.'],['Ingenios','Tarifas por tonelada. El flete combina un fijo por tonelada con COP/t·km.'],['Equipos','Una fila por clase y frente. Paquete P1 a P10. Ver guía para el diccionario.'],['Apoyos','No repitas operadores de máquinas. Base Fijo, Turno, Recogedores o Guardavías.'],['Fechas','AAAA-MM-DD y hora HH:MM como texto. Corte operativo a las 06:00.'],['Indicadores','Resultado corresponde a la simulación local. Se vuelve a calcular al importar. ControlV12 y PaquetesV12 son las fotografías del Excel. CasoF1 es el escenario de la presentación.'],['Ruta','Si rutaPropia es Sí, la velocidad, espera y carga de Frentes reemplazan los parámetros generales para ese frente.']];
+ out.Resultado=[['Frente','Ingenio','t/día','t periodo','Venta COP','Costo COP','Resultado COP','Margen','PE t/día','Meta t/día','Estado'],...data.Frentes.map(f=>{const a=simulate(data,f);return [f.id,f.ingenio,a.q,a.t,a.income,a.cost,a.profit,a.margin,a.eq??'Sin base',a.goal??'Sin base',a.warn.join(' · ')||'Apto']})];
+ if(data.referencia?.length)out.ControlV12=[['Frente','Ingenio','Pacto t/d','Plan t/d','t periodo','Tarifa COP/t','Venta MM','Operación MM','Reserva MM','Saldo MM','Margen','PE t/d'],...data.referencia];
+ if(data.paquetes?.length)out.PaquetesV12=[['Paquete','Alcance','Servicio MM','Activo MM','Nómina MM','Costo MM','Resultado MM','Margen','Diferencia MM','Sin operadores MM','Cobertura','Filtro','COP/t'],...data.paquetes];
+ const caso=case0();out.CasoF1=[['Caso 0 · F1','Servicio COP','Activo COP','Nómina COP','Costo COP','Resultado COP','Margen fracción','Diferencia P1 COP'],...caso.lista.map(a=>['P'+a.id,a.servicio,a.maq,a.sal,a.total,a.util,a.util/caso.ingreso,a.util-caso.lista[0].util]),['Referencia independiente de las entradas editables. 1750 t y 85525 COP/t.']];
+ return out
+}
+function limpiar(z){
+ const out=fresh();
+ for(const k of Object.keys(DEF)){
+ if(!z[k]||!Array.isArray(z[k]))throw Error('Falta '+k);
+ out[k]=z[k].map((a,i)=>{
+ const obj={};
+ for(const j of fields(k)){
+ let val=a[j]??'',ty=kind(k,j);
+ const fail=()=>{throw Error('Revisá '+k+' / fila '+(i+2)+' / '+j)};
+ if(ty==='number'){val=Number(val);if(!Number.isFinite(val)||val<0)fail()}
+ else if(ty==='date'&&typeof val==='number')val=new Date((val-25569)*86400000).toISOString().slice(0,10);
+ else if(ty==='time'&&typeof val==='number')val=new Date(Math.round(val*86400000)).toISOString().slice(11,16);
+ else val=String(val).trim();
+ if(ty==='list'&&!lists[j].includes(val))fail();
+ if(ty==='date'&&val&&!/^\d{4}-\d\d-\d\d$/.test(val))fail();
+ if(ty==='time'&&val&&!/^\d\d:\d\d$/.test(val))fail();
+ obj[j]=val
+ }
+ return obj
+ })
+ }
+ if(out.Periodo.length!==1)throw Error('La maestra requiere una fila en Periodo');
+ if(Array.isArray(z.referencia))out.referencia=z.referencia.map(r=>r.map(x=>typeof x==='number'?x:String(x)));
+ if(Array.isArray(z.paquetes))out.paquetes=z.paquetes.map(r=>r.map(x=>typeof x==='number'?x:String(x)));
+ if(z.origen)out.origen=String(z.origen);
+ return out
+}
+function importar(h){
+ if(h.PASO01_PERIODO)return limpiar(desdeV11(h));
+ const z={};
+ for(const k of Object.keys(DEF)){
+ const table=h[k];
+ if(!table||!table[0])throw Error('No se encuentra la pestaña '+k);
+ const headers=fields(k);
+ if(!headers.every(a=>table[0].includes(a)))throw Error('Revisá los encabezados de '+k);
+ z[k]=table.slice(1).filter(r=>r?.some(a=>a!==undefined&&a!==null&&a!=='')).map(r=>Object.fromEntries(headers.map(j=>[j,r[table[0].indexOf(j)]])))
+ }
+ z.origen='Maestra';if(h.ControlV12?.length)z.referencia=h.ControlV12.slice(1).filter(r=>r?.[0]).map(r=>Array.from({length:12},(_,i)=>r[i]??''));
+ if(h.PaquetesV12?.length)z.paquetes=h.PaquetesV12.slice(1).filter(r=>r?.[0]).map(r=>Array.from({length:13},(_,i)=>r[i]??''));
+ return limpiar(z)
+}
+
+// Lector local de valores OOXML y generador de tablas sin macros ni vínculos.
+const utilLibroCate=(()=>{
+ const td=new TextDecoder('utf-8',{fatal:true}),te=new TextEncoder();
+ const nr='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+ const ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+ const cab='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+ const tbl=Uint32Array.from({length:256},(_,x)=>{for(let i=0;i<8;i++)x=(x>>>1)^((x&1)?0xedb88320:0);return x});
+ function crc(a){let n=-1;for(const x of a)n=tbl[(n^x)&255]^(n>>>8);return (n^-1)>>>0}
+ function ok(f,m='El archivo no es un libro XLSX o XLSM válido.'){if(!f)throw new Error(m)}
+ function letras(c){let k='';for(;c>0;c=Math.floor((c-1)/26))k=String.fromCharCode(65+(c-1)%26)+k;return k}
+ function esc(s){return String(s).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')}
+ const todas=(p,n)=>Array.from(p.getElementsByTagNameNS('*',n));
+ const texto=p=>todas(p,'t').filter(el=>el.parentNode.localName!=='rPh').map(el=>el.textContent).join('');
+ const limite='El libro es demasiado grande. Importá una selección más pequeña.';
+ async function leer(buffer){
+  const a=new Uint8Array(buffer),d=new DataView(a.buffer);
+  const h=i=>d.getUint16(i,true),l=i=>d.getUint32(i,true);
+  ok(a.length<64*1024*1024,limite);
+  let e=a.length-22;
+  while(e>=Math.max(0,a.length-65557)&&!(l(e)===0x06054b50&&e+22+h(e+20)===a.length))e--;
+  ok(e>=0&&l(e)===0x06054b50&&h(e+4)===0&&h(e+6)===0&&h(e+10)<=4096);
+  let p=l(e+16),used=0,count=0;const index=new Map();
+  for(let i=0;i<h(e+10);i++){
+   ok(p+46<=e&&l(p)===0x02014b50);
+   const n=td.decode(a.subarray(p+46,p+46+h(p+28)));
+   ok(!index.has(n));index.set(n,p);
+   p+=46+h(p+28)+h(p+30)+h(p+32)
+  }
+  const xml=async name=>{
+   const z=index.get(name);ok(z!=null,'Falta una parte del libro. Abrilo y guardalo de nuevo en Excel.');
+   const offset=l(z+42),sz=l(z+24),met=h(z+10);
+   ok((h(z+8)&1)===0&&[0,8].includes(met)&&offset+30<=e&&l(offset)===0x04034b50);
+   const start=offset+30+h(offset+26)+h(offset+28),end=start+l(z+20);
+   ok(end<=e&&sz<=24000000&&(used+=sz)<=64000000,limite);
+   let b=a.subarray(start,end);
+   if(met===8){
+    ok(typeof DecompressionStream!=='undefined','Este navegador no puede descomprimir Excel. Usá Chrome o Edge actualizado.');
+    const r=new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+    b=new Uint8Array(sz);let i=0;
+    for(;;){const x=await r.read();if(x.done)break;if(i+x.value.length>sz){await r.cancel();throw new Error(limite)}b.set(x.value,i);i+=x.value.length}
+    ok(i===sz)
+   }
+   ok(b.length===sz&&crc(b)===l(z+16),'Una parte de Excel está dañada.');
+   const raw=td.decode(b);ok(!/<!DOCTYPE|<!ENTITY/i.test(raw));
+   const root=new DOMParser().parseFromString(raw,'application/xml');ok(!todas(root,'parsererror').length);
+   return root
+  };
+  const wb=await xml('xl/workbook.xml'),rels=await xml('xl/_rels/workbook.xml.rels');
+  const map=new Map();
+  for(const rel of todas(rels,'Relationship')){
+   if(rel.getAttribute('TargetMode')==='External'||!(rel.getAttribute('Type')||'').endsWith('/worksheet'))continue;
+   const t=rel.getAttribute('Target')||'';
+   const path=t.startsWith('/')?t.slice(1):'xl/'+t.replace(/^\.\//,'');
+   if(/^xl\/worksheets\/[^/]+\.xml$/.test(path))map.set(rel.getAttribute('Id'),path)
+  }
+  const shared=index.has('xl/sharedStrings.xml')?todas(await xml('xl/sharedStrings.xml'),'si').map(texto):[];
+  const macro=index.has('xl/vbaProject.bin')||todas(await xml('[Content_Types].xml'),'Override').some(x=>/macroEnabled/i.test(x.getAttribute('ContentType')));
+  const allowed=new Set(['PASO01_PERIODO','PASO02_FRENTES','PASO03_DISTANCIAS','PASO04_TARIFAS','PASO05_STAFF','PASO06_EQUIPOS','Turnos V9','Plan V12','Bases por equipo','Flota mixta','10_PARAMETROS','Resultado V9','Capacidad útil','Control V12','Salarios por cargo','PASO14_ALQUILER_JUSTO','01_CAPACIDAD','Activos','Paquetes V12']);
+  const hojas=Object.create(null);let nRows=0;
+  for(const hoja of todas(wb,'sheet')){
+   const name=hoja.getAttribute('name'),path=map.get(hoja.getAttributeNS(nr,'id')||hoja.getAttribute('r:id'));
+   if(!name||!path||(macro&&!allowed.has(name)))continue;
+   const datos=hojas[name]=[];let prev=-1;
+   for(const row of todas(await xml(path),'row')){
+    const cells=todas(row,'c');if(!cells.length)continue;
+    const j=row.hasAttribute('r')?Number(row.getAttribute('r'))-1:prev+1;
+    ok(Number.isInteger(j)&&j>=0&&j<100000,limite);prev=j;
+    let col=-1;
+    for(const c of cells){
+     ok(++count<=750000,limite);
+     const ref=c.getAttribute('r');
+     if(ref){const m=/^([A-Z]{1,3})[1-9]\d*$/.exec(ref);ok(m);col=Array.from(m[1]).reduce((x,y)=>x*26+y.charCodeAt(0)-64,0)-1}else col++;
+     ok(col<1024,limite);
+     const t=c.getAttribute('t'),v=c.getElementsByTagNameNS('*','v')[0]?.textContent;
+     let result;
+     if(t==='inlineStr')result=texto(c);
+     else if(v==null||v===''||t==='e')continue;
+     else if(t==='s'){result=shared[Number(v)];ok(typeof result==='string')}
+     else if(t==='b')result=v==='1'||v==='true';
+     else if(t==='str'||t==='d')result=v;
+     else{result=Number(v);if(!Number.isFinite(result))continue}
+     if(!datos[j]){ok(++nRows<=150000,limite);datos[j]=[]}
+     datos[j][col]=result
+    }
+   }
+   for(let i=0;i<datos.length;i++)if(!datos[i])datos[i]=[];
+  }
+  ok(Object.keys(hojas).length,'No hay hojas de datos compatibles.');return hojas
+ }
+ function zip(parts){
+  const chunks=[],dir=[];let pos=0,len=0;
+  for(const [name,body] of parts){
+   const n=te.encode(name),b=te.encode(body),check=crc(b),head=new Uint8Array(30+n.length),d=new DataView(head.buffer);
+   d.setUint32(0,0x04034b50,true);d.setUint16(4,20,true);d.setUint16(6,2048,true);d.setUint16(12,33,true);
+   d.setUint32(14,check,true);d.setUint32(18,b.length,true);d.setUint32(22,b.length,true);d.setUint16(26,n.length,true);
+   head.set(n,30);chunks.push(head,b);
+   const cd=new Uint8Array(46+n.length),dc=new DataView(cd.buffer);
+   dc.setUint32(0,0x02014b50,true);dc.setUint16(4,20,true);cd.set(head.subarray(4,30),6);dc.setUint32(42,pos,true);cd.set(n,46);
+   pos+=head.length+b.length;len+=cd.length;dir.push(cd)
+  }
+  const end=new Uint8Array(22),q=new DataView(end.buffer);
+  q.setUint32(0,0x06054b50,true);q.setUint16(8,dir.length,true);q.setUint16(10,dir.length,true);q.setUint32(12,len,true);q.setUint32(16,pos,true);
+  return new Blob([...chunks,...dir,end],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})
+ }
+ function crear(hojas){
+  const entries=Object.entries(hojas);
+  ok(entries.length>0&&entries.length<=256,'Revisá el número de hojas.');
+  let sheets='',types='',rels='',size=0;const parts=[],seen=new Set();
+  const rel=(id,t,path)=>'<Relationship Id="rId'+id+'" Type="'+nr+'/'+t+'" Target="'+path+'"/>';
+  const wrap=s=>cab+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+s+'</Relationships>';
+  const tipo=(path,cl)=>'<Override PartName="/'+path+'" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.'+cl+'+xml"/>';
+  entries.forEach(([title,rows],i)=>{
+   ok(Array.isArray(rows)&&rows.length<=100000,limite);
+   const id=i+1,name=title.trim().replace(/[\\/:*?\[\]]/g,' ').replace(/^'+|'+$/g,'').slice(0,31);
+   ok(name&&!seen.has(name.toUpperCase()),'Revisá los nombres de las hojas.');seen.add(name.toUpperCase());
+   const sheet='worksheets/sheet'+id+'.xml';
+   sheets+='<sheet name="'+esc(name)+'" sheetId="'+id+'" r:id="rId'+id+'"/>';
+   types+=tipo('xl/'+sheet,'worksheet');rels+=rel(id,'worksheet',sheet);
+   const widths=[];let data='';
+   rows.forEach((row,j)=>{
+    if(row==null)return;
+    ok(Array.isArray(row)&&row.length<=1024,limite);
+    let body='';
+    row.forEach((v,k)=>{
+     if(v==null)return;
+     ok(++size<=750000,limite);
+     let t='inlineStr',out;
+     if(typeof v==='number'){ok(Number.isFinite(v),'Hay una cifra que no se puede exportar.');t='n';out='<v>'+v+'</v>'}
+     else if(typeof v==='boolean'){t='b';out='<v>'+(v?1:0)+'</v>'}
+     else{ok(typeof v==='string'&&v.length<=32767,'Un texto no se puede exportar.');out='<is><t xml:space="preserve">'+esc(v)+'</t></is>'}
+     widths[k]=Math.max(widths[k]||12,Math.min(55,String(v).length+4));
+     body+='<c r="'+letras(k+1)+(j+1)+'" t="'+t+'" s="'+(j===0?1:0)+'">'+out+'</c>'
+    });
+    if(body)data+='<row r="'+(j+1)+'"'+(j===0?' ht="27" customHeight="1"':'')+'>'+body+'</row>'
+   });
+   const cols=widths.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join('');
+   parts.push(['xl/'+sheet,cab+'<worksheet xmlns="'+ns+'"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'+(cols?'<cols>'+cols+'</cols>':'')+'<sheetData>'+data+'</sheetData></worksheet>'])
+  });
+  parts.push(['[Content_Types].xml',cab+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'+tipo('xl/workbook.xml','sheet.main')+tipo('xl/styles.xml','styles')+types+'</Types>']);
+  parts.push(['_rels/.rels',wrap(rel(1,'officeDocument','xl/workbook.xml'))]);
+  parts.push(['xl/workbook.xml',cab+'<workbook xmlns="'+ns+'" xmlns:r="'+nr+'"><bookViews><workbookView/></bookViews><sheets>'+sheets+'</sheets></workbook>']);
+  parts.push(['xl/_rels/workbook.xml.rels',wrap(rels+rel(entries.length+1,'styles','styles.xml'))]);
+  parts.push(['xl/styles.xml',cab+'<styleSheet xmlns="'+ns+'"><fonts count="2"><font><sz val="10"/><name val="Calibri"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="10"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1F5B3A"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>']);
+  return zip(parts)
+ }
+ return {leer,crear}
+})();
+async function leerLibro(buffer){return utilLibroCate.leer(buffer)}
+async function crearLibro(hojas){return utilLibroCate.crear(hojas)}
+
+const DEMO={"Periodo":[{"dias":25,"pagados":25,"gg":0.06,"margen":0.08,"cobertura":4,"uso":0.85,"disponibilidad":0.92,"eficiencia":0.88,"velocidad":30,"espera":3.5,"carga":35,"minimo":1750905,"auxilio":249095,"semana":42,"jornadaMes":210,"nocturno":0.35,"extraDia":0.25,"extraNoche":0.75,"festivo":0.9,"salud":0.085,"pension":0.12,"arl":0.0435,"caja":0.04,"icbf":0.03,"sena":0.02,"cesantias":0.0833,"intereses":0.01,"prima":0.0833,"vacaciones":0.0417,"dotacion":0.03,"capital":0,"cxcc":0,"cxpc":0}],"Frentes":[{"id":"F1","ingenio":"MANUELITA","modo":"Manual","pctManual":0.7,"ha":60,"tch":165,"meta":399.6,"turnos":3,"horas":12,"diasSemana":7,"destinoValidado":"No","ciclo":"Completos","destajo":32892.04592,"corteros":0,"tCortero":0,"relevos":"No","rutaPropia":"Sí","velocidad":30,"espera":3.5,"carga":35},{"id":"F3","ingenio":"INCAUCA","modo":"Mecánico","pctManual":0.7,"ha":45,"tch":115,"meta":210.084,"turnos":3,"horas":12,"diasSemana":7,"destinoValidado":"No","ciclo":"Completos","destajo":32892.04592,"corteros":0,"tCortero":0,"relevos":"No","rutaPropia":"Sí","velocidad":30,"espera":3.5,"carga":35},{"id":"F4","ingenio":"MAYAGUEZ","modo":"Inactivo","pctManual":0.7,"ha":0,"tch":0,"meta":0,"turnos":3,"horas":12,"diasSemana":7,"destinoValidado":"No","ciclo":"Completos","destajo":32892.04592,"corteros":0,"tCortero":0,"relevos":"No","rutaPropia":"Sí","velocidad":30,"espera":3.5,"carga":35},{"id":"F19","ingenio":"OCCIDENTE","modo":"Inactivo","pctManual":0.7,"ha":0,"tch":0,"meta":0,"turnos":3,"horas":12,"diasSemana":7,"destinoValidado":"No","ciclo":"Completos","destajo":32892.04592,"corteros":0,"tCortero":0,"relevos":"No","rutaPropia":"Sí","velocidad":30,"espera":3.5,"carga":35},{"id":"AD1","ingenio":"MANUELITA","modo":"Inactivo","pctManual":0,"ha":0,"tch":0,"meta":0,"turnos":3,"horas":12,"diasSemana":7,"destinoValidado":"No","ciclo":"Completos","destajo":32892.04592,"corteros":0,"tCortero":0,"relevos":"No","rutaPropia":"Sí","velocidad":30,"espera":3.5,"carga":35}],"Ingenios":[{"id":"INCAUCA","corteManual":42338.85,"corteMec":49988.59,"cadManual":9082.48,"cadMec":12264.41,"alce":10831.67,"flete":12000,"fleteKm":190,"cana":0,"costoCana":0},{"id":"MAYAGUEZ","corteManual":44000,"corteMec":52000,"cadManual":9300,"cadMec":12300,"alce":10800,"flete":9000,"fleteKm":170,"cana":0,"costoCana":0},{"id":"MANUELITA","corteManual":45000,"corteMec":53000,"cadManual":9500,"cadMec":12500,"alce":11000,"flete":9000,"fleteKm":175,"cana":0,"costoCana":0},{"id":"OCCIDENTE","corteManual":43500,"corteMec":51500,"cadManual":9100,"cadMec":12200,"alce":10700,"flete":8500,"fleteKm":165,"cana":0,"costoCana":0},{"id":"INGENIO 5","corteManual":0,"corteMec":0,"cadManual":0,"cadMec":0,"alce":0,"flete":0,"fleteKm":0,"cana":0,"costoCana":0},{"id":"INGENIO 6","corteManual":0,"corteMec":0,"cadManual":0,"cadMec":0,"alce":0,"flete":0,"fleteKm":0,"cana":0,"costoCana":0},{"id":"INGENIO 7","corteManual":0,"corteMec":0,"cadManual":0,"cadMec":0,"alce":0,"flete":0,"fleteKm":0,"cana":0,"costoCana":0},{"id":"INGENIO 8","corteManual":0,"corteMec":0,"cadManual":0,"cadMec":0,"alce":0,"flete":0,"fleteKm":0,"cana":0,"costoCana":0}],"Rutas":[{"frente":"F1","ingenio":"INCAUCA","km":180},{"frente":"F1","ingenio":"MAYAGUEZ","km":70},{"frente":"F1","ingenio":"MANUELITA","km":63},{"frente":"F1","ingenio":"OCCIDENTE","km":55},{"frente":"F1","ingenio":"INGENIO 5","km":130},{"frente":"F1","ingenio":"INGENIO 6","km":140},{"frente":"F1","ingenio":"INGENIO 7","km":150},{"frente":"F1","ingenio":"INGENIO 8","km":120},{"frente":"F3","ingenio":"INCAUCA","km":150},{"frente":"F3","ingenio":"MAYAGUEZ","km":75},{"frente":"F3","ingenio":"MANUELITA","km":63},{"frente":"F3","ingenio":"OCCIDENTE","km":50},{"frente":"F3","ingenio":"INGENIO 5","km":120},{"frente":"F3","ingenio":"INGENIO 6","km":130},{"frente":"F3","ingenio":"INGENIO 7","km":140},{"frente":"F3","ingenio":"INGENIO 8","km":110},{"frente":"F4","ingenio":"INCAUCA","km":170},{"frente":"F4","ingenio":"MAYAGUEZ","km":20},{"frente":"F4","ingenio":"MANUELITA","km":80},{"frente":"F4","ingenio":"OCCIDENTE","km":45},{"frente":"F4","ingenio":"INGENIO 5","km":130},{"frente":"F4","ingenio":"INGENIO 6","km":140},{"frente":"F4","ingenio":"INGENIO 7","km":150},{"frente":"F4","ingenio":"INGENIO 8","km":120},{"frente":"F19","ingenio":"INCAUCA","km":175},{"frente":"F19","ingenio":"MAYAGUEZ","km":60},{"frente":"F19","ingenio":"MANUELITA","km":85},{"frente":"F19","ingenio":"OCCIDENTE","km":25},{"frente":"F19","ingenio":"INGENIO 5","km":130},{"frente":"F19","ingenio":"INGENIO 6","km":140},{"frente":"F19","ingenio":"INGENIO 7","km":150},{"frente":"F19","ingenio":"INGENIO 8","km":120},{"frente":"AD1","ingenio":"INCAUCA","km":0},{"frente":"AD1","ingenio":"MAYAGUEZ","km":0},{"frente":"AD1","ingenio":"MANUELITA","km":0},{"frente":"AD1","ingenio":"OCCIDENTE","km":0},{"frente":"AD1","ingenio":"INGENIO 5","km":0},{"frente":"AD1","ingenio":"INGENIO 6","km":0},{"frente":"AD1","ingenio":"INGENIO 7","km":0},{"frente":"AD1","ingenio":"INGENIO 8","km":0}],"Equipos":[{"frente":"F1","clase":"Cosechadora","unidades":0,"tph":20,"fijo":241556437.06032375,"hora":780000,"canon":132600000,"tonelada":0,"galHora":10.044444444444446,"precioGal":11500,"preventivo":54814.81481481482,"correctivo":0,"otros":0,"tallerExt":0,"opExt":0,"sueldo":2500000,"opMes":0,"paquete":"P1","soltarOp":"No","soltarActivo":"No","rutina":0,"horometro":0,"ultimoPM":0,"soporte":""},{"frente":"F1","clase":"Alzadora","unidades":1,"tph":33.3,"fijo":20558498.9429175,"hora":205000,"canon":34850000,"tonelada":6262,"galHora":8.333333333333332,"precioGal":11500,"preventivo":37500,"correctivo":0,"otros":0,"tallerExt":88000,"opExt":19320,"sueldo":2500000,"opMes":0,"paquete":"P1","soltarOp":"No","soltarActivo":"No","rutina":0,"horometro":0,"ultimoPM":0,"soporte":""},{"frente":"F1","clase":"Tractor","unidades":2,"tph":20.83,"fijo":23750000,"hora":235000,"canon":39950000,"tonelada":11434,"galHora":3.6363636363636362,"precioGal":11500,"preventivo":14373.80449008356,"correctivo":0,"otros":0,"tallerExt":99000,"opExt":19320,"sueldo":2300000,"opMes":0,"paquete":"P1","soltarOp":"No","soltarActivo":"No","rutina":0,"horometro":0,"ultimoPM":0,"soporte":""},{"frente":"F1","clase":"Tractomula","unidades":2,"tph":17.51,"fijo":26525047.32349214,"hora":195000,"canon":33150000,"tonelada":14547,"galHora":2.2502744839701356,"precioGal":11500,"preventivo":17316.293025362316,"correctivo":0,"otros":0,"tallerExt":82500,"opExt":24150,"sueldo":2500000,"opMes":0,"paquete":"P1","soltarOp":"No","soltarActivo":"No","rutina":0,"horometro":0,"ultimoPM":0,"soporte":""},{"frente":"F1","clase":"Vagón","unidades":10,"tph":6,"fijo":837000.0000000001,"hora":32000,"canon":5440000,"tonelada":6517,"galHora":0,"precioGal":11500,"preventivo":0,"correctivo":0,"otros":0,"tallerExt":11000,"opExt":15060,"sueldo":1750905,"opMes":0,"paquete":"P1","soltarOp":"No","soltarActivo":"No","rutina":0,"horometro":0,"ultimoPM":0,"soporte":""},{"frente":"F3","clase":"Cosechadora","unidades":1,"tph":20,"fijo":241556437.06032375,"hora":780000,"canon":132600000,"tonelada":26867,"galHora":10.044444444444446,"precioGal":11500,"preventivo":54814.81481481482,"correctivo":0,"otros":0,"tallerExt":231000,"opExt":28175,"sueldo":2500000,"opMes":0,"paquete":"P1","soltarOp":"No","soltarActivo":"No","rutina":0,"horometro":0,"ultimoPM":0,"soporte":""},{"frente":"F3","clase":"Alzadora","unidades":0,"tph":33.3,"fijo":20558498.9429175,"hora":205000,"canon":34850000,"tonelada":0,"galHora":8.333333333333332,"precioGal":11500,"preventivo":37500,"correctivo":0,"otros":0,"tallerExt":0,"opExt":0,"sueldo":2500000,"opMes":0,"paquete":"P1","soltarOp":"No","soltarActivo":"No","rutina":0,"horometro":0,"ultimoPM":0,"soporte":""},{"frente":"F3","clase":"Tractor","unidades":2,"tph":20.83,"fijo":23750000,"hora":235000,"canon":39950000,"tonelada":11434,"galHora":3.6363636363636362,"precioGal":11500,"preventivo":14373.80449008356,"correctivo":0,"otros":0,"tallerExt":99000,"opExt":19320,"sueldo":2300000,"opMes":0,"paquete":"P1","soltarOp":"No","soltarActivo":"No","rutina":0,"horometro":0,"ultimoPM":0,"soporte":""},{"frente":"F3","clase":"Tractomula","unidades":1,"tph":17.51,"fijo":26525047.32349214,"hora":195000,"canon":33150000,"tonelada":14547,"galHora":2.2502744839701356,"precioGal":11500,"preventivo":17316.293025362316,"correctivo":0,"otros":0,"tallerExt":82500,"opExt":24150,"sueldo":2500000,"opMes":0,"paquete":"P1","soltarOp":"No","soltarActivo":"No","rutina":0,"horometro":0,"ultimoPM":0,"soporte":""},{"frente":"F3","clase":"Vagón","unidades":5,"tph":6,"fijo":837000.0000000001,"hora":32000,"canon":5440000,"tonelada":6517,"galHora":0,"precioGal":11500,"preventivo":0,"correctivo":0,"otros":0,"tallerExt":11000,"opExt":15060,"sueldo":1750905,"opMes":0,"paquete":"P1","soltarOp":"No","soltarActivo":"No","rutina":0,"horometro":0,"ultimoPM":0,"soporte":""},{"frente":"F4","clase":"Cosechadora","unidades":0,"tph":20,"fijo":241556437.06032375,"hora":780000,"canon":132600000,"tonelada":0,"galHora":10.044444444444446,"precioGal":11500,"preventivo":54814.81481481482,"correctivo":0,"otros":0,"tallerExt":0,"opExt":0,"sueldo":2500000,"opMes":0,"paquete":"P1","soltarOp":"No","soltarActivo":"No","rutina":0,"horometro":0,"ultimoPM":0,"soporte":""},{"frente":"F4","clase":"Alzadora","unidades":0,"tph":33.3,"fijo":20558498.9429175,"hora":205000,"canon":34850000,"tonelada":0,"galHora":8.333333333333332,"precioGal":11500,"preventivo":37500,"correctivo":0,"otros":0,"tallerExt":0,"opExt":0,"sueldo":2500000,"opMes":0,"paquete":"P1","soltarOp":"No","soltarActivo":"No","rutina":0,"horometro":0,"ultimoPM":0,"soporte":""},{"frente":"F4","clase":"Tractor","unidades":0,"tph":20.83,"fijo":23750000,"hora":235000,"canon":39950000,"tonelada":0,"galHora":3.6363636363636362,"precioGal":11500,"preventivo":14373.80449008356,"correctivo":0,"otros":0,"tallerExt":0,"opExt":0,"sueldo":2300000,"opMes":0,"paquete":"P1","soltarOp":"No","soltarActivo":"No","rutina":0,"horometro":0,"ultimoPM":0,"soporte":""},{"frente":"F4","clase":"Tractomula","unidades":0,"tph":17.51,"fijo":26525047.32349214,"hora":195000,"canon":33150000,"tonelada":0,"galHora":2.2502744839701356,"precioGal":11500,"preventivo":17316.293025362316,"correctivo":0,"otros":0,"tallerExt":0,"opExt":0,"sueldo":2500000,"opMes":0,"paquete":"P1","soltarOp":"No","soltarActivo":"No","rutina":0,"horometro":0,"ultimoPM":0,"soporte":""},{"frente":"F4","clase":"Vagón","unidades":0,"tph":6,"fijo":837000.0000000001,"hora":32000,"canon":5440000,"tonelada":0,"galHora":0,"precioGal":11500,"preventivo":0,"correctivo":0,"otros":0,"tallerExt":0,"opExt":0,"sueldo":1750905,"opMes":0,"paquete":"P1","soltarOp":"No","soltarActivo":"No","rutina":0,"horometro":0,"ultimoPM":0,"soporte":""},{"frente":"F19","clase":"Cosechadora","unidades":0,"tph":20,"fijo":241556437.06032375,"hora":780000,"canon":132600000,"tonelada":0,"galHora":10.044444444444446,"precioGal":11500,"preventivo":54814.81481481482,"correctivo":0,"otros":0,"tallerExt":0,"opExt":0,"sueldo":2500000,"opMes":0,"paquete":"P1","soltarOp":"No","soltarActivo":"No","rutina":0,"horometro":0,"ultimoPM":0,"soporte":""},{"frente":"F19","clase":"Alzadora","unidades":0,"tph":33.3,"fijo":20558498.9429175,"hora":205000,"canon":34850000,"tonelada":0,"galHora":8.333333333333332,"precioGal":11500,"preventivo":37500,"correctivo":0,"otros":0,"tallerExt":0,"opExt":0,"sueldo":2500000,"opMes":0,"paquete":"P1","soltarOp":"No","soltarActivo":"No","rutina":0,"horometro":0,"ultimoPM":0,"soporte":""},{"frente":"F19","clase":"Tractor","unidades":0,"tph":20.83,"fijo":23750000,"hora":235000,"canon":39950000,"tonelada":0,"galHora":3.6363636363636362,"precioGal":11500,"preventivo":14373.80449008356,"correctivo":0,"otros":0,"tallerExt":0,"opExt":0,"sueldo":2300000,"opMes":0,"paquete":"P1","soltarOp":"No","soltarActivo":"No","rutina":0,"horometro":0,"ultimoPM":0,"soporte":""},{"frente":"F19","clase":"Tractomula","unidades":0,"tph":17.51,"fijo":26525047.32349214,"hora":195000,"canon":33150000,"tonelada":0,"galHora":2.2502744839701356,"precioGal":11500,"preventivo":17316.293025362316,"correctivo":0,"otros":0,"tallerExt":0,"opExt":0,"sueldo":2500000,"opMes":0,"paquete":"P1","soltarOp":"No","soltarActivo":"No","rutina":0,"horometro":0,"ultimoPM":0,"soporte":""},{"frente":"F19","clase":"Vagón","unidades":0,"tph":6,"fijo":837000.0000000001,"hora":32000,"canon":5440000,"tonelada":0,"galHora":0,"precioGal":11500,"preventivo":0,"correctivo":0,"otros":0,"tallerExt":0,"opExt":0,"sueldo":1750905,"opMes":0,"paquete":"P1","soltarOp":"No","soltarActivo":"No","rutina":0,"horometro":0,"ultimoPM":0,"soporte":""},{"frente":"AD1","clase":"Cosechadora","unidades":0,"tph":20,"fijo":241556437.06032375,"hora":780000,"canon":132600000,"tonelada":0,"galHora":10.044444444444446,"precioGal":11500,"preventivo":54814.81481481482,"correctivo":0,"otros":0,"tallerExt":0,"opExt":0,"sueldo":2500000,"opMes":0,"paquete":"P1","soltarOp":"No","soltarActivo":"No","rutina":0,"horometro":0,"ultimoPM":0,"soporte":""},{"frente":"AD1","clase":"Alzadora","unidades":0,"tph":33.3,"fijo":20558498.9429175,"hora":205000,"canon":34850000,"tonelada":0,"galHora":8.333333333333332,"precioGal":11500,"preventivo":37500,"correctivo":0,"otros":0,"tallerExt":0,"opExt":0,"sueldo":2500000,"opMes":0,"paquete":"P1","soltarOp":"No","soltarActivo":"No","rutina":0,"horometro":0,"ultimoPM":0,"soporte":""},{"frente":"AD1","clase":"Tractor","unidades":0,"tph":20.83,"fijo":23750000,"hora":235000,"canon":39950000,"tonelada":0,"galHora":3.6363636363636362,"precioGal":11500,"preventivo":14373.80449008356,"correctivo":0,"otros":0,"tallerExt":0,"opExt":0,"sueldo":2300000,"opMes":0,"paquete":"P1","soltarOp":"No","soltarActivo":"No","rutina":0,"horometro":0,"ultimoPM":0,"soporte":""},{"frente":"AD1","clase":"Tractomula","unidades":0,"tph":17.51,"fijo":26525047.32349214,"hora":195000,"canon":33150000,"tonelada":0,"galHora":2.2502744839701356,"precioGal":11500,"preventivo":17316.293025362316,"correctivo":0,"otros":0,"tallerExt":0,"opExt":0,"sueldo":2500000,"opMes":0,"paquete":"P1","soltarOp":"No","soltarActivo":"No","rutina":0,"horometro":0,"ultimoPM":0,"soporte":""},{"frente":"AD1","clase":"Vagón","unidades":0,"tph":6,"fijo":837000.0000000001,"hora":32000,"canon":5440000,"tonelada":0,"galHora":0,"precioGal":11500,"preventivo":0,"correctivo":0,"otros":0,"tallerExt":0,"opExt":0,"sueldo":1750905,"opMes":0,"paquete":"P1","soltarOp":"No","soltarActivo":"No","rutina":0,"horometro":0,"ultimoPM":0,"soporte":""}],"Apoyos":[{"frente":"F1","cargo":"Guardavía (seguridad vial)","labor":"Transporte","base":"Turno","puestos":5,"reserva":0.05,"salario":2100000,"porPersona":0,"diasJornal":0,"jornal":0},{"frente":"F1","cargo":"Recogedor / arrumador","labor":"Alce","base":"Recogedores","puestos":0,"reserva":0.05,"salario":2100000,"porPersona":0,"diasJornal":0,"jornal":0},{"frente":"F1","cargo":"Ayudante de cosecha","labor":"Apoyo","base":"Turno","puestos":3,"reserva":0.05,"salario":2100000,"porPersona":0,"diasJornal":0,"jornal":0},{"frente":"F1","cargo":"Supervisor de frente","labor":"Apoyo","base":"Turno","puestos":1,"reserva":0.05,"salario":3000000,"porPersona":0,"diasJornal":0,"jornal":0},{"frente":"F1","cargo":"Mecánico","labor":"Apoyo","base":"Fijo","puestos":2,"reserva":0,"salario":1750905,"porPersona":0,"diasJornal":0,"jornal":0},{"frente":"F1","cargo":"Soldador","labor":"Apoyo","base":"Fijo","puestos":1,"reserva":0,"salario":1750905,"porPersona":0,"diasJornal":0,"jornal":0},{"frente":"F1","cargo":"Técnico / eléctrico","labor":"Apoyo","base":"Fijo","puestos":1,"reserva":0,"salario":1750905,"porPersona":0,"diasJornal":0,"jornal":0},{"frente":"F3","cargo":"Guardavía (seguridad vial)","labor":"Transporte","base":"Turno","puestos":5,"reserva":0.05,"salario":2100000,"porPersona":0,"diasJornal":0,"jornal":0},{"frente":"F3","cargo":"Recogedor / arrumador","labor":"Alce","base":"Recogedores","puestos":0,"reserva":0.05,"salario":2100000,"porPersona":0,"diasJornal":0,"jornal":0},{"frente":"F3","cargo":"Ayudante de cosecha","labor":"Apoyo","base":"Turno","puestos":3,"reserva":0.05,"salario":2100000,"porPersona":0,"diasJornal":0,"jornal":0},{"frente":"F3","cargo":"Supervisor de frente","labor":"Apoyo","base":"Turno","puestos":1,"reserva":0.05,"salario":3000000,"porPersona":0,"diasJornal":0,"jornal":0},{"frente":"F3","cargo":"Mecánico","labor":"Apoyo","base":"Fijo","puestos":2,"reserva":0,"salario":1750905,"porPersona":0,"diasJornal":0,"jornal":0},{"frente":"F3","cargo":"Soldador","labor":"Apoyo","base":"Fijo","puestos":1,"reserva":0,"salario":1750905,"porPersona":0,"diasJornal":0,"jornal":0},{"frente":"F3","cargo":"Técnico / eléctrico","labor":"Apoyo","base":"Fijo","puestos":1,"reserva":0,"salario":1750905,"porPersona":0,"diasJornal":0,"jornal":0},{"frente":"F4","cargo":"Guardavía (seguridad vial)","labor":"Transporte","base":"Turno","puestos":5,"reserva":0.05,"salario":2100000,"porPersona":0,"diasJornal":0,"jornal":0},{"frente":"F4","cargo":"Recogedor / arrumador","labor":"Alce","base":"Recogedores","puestos":0,"reserva":0.05,"salario":2100000,"porPersona":0,"diasJornal":0,"jornal":0},{"frente":"F4","cargo":"Ayudante de cosecha","labor":"Apoyo","base":"Turno","puestos":3,"reserva":0.05,"salario":2100000,"porPersona":0,"diasJornal":0,"jornal":0},{"frente":"F4","cargo":"Supervisor de frente","labor":"Apoyo","base":"Turno","puestos":1,"reserva":0.05,"salario":3000000,"porPersona":0,"diasJornal":0,"jornal":0},{"frente":"F4","cargo":"Mecánico","labor":"Apoyo","base":"Fijo","puestos":0,"reserva":0,"salario":1750905,"porPersona":0,"diasJornal":0,"jornal":0},{"frente":"F4","cargo":"Soldador","labor":"Apoyo","base":"Fijo","puestos":0,"reserva":0,"salario":1750905,"porPersona":0,"diasJornal":0,"jornal":0},{"frente":"F4","cargo":"Técnico / eléctrico","labor":"Apoyo","base":"Fijo","puestos":0,"reserva":0,"salario":1750905,"porPersona":0,"diasJornal":0,"jornal":0},{"frente":"F19","cargo":"Guardavía (seguridad vial)","labor":"Transporte","base":"Turno","puestos":5,"reserva":0.05,"salario":2100000,"porPersona":0,"diasJornal":0,"jornal":0},{"frente":"F19","cargo":"Recogedor / arrumador","labor":"Alce","base":"Recogedores","puestos":0,"reserva":0.05,"salario":2100000,"porPersona":0,"diasJornal":0,"jornal":0},{"frente":"F19","cargo":"Ayudante de cosecha","labor":"Apoyo","base":"Turno","puestos":3,"reserva":0.05,"salario":2100000,"porPersona":0,"diasJornal":0,"jornal":0},{"frente":"F19","cargo":"Supervisor de frente","labor":"Apoyo","base":"Turno","puestos":1,"reserva":0.05,"salario":3000000,"porPersona":0,"diasJornal":0,"jornal":0},{"frente":"F19","cargo":"Mecánico","labor":"Apoyo","base":"Fijo","puestos":0,"reserva":0,"salario":1750905,"porPersona":0,"diasJornal":0,"jornal":0},{"frente":"F19","cargo":"Soldador","labor":"Apoyo","base":"Fijo","puestos":0,"reserva":0,"salario":1750905,"porPersona":0,"diasJornal":0,"jornal":0},{"frente":"F19","cargo":"Técnico / eléctrico","labor":"Apoyo","base":"Fijo","puestos":0,"reserva":0,"salario":1750905,"porPersona":0,"diasJornal":0,"jornal":0},{"frente":"AD1","cargo":"Guardavía (seguridad vial)","labor":"Transporte","base":"Turno","puestos":5,"reserva":0.05,"salario":2100000,"porPersona":0,"diasJornal":0,"jornal":0},{"frente":"AD1","cargo":"Recogedor / arrumador","labor":"Alce","base":"Recogedores","puestos":0,"reserva":0.05,"salario":2100000,"porPersona":0,"diasJornal":0,"jornal":0},{"frente":"AD1","cargo":"Ayudante de cosecha","labor":"Apoyo","base":"Turno","puestos":3,"reserva":0.05,"salario":2100000,"porPersona":0,"diasJornal":0,"jornal":0},{"frente":"AD1","cargo":"Supervisor de frente","labor":"Apoyo","base":"Turno","puestos":1,"reserva":0.05,"salario":3000000,"porPersona":0,"diasJornal":0,"jornal":0},{"frente":"AD1","cargo":"Mecánico","labor":"Apoyo","base":"Fijo","puestos":0,"reserva":0,"salario":1750905,"porPersona":0,"diasJornal":0,"jornal":0},{"frente":"AD1","cargo":"Soldador","labor":"Apoyo","base":"Fijo","puestos":0,"reserva":0,"salario":1750905,"porPersona":0,"diasJornal":0,"jornal":0},{"frente":"AD1","cargo":"Técnico / eléctrico","labor":"Apoyo","base":"Fijo","puestos":0,"reserva":0,"salario":1750905,"porPersona":0,"diasJornal":0,"jornal":0}],"Entrada":[],"Jornadas":[],"Bitacora":[],"Servicios":[],"Costos":[],"Caja":[],"referencia":[["F1","MANUELITA",399.6,70,1750,85525,149.66875,495.98798358111304,0,-346.31923358111305,-2.313904763560283,665.5205676816389],["F3","INCAUCA",210.084,0,0,102753,0,548.2839807398449,0,-548.2839807398449,"","Sin base"],["F4","MAYAGÜEZ",0,0,0,76700,0,0,0,0,"","Sin base"],["F19","OCCIDENTE",0,0,0,76325,0,0,0,0,"","Sin base"],["Adic. 1","MANUELITA",0,0,0,74500,0,0,0,0,"","Sin base"]],"paquetes":[["P1","Base propia",45.23224622441879,129.4785935899017,92.4231446261906,547.4423117665417,-397.7735617665417,-2.6576928167472618,0,-397.7735617665417,1,"Bajo meta",312824.17815230956],["P2","Propio + operador externo",58.36406826822792,129.4785935899017,92.4231446261906,561.3620431329794,-411.69329313297936,-2.7506964087892722,-13.919731366437645,-313.7247598292173,2,"Bajo meta",320778.3103617025],["P3","Propio + taller externo",77.61820887839252,129.4785935899017,92.4231446261906,581.7714321797538,-432.1026821797538,-2.887060139005329,-34.32912041321208,-432.1026821797538,2,"Bajo meta",332440.81838843075],["P4","Propio administrado",90.75003092220166,129.4785935899017,92.4231446261906,595.6911635461915,-446.02241354619156,-2.9800637310473403,-48.24885177964984,-348.0538802424295,4,"Bajo meta",340394.9505978238],["P5","Alquiler integral",132.98270389448888,129.4785935899017,92.4231446261906,640.457796896816,-490.78904689681605,-3.279168476364078,-93.01548513027433,-392.820513593054,5,"Bajo meta",365975.8839410377],["P6","Alquiler de máquina",178.21495011890767,129.4785935899017,92.4231446261906,688.4039778946999,-538.7352278946998,-3.599517119603791,-140.96166612815813,-538.7352278946998,2,"Bajo meta",393373.70165411424],["P7","Alquiler + taller externo",210.6009127728814,129.4785935899017,92.4231446261906,722.7330983079121,-573.064348307912,-3.828884441861859,-175.29078654137032,-573.064348307912,3,"Bajo meta",412990.3418902355],["P8","Alquiler + operador/h",168.5014358006454,129.4785935899017,92.4231446261906,678.1076527173419,-528.438902717342,-3.5307230314767915,-130.66534095080027,-430.47036941357993,4,"Bajo meta",387490.0872670525],["P9","Canon de máquina",280.6822462244188,129.4785935899017,92.4231446261906,797.0193117665417,-647.3505617665417,-4.325221943568993,-249.57699999999994,-647.3505617665417,2,"Bajo meta",455439.60672373814],["P10","Integral por tonelada",67.83,129.4785935899017,92.4231446261906,571.3959307686578,-421.7271807686578,-2.817737041090126,-23.953619002116056,-323.7586474648957,5,"Bajo meta",326511.96043923305]],"origen":"V12"};
+const $=s=>document.getElementById(s), esc=s=>String(s??'').replace(/[&<>"']/g,a=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[a]);
+const int=(n,d=0)=>Number.isFinite(n)?n.toLocaleString('es-CO',{minimumFractionDigits:d,maximumFractionDigits:d}):'—',money=(n)=>'$'+int(n),mm=(n)=>Number.isFinite(n)?'$'+int(n/1e6,2):'—',pct=n=>Number.isFinite(n)?int(n*100,1)+' %':'—',tone=n=>n>=0?'pos':'neg',tag=n=>'<span class="'+tone(n)+'">'+mm(n)+'</span>';
+const sections=['Resumen','Maestra Excel','Frentes y tarifas','Equipos y cargos','Paquetes y meta','Jornadas','Operación y taller','Facturas y caja','Control presupuestal','Pruebas y guía','Comparativo F1'];
+const hint=['Rentabilidad proyectada por frente y seguimiento de ingresos del espacio. Valores en millones de COP, excepto donde se indique.','Usá la maestra para crear un espacio o descargá el estado actual con sus registros.','Celdas amarillas editables. Cargá ingenios, frentes y una distancia para cada par. Usá fracciones para tasas y porcentajes.','Definí cada clase de equipo, sus costos y el personal de apoyo. Los operadores salen del equipo y sus turnos.','Compara diez modalidades para el mismo volumen. Solo se habilita una decisión que cumple todas las restricciones.','Programá por persona y puesto. Anotá las horas reales y separá las extras. Los costos de nómina se registran en Costos.','La entrada de caña reconoce ingreso al prestar el servicio. La bitácora de máquina permite medir consumo y mantenimiento.','La factura crea cartera. El gasto crea una cuenta por pagar. Solo los cobros y pagos afectan la caja.','Compará los costos causados con el escenario aprobado y el volumen real de cada frente.','Validaciones locales de consistencia. Consultá las reglas de uso y los límites de esta edición.'];
+hint.push('Referencia independiente P1–P10. Alterná los ahorros de nómina y activos para ver cuándo cambia la decisión.');
+const labels={rutaPropia:'Usar parámetros de ruta del frente',dias:'Días con caña',pagados:'Días pagados',gg:'Gastos generales',margen:'Margen mínimo',cobertura:'Cobertura mín. / 5',uso:'Factor de uso',disponibilidad:'Disponibilidad',eficiencia:'Eficiencia',velocidad:'Velocidad km/h',espera:'Maniobra h',carga:'Carga t/viaje',minimo:'Salario mínimo',auxilio:'Aux. transporte',semana:'Máx. h/sem',jornadaMes:'h ordinarias/mes',capital:'Capital inicial',cxcc:'CxC inicial',cxpc:'CxP inicial',id:'ID',pctManual:'Fracción manual',ha:'Hectáreas',tch:'t/ha',meta:'Meta t/d',turnos:'Turnos por día',horas:'Horas',diasSemana:'Días / semana',destinoValidado:'Ruta y precio validados',destajo:'Destajo COP/t',tCortero:'t/cortero día',relevos:'Rotación validada',fleteKm:'Flete COP/t·km',cana:'Caña COP/t',costoCana:'Costo caña COP/t',tph:'t/h',fijo:'Tenencia COP/mes',hora:'Hora',canon:'Canon COP/mes',tonelada:'Integral COP/t',galHora:'gal/h',precioGal:'COP/gal',preventivo:'PM COP/h',correctivo:'Correctivo COP/h',otros:'Otros COP/h',tallerExt:'Taller ext. COP/h',opExt:'Op. ext. COP/h',sueldo:'Básico operador',opMes:'Op. integral COP/mes',soltarOp:'Liberar nómina',soltarActivo:'Liberar activo',rutina:'PM cada h',horometro:'Horómetro h',ultimoPM:'Último PM h',reserva:'Factor reserva',salario:'Básico COP',porPersona:'Integral COP/mes',diasJornal:'Días de cruce',jornal:'COP/jornal',plan:'h programadas',tarifa:'COP/t firmado',mtto:'Orden de taller',valor:'Importe COP',ref:'Factura / documento'};
+const KEY='cate-piloto-v12.3',clone=a=>JSON.parse(JSON.stringify(a)),state=(name,z)=>({name,z,hist:[],approved:{}});let index=0,page=0,sub='',front=0,from='',to='',memory=false,spaces=[],timer;
+try{let cached=JSON.parse(localStorage.getItem(KEY));if(cached?.spaces?.length){spaces=cached.spaces;index=cached.index}}catch(e){memory=true}
+if(!spaces.length)spaces=[state('Referencia V12 · simulación',clone(DEMO))];
+function say(s){$('msg').textContent=s;clearTimeout(timer);timer=setTimeout(()=>$('msg').textContent='',5500)}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify({spaces,index}));memory=false}catch(e){memory=true;say('Solo en memoria. Descargá un respaldo JSON ahora.')}}
+const space=()=>spaces[index],data=()=>space().z,chosen=()=>data().Frentes[front],sims=()=>data().Frentes.filter(x=>x.modo!=='Inactivo').map(f=>simulate(data(),f));
+const button=(a,t,style='',dis=false)=>'<button data-do="'+a+'" class="'+style+'" '+(dis?'disabled':'')+'>'+t+'</button>',options=(ar,val)=>ar.map((a,i)=>'<option value="'+i+'" '+(i===val?'selected':'')+'>'+esc(a)+'</option>').join(''),note=(s,c='note')=>'<div class="'+c+'">'+s+'</div>',bar=(n)=>'<div class="meter"><span style="width:'+clamp(n)*100+'%"></span></div>';
+const kpi=rows=>'<div class="kpis">'+rows.map(([a,v,t,cls])=>'<div><small>'+a+'</small><b class="'+(cls||'')+'">'+v+'</b><em>'+(t||'')+'</em></div>').join('')+'</div>';
+function table(head,values,mark=-1){return '<div class="strip"><table><thead><tr>'+head.map(a=>'<th>'+a+'</th>').join('')+'</tr></thead><tbody>'+values.map((r,i)=>'<tr '+(i===mark?'class="pick"':'')+'>'+r.map(v=>'<td>'+(v??'')+'</td>').join('')+'</tr>').join('')+'</tbody></table>'+(values.length?'':'<p class="info"> &nbsp; Sin registros todavía.</p>')+'</div>'}
+function label(k,j){return k==='Equipos'&&j==='hora'?'Arriendo COP/h':k==='Frentes'&&j==='horas'?'Horas productivas/d':labels[j]||j[0].toUpperCase()+j.slice(1).replace(/[A-Z]/g,s=>' '+s.toLowerCase())}
+function entry(k,i,j){
+ const value=data()[k][i][j],ty=kind(k,j),atts=' aria-label="'+esc(label(k,j))+'" data-field="'+k+':'+i+':'+j+'"';
+ const l=lists[j]||(j==='frente'?data().Frentes.map(r=>r.id):j==='ingenio'?data().Ingenios.map(a=>a.id):null);
+ if(l&&l.length)return '<select '+atts+'>'+[...new Set([...(l.includes(value)?[]:[value]),...l])].map(a=>'<option '+(value===a?'selected':'')+'>'+esc(a)+'</option>').join('')+'</select>';
+ return '<input '+atts+' type="'+ty+'" '+(ty==='number'?'step="any" min="0"':ty==='text'?'class="wide" maxlength="100"':'')+' value="'+esc(value)+'">'
+}
+function edit(names){
+ const k=names.includes(sub)?sub:names[0],keys=fields(k),z=data();
+ let out='<div class="tabs">'+names.map(a=>button('tab:'+a,a==='Bitacora'?'Bitácora':a,k===a?'on':'')).join('')+'</div>';
+ if(k==='Periodo')return out+table(['Parámetro','Valor','Parámetro','Valor'],keys.slice(0,Math.ceil(keys.length/2)).map((j,i)=>{let l=keys[i+Math.ceil(keys.length/2)];return [label(k,j),entry(k,0,j),l?label(k,l):'',l?entry(k,0,l):'']}));
+ if(k==='Equipos')out+='<p class="info">Unidades por clase. Todos los precios son unitarios. Para liberar un costo debe haber soporte. Usá el desplazamiento horizontal para ver todos los campos.</p>';
+ if(k==='Apoyos')out+='<p class="info">Cada puesto por turno se multiplica una sola vez. Guardavías usa jornales por demanda. Recogedores se asignan al alce. Fijo representa personas por periodo. Si hay costo integral informado prevalece sobre el salario calculado.</p>';
+ if(k==='Entrada')out+='<p class="info">Ingresá fecha y hora físicas. Se reconoce en el día anterior hasta las 05:59. La tarifa de cada ticket queda congelada al registrarla.</p>';
+ const rows=z[k].map((r,i)=>[...keys.map(j=>entry(k,i,j)),button('drop:'+k+':'+i,'Quitar','out')]);
+ return out+button('add:'+k,'+ Agregar fila','main')+table([...keys.map(j=>label(k,j)),'Acción'],rows);
+}
+function summary(){
+ const a=sims(),t=sum(a,i=>i.t),v=sum(a,i=>i.income),m=sum(a,i=>i.profit),g=sum(a,i=>i.cost),goal=sum(a,i=>i.f.meta*i.days);
+ let out='<h2>Simulación local · presupuesto editable</h2>'+kpi([['Caña del periodo',int(t,1)+' t','Meta '+int(goal,1)+' t'],['Venta · MM',mm(v),'Servicio sin caña'],['Costo · MM',mm(g),'Incluye reserva y GG'],['Resultado · MM',mm(m),v?pct(m/v):'Sin ingreso',tone(m)]]);
+ out+=button('go:10','Ver caso de la presentación · P1 a P10')+bar(div(t,goal))+'<div class="info">Cobertura de volumen &nbsp; '+pct(div(t,goal))+'</div><h2>Frentes activos</h2>'+table(['Frente','Destino','Meta t/d','Ruta t/d','Proyección t/d','PE t/d¹','Venta MM','Costo MM','Resultado MM','Margen','Control'],a.map(i=>[button('sim:'+data().Frentes.indexOf(i.f),esc(i.f.id)),esc(i.f.ingenio),int(i.f.meta,1),int(i.route,1),int(i.q,1),int(i.eq,1),mm(i.income),mm(i.cost),tag(i.profit),i.income?pct(i.margin):'—',i.warn.length?'<span class="neg">'+i.warn.length+' alertas</span>':'Apto']));
+ if(!a.length)return out+note('Iniciá agregando un ingenio y un frente activo. '+button('go:2','Configurar'));
+ out+='<p class="info">¹ El equilibrio es teórico con los mismos fijos y costos por tonelada. Recalculá equipos y personal antes de subir la meta.</p>';
+ const cash=balances(data());
+ out+='<h2>Ejecución del espacio</h2>'+kpi([['Devengado',mm(cash.earned),'Por entrada de caña'],['Por facturar',mm(cash.openBill),'Neto del periodo'],['Cartera',mm(cash.ar),'Incluye saldo inicial'],['Caja final',mm(cash.cash),'Después de pagos',tone(cash.cash)]]);
+ if(data().referencia?.length)out='<h2>Control V12 · fotografía de Excel</h2>'+note('Valores guardados en el libro al importar. La simulación local independiente recalcula personal y contratación con los supuestos de la guía. La página Comparativo F1 reproduce la presentación y muestra los paquetes importados.')+table(['Frente','Ingenio','Meta t/d','Plan t/d','Toneladas','COP/t','Venta MM','Operación MM','Reserva MM','Saldo MM','Margen','PE t/d'],data().referencia.map(r=>r.map((v,i)=>typeof v==='number'?i===10?pct(v):int(v,2):esc(v))))+out;
+ return out
+}
+const basex=z=>Object.fromEntries(config.map(k=>[k,clone(z[k])]));
+function optimized(z,f){
+ const rows=packs.slice(1).map((_,i)=>simulate(z,f,i+1));
+ const alternate=basex(z),selected=alternate.Equipos.filter(e=>e.frente===f.id&&e.unidades>0);
+ const test=simulate(z,f),initial=rows.map((r,j)=>({r,j}));
+ const best=initial.filter(a=>!a.r.warn.length).sort((a,b)=>b.r.profit-a.r.profit)[0];
+ selected.forEach((e,k)=>{
+ let opts=initial.filter(({j})=>cover[j+1]>=z.Periodo[0].cobertura).map(({r,j})=>({c:r.details[k]?.cost,j,bad:r.warn.some(w=>w.endsWith('en '+e.clase))})).filter(d=>!d.bad);
+ opts.sort((a,b)=>a.c-b.c);if(opts.length)e.paquete='P'+(opts[0].j+1)
+ });
+ const mix=simulate(alternate,f);
+ return {rows,mix,best,test,alternate}
+}
+function labTable(a){return table(['Labor','COP/t total','Ingreso MM','Fijo antes GG','Variable antes GG','Costo MM','Resultado MM'],a.table.map(l=>[l.name,money(l.rate),mm(l.income),mm(l.fixed),mm(l.variable),mm(l.cost),tag(l.profit)]))}
+function sim(){
+ const f=chosen();if(!f)return note('Creá un frente para empezar.');
+ const {rows,mix,best,test:a,alternate}=optimized(data(),f);
+ let s=kpi([['Proyección',int(a.q,1)+' t/d',int(a.t,1)+' t en el periodo'],['Tarifa',money(a.rate),'Aporte '+money(a.contribution)+'/t'],['Equilibrio',int(a.eq,1)+' t/d','Objetivo '+int(a.goal,1)+' t/d'],['Resultado · MM',mm(a.profit),a.income?pct(a.margin):'Sin ingreso',tone(a.profit)]]);
+ s+=note(a.warn.length?'<b>Propuesta bloqueada</b> · '+a.warn.map(esc).join(' · '):'La configuración actual supera los filtros del presupuesto.',a.warn.length?'warn':'ok');
+ s+='<div class="row">'+button('adopt','Aceptar presupuesto','main',a.warn.length>0)+button('save','Guardar escenario')+button('restore','Restaurar aprobado','',!approved())+'</div>';
+ s+='<h2>Destino y capacidad</h2>'+table(['Ingenio','Km ida','Ciclo h','Viajes / mula día','Ruta t/d','Equipos t/d','Plan t/d','COP/t','Margen'],data().Rutas.filter(r=>r.frente===f.id).map(r=>{const b=simulate(data(),{...f,ingenio:r.ingenio});return [esc(r.ingenio),int(b.km,1),int(b.cycle,2),int(b.daily,2),int(b.route,1),int(b.machine,1),int(b.q,1),money(b.rate),b.income?pct(b.margin):'—']}));
+ s+='<h2>Paquetes · presupuesto en MM COP</h2><p>Comparación a igual demanda y destino. El costo externo incluye el servicio adquirido. Las obligaciones propias continúan hasta documentar su liberación.</p>';
+ s+=table(['Paquete','Cobertura','Operador propio','Op. por hora','Nómina retenida','Activo retenido','Alq. o t¹','Costo total','Resultado','Margen','Control',''],rows.map((r,j)=>{const acc=k=>mm(sum(r.details,d=>d[k]));return ['P'+(j+1)+' · '+packs[j+1],cover[j+1]+'/5',acc('staff'),acc('hired'),acc('reserve'),acc('retained'),acc('vendor'),mm(r.cost),tag(r.profit),r.income?pct(r.margin):'—','<span title="'+esc(r.warn.join(' · '))+'">'+(r.warn.length?r.warn.length+' alertas':'Apto')+'</span>',button('try:'+(j+1),'Simular')]}),best?.j);
+ s+='<p class="info">¹ P5 y P10 incluyen el operador en la tarifa externa. P4 y P8 presentan el operador por hora. En P9, el canon mensual se incluye en el costo total.</p>';
+ s+=note('<b>Mejor combinación por costo con cobertura mínima</b> · '+mix.details.map(d=>esc(d.e.clase)+' P'+d.n).join(' / ')+' · '+mm(mix.profit)+' MM. '+(mix.warn.length?'No elegible. '+mix.warn.map(esc).join(' · '):'Elegible para revisión.')+' '+button('try:mix','Ver propuesta'),mix.warn.length?'note':'ok');
+ s+='<h2>Mix elegido por equipo</h2>'+table(['Clase','Modo','t clase','Cap. t/d','h flota','Operadores¹','Tenencia MM','Servicio MM','Personal MM','ACPM MM','Taller MM','Total MM','COP/t'],a.details.map(d=>[esc(d.e.clase),'P'+d.n,int(d.ton,1),int(d.cap,1),int(d.hours,1),d.base+' + '+d.relief,mm(d.machineFixed+d.retained),mm(d.vendor),mm(d.staff+d.reserve+d.hired),mm(d.fuel),mm(d.maint),mm(d.cost),d.ton?money(d.cost/d.ton):'—']));
+ s+='<p class="info">¹ Puestos cubiertos por los turnos + relevos para el promedio semanal. Los totales incluyen otros costos y gastos generales. La caña de cada clase recorre varias labores y se factura una vez.</p>';
+ s+='<h2>Resultado del servicio por labor</h2>'+labTable(a);
+ if(a.cane||a.caneCost)s+=note('Materia prima separada del servicio. Venta '+mm(a.cane)+' MM, costo '+mm(a.caneCost)+' MM y resultado conjunto estimado '+mm(a.profit+a.cane-a.caneCost)+' MM antes de retenciones.');
+ s+='<h2>Prueba de demanda</h2>'+table(['Solicitada','Atendible','Plan mensual','Resultado MM','Labor con menor saldo'],[300,400,600].map(q=>{let b=simulate(data(),f,0,q);return [q+' t/d',int(b.q,1)+' t/d',int(b.t,1),tag(b.profit),b.table.slice().sort((x,y)=>x.profit-y.profit)[0].name]}));
+ s+='<h2>Versiones del espacio</h2>'+table(['Escenario','Frente','Resultado MM','Acción'],space().hist.map((h,i)=>[esc(h.name),esc(h.id),mm(h.profit),button('load:'+i,'Volver a simular')]));
+ return s
+}
+
+const ya=()=>{const d=new Date();return new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)};
+function closeDate(e){
+ if(!e.fecha||!e.hora||e.hora>='06:00')return e.fecha;
+ let d=new Date(e.fecha+'T00:00:00Z');
+ return isNaN(d)?'':new Date(+d-86400000).toISOString().slice(0,10)
+}
+function debt(z,r,income){
+ const ref=income?r.factura:r.documento;
+ return r.valor-sum(z.Caja.filter(x=>ref&&x.ref===ref&&r.frente===x.frente&&x.tipo===(income?'Cobro':'Pago')),x=>x.valor)
+}
+function balances(z){
+ const p=z.Periodo[0],earned=sum(z.Entrada,a=>a.toneladas*a.tarifa),billed=sum(z.Servicios,a=>a.valor),spent=sum(z.Costos,a=>a.valor),received=sum(z.Caja.filter(a=>a.tipo==='Cobro'),a=>a.valor),paid=sum(z.Caja.filter(a=>a.tipo==='Pago'),a=>a.valor);
+ return {earned,billed,spent,received,paid,openBill:earned-billed,profit:earned-spent,ar:p.cxcc+billed-received,ap:p.cxpc+spent-paid,cash:p.capital+received-paid}
+}
+function ledger(){
+ const z=data(),p=z.Periodo[0],a=balances(z);
+ const open=(key,inc)=>table([inc?'Factura':'Documento','Frente',inc?'Ingenio':'Proveedor','Vence','Saldo MM'],z[key].map(r=>[esc(inc?r.factura:r.documento),esc(r.frente),esc(inc?r.ingenio:r.tercero),esc(r.vencimiento),tag(debt(z,r,inc))]));
+ return kpi([['Cartera',mm(a.ar),'Inicial '+mm(p.cxcc)],['Por pagar',mm(a.ap),'Inicial '+mm(p.cxpc)],['Caja final',mm(a.cash),'Inicial '+mm(p.capital),tone(a.cash)],['Utilidad causada',mm(a.profit),'No equivale a caja',tone(a.profit)]])+table(['Servicio MM','Facturado MM','Por facturar MM','Gastos MM','Cobrado MM','Pagado MM'],[[mm(a.earned),mm(a.billed),tag(a.openBill),mm(a.spent),mm(a.received),mm(a.paid)]])+edit(['Servicios','Costos','Caja'])+'<p class="info">Registrá cada ingreso o gasto causado una sola vez. Los pagos y cobros en Caja deben referenciar su factura o documento por el mismo frente. Usá INICIAL para saldos anteriores. Los gastos incluyen nómina, combustible, taller, repuestos y administración. Los saldos sobrepagados se resaltan en rojo.</p><div class="split"><div><h2>Cartera por documento</h2>'+open('Servicios',true)+'</div><div><h2>Por pagar</h2>'+open('Costos',false)+'</div></div><h2>Gasto causado por tercero y concepto</h2>'+agg(z.Costos,['tercero','concepto','frente','labor'],['valor']);
+}
+function agg(rows,keys,vals){
+ const g=new Map();for(const r of rows){const tag=JSON.stringify(keys.map(k=>r[k]));if(!g.has(tag))g.set(tag,Object.fromEntries([...keys.map(k=>[k,r[k]]),...vals.map(k=>[k,0])]));const a=g.get(tag);for(const k of vals)a[k]+=num(r[k])}
+ return table([...keys.map(k=>label('',k)),...vals.map(k=>k==='valor'?'COP':label('',k))],Array.from(g.values()).map(r=>[...keys.map(k=>esc(r[k])),...vals.map(k=>int(r[k],k==='valor'?0:1))]))
+}
+function people(){
+ const z=data(),p=z.Periodo[0],f=chosen(),a=f?simulate(z,f):null;
+ const days={};for(const r of z.Jornadas){if(!r.fecha||!r.persona)continue;const d=new Date(r.fecha+'T00:00:00Z');if(isNaN(d))continue;d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7));const k=r.persona+' / '+d.toISOString().slice(0,10);days[k]=(days[k]||0)+r.horas}
+ const w=Object.entries(days).filter(([k,v])=>v>p.semana);
+ return (a?'<h2>Dotación de '+esc(f.id)+'</h2>'+table(['Clase','Equipos','Puestos / turno','Turnos','Personal base','Relevos','Total sugerido'],a.details.map(r=>[esc(r.e.clase),r.e.unidades,div(r.base,f.turnos),f.turnos,r.base,r.relief,r.need]))+table(['Apoyo','Puestos','Plazas base','Total sugerido','Jornales','Costo MM antes GG'],a.support.map(r=>[esc(r.a.cargo),r.spots,r.base,r.count,r.shifts,mm(r.cost)])):'')+edit(['Jornadas'])+
+ (w.length?note('Superan el control semanal del espacio · '+w.map(([k,h])=>esc(k)+' · '+int(h,1)+' h').join(' / '),'warn'):'')+
+ '<h2>Resumen por cargo, persona y puesto</h2>'+agg(z.Jornadas,['frente','labor','cargo','puesto','persona'],['plan','horas','extraDia','extraNoche'])+'<p class="info">Las horas informadas incluyen las extras. La rotación sugerida es una prueba de capacidad agregada. El control semanal usa semanas de lunes a domingo y no acredita conformidad individual.</p>'
+}
+function ops(){
+ const z=data(),tx=z.Entrada,g=z.Bitacora;
+ const hours=sum(g,x=>x.horas),gal=sum(g,x=>x.galones),t=sum(tx,x=>x.toneladas);
+ return kpi([['Caña',int(t,2)+' t','Entrada de báscula'],['Diésel',int(gal,1)+' gal',int(div(gal,hours),2)+' gal/h'],['Consumo',t?int(gal/t,3):'—','Galones / t de caña'],['Servicio MM',mm(sum(tx,x=>x.tarifa*x.toneladas)),'Al precio del ticket']])+edit(['Entrada','Bitacora'])+
+ '<h2>Servicio por fecha contable</h2>'+agg(tx.map(a=>({...a,fecha:closeDate(a),valor:a.toneladas*a.tarifa})),['fecha','frente','suerte'],['toneladas','valor'])+
+ '<h2>Horas, consumo y rendimiento real</h2>'+agg(g,['frente','clase','equipo','labor'],['horas','galones','toneladas'])+
+ '<h2>Próximo mantenimiento</h2>'+table(['Frente','Equipo','Clase','Horas nuevas','gal/h','t/h','Horómetro final','Próximo PM','Control'],z.Equipos.filter(e=>e.unidades).flatMap(e=>{
+ const entries=g.filter(r=>r.frente===e.frente&&r.clase===e.clase);
+ const ids=[...new Set(entries.map(r=>r.equipo))];if(!ids.length)ids.push('');
+ return ids.map(id=>{const lines=entries.filter(r=>r.equipo===id),h=sum(lines,r=>r.horas),end=e.horometro+h,due=e.ultimoPM+e.rutina;
+ return [esc(e.frente),esc(id||'Sin registro'),esc(e.clase),int(h,1),h?int(sum(lines,r=>r.galones)/h,2):'—',h?int(sum(lines,r=>r.toneladas)/h,2):'—',int(end,1),e.rutina?int(due):'—',!e.rutina?'Definir rutina':end>=due?'<b class="neg">Programar</b>':int(due-end,1)+' h restantes']})
+ }))+'<p class="info">Horómetro inicial, último PM y frecuencia se definen por clase. Identificá cada equipo en la bitácora. Si las unidades difieren en su plan técnico, llevá el horómetro individual por separado. Los galones y las horas no crean gastos automáticamente.</p>'
+}
+function approved(){return space().approved['F:'+chosen()?.id]}
+function control(){
+ const z=data(),f=chosen();if(!f)return note('Elegí un frente');
+ const fallback=simulate(z,f),snap=approved(),a=snap?.calc||fallback,p=z.Periodo[0];
+ const filter=r=>r.frente===f.id,selected=d=>(!from||d>=from)&&(!to||d<=to);
+ const entries=z.Entrada.filter(filter).filter(e=>selected(closeDate(e))),real=z.Costos.filter(filter).filter(e=>selected(e.fecha)),invoices=z.Servicios.filter(filter).filter(e=>selected(e.fecha));
+ const t=sum(entries,e=>e.toneladas),earned=sum(entries,e=>e.toneladas*e.tarifa),cost=sum(real,e=>e.valor),billed=sum(invoices,e=>e.valor),profit=earned-cost,days=new Set(entries.filter(e=>e.toneladas).map(closeDate)).size;
+ const rem=Math.max(0,a.days-days),pending=Math.max(0,a.t-t),open=Math.max(0,a.fixed+div(a.variable,a.t)*t-earned),additional=a.contribution>0?open/a.contribution:null,goal=a.contribution-p.margen*a.rate,goalT=goal>0?Math.max(0,open+p.margen*earned)/goal:null;
+ return '<div class="row date">Desde <input id="from" type="date" value="'+esc(from)+'"> hasta <input id="to" type="date" value="'+esc(to)+'">'+button('clear','Todo el periodo')+'</div>'+note((snap?'Presupuesto aprobado · '+esc(snap.name):'Referencia de trabajo sin aprobación')+'. El objetivo corresponde al periodo completo. Para calcular el saldo de cierre seleccioná todo el acumulado desde el inicio del periodo.',snap?'ok':'note')+kpi([['Servicio MM',mm(earned),int(t,1)+' t acumuladas'],['Por facturar MM',mm(earned-billed),mm(billed)+' MM facturados'],['Causado MM',mm(cost),'Gastos registrados'],['Utilidad MM',mm(profit),'Antes de impuestos',tone(profit)]])+
+ '<h2>Desviación por labor</h2>'+table(['Labor','Presupuesto MM','Flexible¹ MM','Causado MM','Ahorro vs. flexible','Costo final / t'],a.table.map(l=>{const spent=sum(real.filter(r=>r.labor===l.name),r=>r.valor),v=(l.fixed+l.variable*div(t,a.t))*(1+(snap?.cfg.Periodo[0]||p).gg);return [l.name,mm(l.cost),mm(v),mm(spent),tag(v-spent),t?money(spent/t):'—']}))+
+ '<p class="info">¹ Conserva el fijo del periodo y ajusta el variable al volumen recibido. El gasto real requiere registrar todos los costos causados. Las horas de personal y máquina son controles físicos.</p>'+
+ '<h2>Cuota de recuperación</h2>'+table(['Días con ingreso','Saldo días','Faltan t plan','Cuota t/d','Capacidad t/d','A equilibrio¹','A margen¹','Brecha para equilibrio MM'],[[days,rem,int(pending,1),rem?int(pending/rem,1):'—',int(a.limit,1),additional===null?'Sin aporte':int(additional,1)+' t',goalT===null?'Sin aporte':int(goalT,1)+' t',mm(open)]])+
+ note('¹ Proyección con los fijos completos y la contribución presupuestada por tonelada. El saldo de días descuenta las fechas con ingreso. Si los costos causados superan lo previsto, revisá el saldo antes de comprometer la cuota. '+(pending>rem*a.limit||additional===null||additional>rem*a.limit?'La capacidad restante resulta insuficiente para cubrir el plan o el equilibrio.':'El volumen pendiente cabe en la capacidad calculada.'))+
+ '<h2>Presupuesto por ventana</h2>'+table(['Labor','Hora · COP','Día operativo MM','Semana MM','Quincena MM','Periodo MM'],a.table.map(l=>[l.name,money(div(l.cost,a.days*a.f.horas)),mm(div(l.cost,a.days)),mm(div(7*l.cost,a.days)),mm(div(15*l.cost,a.days)),mm(l.cost)]))
+}
+
+// Caso de comparación de Paquetes V12, filas 49 a 80. No modifica el presupuesto.
+function case0(liberar=0,activo=0){
+ const t=1750,ingreso=t*85525,comun=30*3625451.78333333+6*5542298.60555556+4*5053601.78333333+2*5847018.45+4736235.11666667+4894918.45+4260185.11666667+3942818.45+t*32892.04592;
+ const filas=[
+ [1,t/22.915728,20558498.9429175,18946062.202381,8.33333333333333,42400,205000,34850000,6262,19320,88000],
+ [2,t/14.3343728,23750000,35584958.0190476,3.63636363636364,32250,235000,39950000,11434,19320,99000],
+ [2,385,26525047.3234921,37892124.404762,2.25027448397014,38500,195000,33150000,14547,24150,82500],
+ [10,t/4.12896,837000,0,0,2000,32000,5440000,6517,0,11000]];
+ const [fijo,op,acpm,taller,renta,canon,mov,externo,mtto]=Array.from({length:9},(_,i)=>sum(filas,x=>x[i+2]*[x[0],1,11500*x[1],x[1],x[1],x[0],t,x[1],x[1]][i]));
+ const lista=[acpm+taller,acpm+taller+externo,acpm+mtto,acpm+mtto+externo,renta,renta+acpm+taller,renta+acpm+mtto,renta+acpm+externo,canon+acpm+taller,mov].map((a,i)=>{
+ const id=i+1,sale=[2,4,5,8,10].includes(id),sal=op*(sale?1-liberar:1),maq=fijo*(id>=5?1-activo:1),total=(comun+maq+sal+a)*1.06;
+ return {id,sal,maq,servicio:a,total,util:ingreso-total,full:ingreso-total+(sale?sal*1.06:0)}
+ });
+ return {t,ingreso,comun,op,fijo,acpm,taller,lista,precio:mov/t,umbral:(acpm+taller+op*liberar+fijo*activo)/t}
+}
+let porcOp=0,porcActivo=0;
+function referencia(){
+ const z=data(),x=case0(porcOp/100,porcActivo/100),p1=x.lista[0].util,p10=x.lista[9].util;
+ const range=(id,n,txt)=>'<label>'+txt+' <b>'+n+' %</b> <input type="range" min="0" max="100" step="1" value="'+n+'" id="'+id+'"></label>';
+ let out=note('<b>Caso 0 de Paquetes V12</b> · Frente 1 a Manuelita. Modelo fijo de la presentación con 25 días, 70 t/d, tres turnos de ocho horas y 12 horas productivas. El presupuesto de tu espacio se simula por separado en Paquetes y meta. Estos porcentajes solo miden sensibilidad.')+
+ kpi([['Venta MM',mm(x.ingreso),'1.750 t × $85.525/t'],['P1 · resultado MM',mm(p1),'Flota y operación propias',tone(p1)],['P10 · resultado MM',mm(p10),'Oferta '+money(x.precio)+'/t',tone(p10)],['P10 menos P1',mm(p10-p1),'Iguala a '+money(x.umbral)+'/t',tone(p10-p1)]])+
+ '<h2>Compromisos que se podrían liberar</h2><div class="row">'+range('release',porcOp,'Nómina de operadores')+range('active',porcActivo,'Tenencia de activos')+button('zero','Volver al caso 0')+'</div><p>Para P4, el precio del administrador se reconstruye con operador, combustible y taller. En P5 el alquiler es integral. P8 paga aparte al operador y el diésel. P10 reemplaza combustible y taller por una tarifa de servicio por clase. Se mantienen '+mm(x.comun)+' MM de apoyos, reservas y destajo antes de gastos generales.</p>'+
+ table(['Modalidad','Servicio MM','Activo MM','Nómina MM','Costo MM','Resultado MM','Margen','Δ vs. P1 MM','Sin operador¹ MM'],x.lista.map(a=>['P'+a.id+' · '+packs[a.id],mm(a.servicio),mm(a.maq),mm(a.sal),mm(a.total),tag(a.util),pct(a.util/x.ingreso),tag(a.util-p1),tag(a.full)]))+
+ '<p>¹ Liberación total de nómina directa solo cuando hay un tercero operando. No se presupone que el contrato termine. El costo total incluye 6 % de gastos generales. Los resultados corresponden al caso de referencia y no certifican cotizaciones de mercado.</p>';
+ if(z.paquetes?.length)out+='<h2>Paquetes V12 · valores al importar</h2><p>Fotografía del caso guardado en Excel. Se mantiene independiente de las barras superiores.</p>'+table(['ID','Alcance','Servicio MM','Activo MM','Nómina MM','Costo MM','Resultado MM','Margen','Δ vs P1 MM','Sin op. MM','Cobertura','Filtro','COP/t'],z.paquetes.map(r=>r.map((v,i)=>typeof v==='number'?i===7?pct(v):int(v,2):esc(v))));
+ return out
+}
+
+function master(){
+ return '<div class="row">'+button('new','Nuevo espacio','main')+button('clone','Duplicar')+button('rename','Renombrar')+button('empty','Plantilla vacía')+button('import','Importar Excel o JSON')+'</div>'+note('<b>Un espacio por contratista y periodo.</b> La referencia usa simulaciones de la V12 y precios por tonelada, taller y operador externos del CRM. Completá corteros y rendimientos, validá las tarifas de cada paquete con su alcance y revisá nómina y relevos antes de aceptar. La hoja de resultados se vuelve a calcular al importar. Los libros con macros se leen por sus valores guardados, sin ejecutarlos.')+
+ '<p>1 · Definí periodo, capital y saldos iniciales. 2 · Creá ingenios y frentes con códigos únicos, y asigná rutas. 3 · Cargá equipos y cargos. 4 · Simulá y aceptá el presupuesto. 5 · Registrá tickets, horas, facturas, gastos y movimientos de caja.</p><h2>Parámetros de trabajo</h2><p>Importes en COP. Para el 8 % ingresá 0,08. La cobertura se califica de 1 a 5. Cada edición se guarda en este navegador. Exportá un respaldo para conservar escenarios, aprobaciones y movimientos.</p>'+edit(['Periodo'])
+}
+function checks(){
+ const z=data(),a=sims(),eps=(a,b)=>Math.abs(a-b)<.01,
+ flat=z.Frentes.flatMap(f=>optimized(z,f).rows),x=balances(z),p=z.Periodo[0];
+ const unique=(k,j)=>{const rows=z[k].map(a=>a.frente+'|'+a[j]);return z[k].every(a=>a[j])&&rows.length===new Set(rows).size};
+ return [['Se definen frentes activos',!!a.length],['Las referencias a frentes existen',Object.keys(DEF).filter(k=>fields(k).includes('frente')).every(k=>z[k].every(a=>a.frente&&z.Frentes.some(f=>f.id===a.frente)))],['Tarifas y distancias definidas',a.length&&a.every(v=>v.km&&v.rate)],['Costo total igual a la suma de labores en los diez paquetes',flat.length&&flat.every(v=>eps(v.cost,sum(v.table,x=>x.cost)))],['Ingreso menos costo coincide con el resultado',flat.length&&flat.every(v=>eps(v.profit,v.income-v.cost))],['El operador del paquete integral se cobra una sola vez',flat.length&&flat.every(a=>a.details.every(d=>![5,10].includes(d.n)||(!d.staff&&!d.hired&&!d.fuel&&!d.maint)))],['Cobertura de producción suficiente',a.length&&a.every(v=>v.limit>=v.f.meta)],['Cierre de 05:59 y apertura de 06:00',closeDate({fecha:'2026-12-01',hora:'05:59'})==='2026-11-30'&&closeDate({fecha:'2026-12-01',hora:'06:00'})==='2026-12-01'],['Tickets y documentos sin duplicados por frente',unique('Servicios','factura')&&unique('Costos','documento')&&unique('Entrada','ticket')],['Movimientos aplicados a documentos',z.Caja.every(r=>r.ref==='INICIAL'||(r.ref&&(r.tipo==='Cobro'?z.Servicios:z.Costos).some(s=>s.frente===r.frente&&(r.tipo==='Cobro'?s.factura:s.documento)===r.ref)))],['Documentos sin sobrepagos',z.Servicios.every(r=>debt(z,r,true)>=0)&&z.Costos.every(r=>debt(z,r,false)>=0)],['Conciliación de caja y causación',eps(x.cash-p.capital,x.profit-x.openBill-(x.ar-p.cxcc)+(x.ap-p.cxpc))],['Las horas extra están dentro del total informado',z.Jornadas.every(a=>a.horas>=a.extraDia+a.extraNoche)],['Los escenarios actuales son elegibles para aprobación',a.length&&a.every(r=>!r.warn.length)]]
+}
+function guide(){
+ const t=checks();return note('<b>'+t.filter(v=>v[1]).length+' de '+t.length+' controles conformes</b> · Las alertas requieren revisar los datos del espacio. '+button('qa','Probar CATE'))+
+ table(['Prueba','Estado'],t.map(([a,b])=>[a,b?'<b class="pos">Conforme</b>':'<b class="neg">Revisar</b>']))+
+ '<h2>Qué incluye cada paquete</h2>'+table(['Paquete','Máquina','Operador','Taller','Diésel','Cobertura'],packs.slice(1).map((a,j)=>{let n=j+1,b=n===5||n===10;return ['P'+n+' · '+a,n<5?'Propia':n===10?'COP/t':n===9?'Canon/mes':'COP/h',b?'Incluido':[2,4,8].includes(n)?'Externo/h':'Propio',b||n===8?'Incluido':[3,4,7].includes(n)?'Externo/h':'Propio',b?'Incluido':'Propio',cover[n]+'/5']}))+
+ '<h2>Cómo interpretar el modelo</h2><p>La capacidad diaria combina el área disponible, el corte de caña, el alce manual, el cadeneo, las tractomulas y los vagones. Los viajes completos se redondean hacia abajo por vehículo y día. El ciclo incluye ida, regreso y maniobras. La tonelada de servicio se cobra una sola vez. Las tarifas por tonelada de equipos se aplican al volumen que pasa por cada clase.</p>'+
+ '<p>La renta mínima se mide sobre ventas del servicio. Se ordenan diez opciones uniformes y una combinación por costo mínimo por clase a igual producción. La cobertura es un filtro contractual de cinco niveles. La comparación supone la misma cotización por hora en P5 a P8, con alcances distintos. Validá cada precio de forma individual antes de negociar. El equilibrio divide los costos fijos por el aporte por tonelada y por los días con caña. No garantiza capacidad.</p>'+
+ '<p>La tenencia y el canon se pagan completos por unidad. La reserva mantiene activos y nómina no liberados. El costo integral por persona informado reemplaza al cálculo indicativo de salario, auxilio y cargas parametrizadas. Para nómina con recargos, ingresá el costo integral del periodo. Dos o tres turnos crean dos o tres puestos base por unidad, más relevos por la jornada semanal. Los vagones no requieren conductor aparte. La sugerencia de dos o tres recogedores cambia cuando se ocupa el 80 % de capacidad de alce. Verificá turnos, condiciones contractuales y nómina con el responsable laboral.</p>'+
+ '<h2>Datos y conservación</h2><p>Este piloto local funciona en versiones recientes de Chrome y Edge. Mantiene los espacios en el navegador, sin cifrado ni sincronización. Evitá equipos compartidos y usá identificadores internos en lugar de documentos personales. El almacenamiento local puede borrarse. Guardá copias JSON. Para compartir configuraciones usá Excel. Los precios y datos de referencia son hipótesis para probar, sujetos a validación.</p>'+
+ '<p>Para operación multiusuario, migrá la maestra y los registros a la base del servidor, validá el espacio contra la sesión en cada consulta y registrá las aprobaciones con usuario, versión, fecha y trazabilidad. Requerirá autenticación, copias de seguridad y control de acceso por contratista.</p>'
+}
+function draw(keep=false){
+ const old=keep?Array.from(document.querySelectorAll('.strip')).map(a=>[a.scrollLeft,a.scrollTop]):[];
+ if(!chosen())front=0;
+ $('ws').innerHTML=options(spaces.map(s=>s.name),index);
+ $('front').innerHTML=options(data().Frentes.map(f=>f.id+' · '+f.ingenio),front)||'<option>Sin frentes</option>';
+ $('src').textContent=memory?'Solo en memoria':(data().origen||'Maestra')+' · edición local';
+ $('nav').innerHTML=sections.map((n,i)=>button('go:'+i,'<b>'+String(i+1).padStart(2,'0')+'</b>'+n,'nav'+(page===i?' on':''))).join('');
+ const html=[summary,master,()=>edit(['Ingenios','Frentes','Rutas']),()=>edit(['Equipos','Apoyos']),sim,people,ops,ledger,control,guide,referencia][page]();
+ $('panel').innerHTML='<small class="eyebrow">'+esc(space().name)+' &nbsp; / &nbsp; '+String(page+1).padStart(2,'0')+'</small><h1>'+sections[page]+'</h1><p class="info">'+hint[page]+'</p>'+(page===4&&space().undo?button('cancel','Cancelar propuesta'):'')+html;
+ document.querySelectorAll('.strip').forEach((a,i)=>{if(old[i]){a.scrollLeft=old[i][0];a.scrollTop=old[i][1]}})
+}
+function download(blob,name){let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),15000)}
+function switchTo(i){index=i;front=page=0;sub=from=to=''}
+function start(s){spaces.push(s);switchTo(spaces.length-1)}
+function readBackup(obj){
+ const a=state(String(obj.name||'Importado'),limpiar(obj.z));
+ const restore=h=>{const cfg=basex(limpiar({...fresh(),...h.cfg})),id=String(h.id),f=cfg.Frentes.find(f=>f.id===id);if(!f)throw Error('Versión sin frente');let calc=simulate(cfg,f);return {id,cfg,calc,name:String(h.name),profit:calc.profit}};
+ a.hist=obj.hist.map(restore);
+ for(const h of Object.values(obj.approved)){const o=restore(h);if(!o.calc.warn.length)a.approved['F:'+o.id]=o}
+ return a
+}
+$('upload').onchange=async function(){
+ let file=this.files[0];if(!file)return;
+ try{say('Verificando el archivo…');if(file.size>55*1024*1024)throw Error('Tamaño máximo de 55 MB');
+ const s=/\.json$/i.test(file.name)?readBackup(JSON.parse(await file.text())):state(file.name,importar(await leerLibro(await file.arrayBuffer())));
+ start(s);persist();draw();say('Se creó un espacio con '+s.z.Frentes.length+' frentes. Revisá las alertas antes de aprobar.')
+ }catch(e){alert('No se pudo importar. '+e.message)}finally{this.value=''}
+}
+function newRow(k){
+ const o=def(k),f=chosen();if('frente'in o)o.frente=f?.id||'';
+ if('ingenio'in o)o.ingenio=f?.ingenio||data().Ingenios[0]?.id||'';
+ if('fecha'in o)o.fecha=ya();if(k==='Entrada'){o.hora='06:00';o.tarifa=f?simulate(data(),f).rate:0}
+ if(k==='Frentes')Object.assign(o,{id:'F-'+(data().Frentes.length+1),turnos:3,horas:12,diasSemana:7,velocidad:data().Periodo[0].velocidad,espera:data().Periodo[0].espera,carga:data().Periodo[0].carga});
+ if(k==='Equipos')o.unidades=1;
+ if(k==='Apoyos')o.puestos=1;
+ data()[k].push(o)
+}
+function action(a){
+ const [op,k,i]=a.split(':'),z=data(),s=space(),f=chosen();
+ if(op==='go'){page=+k;sub='';window.scrollTo(0,0)}
+ if(op==='tab')sub=k;
+ if(op==='sim'){front=+k;page=4}
+ if(op==='zero')porcActivo=porcOp=0;
+ if(op==='clear')from=to='';
+ if(op==='add')newRow(k);
+ if(op==='drop'&&confirm('¿Quitar la fila? Verificá después los registros relacionados.'))z[k].splice(+i,1);
+ if(op==='import')return $('upload').click();
+ if(op==='excel'||op==='empty')return crearLibro(plantilla(op==='empty'?fresh():z)).then(x=>download(x,op==='empty'?'CATE-Vacia-V12.xlsx':'CATE-Maestra-V12.xlsx')).catch(e=>alert(e.message));
+ if(op==='backup')return download(new Blob([JSON.stringify(s)],{type:'application/json'}),'CATE-Respaldo-'+ya()+'.json');
+ if(['new','clone','rename'].includes(op)){let name=prompt('Nombre del contratista y periodo',op==='new'?'':s.name);if(!name?.trim())return;if(op==='rename')s.name=name;else{start(state(name,op==='new'?fresh():{...fresh(),...basex(z)}));page=1}}
+ if(op==='try'&&f){
+ s.undo??=basex(z);if(k==='mix')z.Equipos=optimized(z,f).alternate.Equipos;else z.Equipos.filter(e=>e.frente===f.id&&e.unidades).forEach(e=>e.paquete='P'+k)
+ }
+ if(op==='cancel'&&s.undo&&confirm('¿Restaurar la configuración de todos los frentes previa a la propuesta? Se conservan los registros de ejecución.')){Object.assign(z,s.undo);delete s.undo}
+ if(['save','adopt'].includes(op)&&f){
+ const calc=simulate(z,f); if(op==='adopt'&&calc.warn.length)return alert(calc.warn.join(' · '));
+ let name=prompt(op==='adopt'?'Nombre del presupuesto que vas a aprobar para '+f.id:'Nombre del escenario',f.id+' · '+ya());if(!name)return;
+ const h={id:f.id,cfg:basex(z),calc:clone(calc),name,profit:calc.profit};
+ s.hist.unshift(h);
+ if(op==='adopt'){s.approved['F:'+f.id]=h;delete s.undo}
+ say(op==='adopt'?'Presupuesto aprobado. Disponible en Control presupuestal.':'Escenario guardado.')
+ }
+ if(['restore','load'].includes(op)){const h=op==='load'?s.hist[+k]:approved();if(h&&confirm('¿Restaurar la configuración completa del espacio? Se conservan aprobaciones y registros reales.')){Object.assign(z,clone(h.cfg));front=z.Frentes.findIndex(f=>f.id===h.id);delete s.undo}}
+ persist();draw(['drop','add'].includes(op));
+ if(op==='add'){const node=document.querySelector('[data-field="'+k+':'+(z[k].length-1)+':'+fields(k)[0]+'"]');node?.focus()}
+}
+document.addEventListener('click',e=>{let b=e.target.closest('[data-do]');if(!b||b.disabled)return;try{action(b.dataset.do)}catch(err){alert(err.message)}});
+document.addEventListener('change',e=>{
+ const el=e.target,j=el.id;
+ if(j==='release')porcOp=+el.value;else if(j==='active')porcActivo=+el.value;else if(j==='ws')switchTo(+el.value);else if(j==='front')front=+el.value;else if(j==='from')from=el.value;else if(j==='to')to=el.value;
+ else if(el.dataset.field){
+ const [k,i,col]=el.dataset.field.split(':'),item=data()[k][i],v=kind(k,col)==='number'?Number(el.value):el.value.trim();
+ if(typeof v==='number'&&(!Number.isFinite(v)||v<0)){el.value=item[col];return say('Ingresá un número positivo o cero.')}
+ if((k==='Frentes'||k==='Ingenios')&&col==='id'&&(!v||data()[k].some(a=>a!==item&&a.id===v))){el.value=item[col];return say('Usá un identificador único.')}
+ const old=item[col];item[col]=v;
+ if(k==='Frentes'&&['turnos','horas','diasSemana'].includes(col))item.relevos='No';
+ if(k==='Entrada'&&col==='frente'){const f=data().Frentes.find(f=>f.id===v);item.tarifa=f?simulate(data(),f).rate:0}
+ if(col==='id'&&old){const link=k==='Frentes'?'frente':'ingenio';for(const n of Object.keys(DEF))if(fields(n).includes(link))for(const r of data()[n])if(r[link]===old)r[link]=v}
+ }else return;
+ persist();draw(true)
+});
+draw();
+
+</script></body></html>

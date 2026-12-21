@@ -1,3 +1,5 @@
+import { calcular13 } from "@shared/cate/diseno13";
+import { aCRM13 } from "@shared/cate/puente13";
 import * as XLSX from "xlsx";
 import { modeloBase } from "@shared/cate/seed";
 import { PAQUETES } from "@shared/cate/paquetes";
@@ -63,6 +65,7 @@ export const ETIQUETAS_PERIODO: Record<string, keyof Periodo> = {
   "Seguro administrativo anual (%)": "seguroAdminPctAnual",
   "Velocidad promedio (km/h)": "velKmh",
   "Toneladas por viaje": "tViaje",
+  "Liberar nómina de operadores": "liberarNominaOperadores",
   "Horas de carga y descarga": "tCargaDescarga",
 };
 const LABELS = new Map(Object.entries(ETIQUETAS_PERIODO).map(([label, key]) => [normalizar(label), key]));
@@ -193,7 +196,7 @@ export function crearPlantillaExcel(modelo: ModeloInput = modeloBase()): XLSX.Wo
     Frentes: [COLUMNAS.Frentes, ...modelo.frentes.map(f => COLUMNAS.Frentes.map(k => f[k as keyof Frente]))],
     Ingenios: [COLUMNAS.Ingenios, ...modelo.ingenios.map(i => COLUMNAS.Ingenios.map(k => i[k as keyof Ingenio]))],
     Distancias: [COLUMNAS.Distancias, ...modelo.distancias.map(d => [d.frenteId, d.ingenioId, d.km])],
-    Cargos: [COLUMNAS.Cargos, ...modelo.cargos.map(c => [
+    Cargos: [[...COLUMNAS.Cargos.slice(0, 7), ...modelo.frentes.map(f => "personas_" + f.id)], ...modelo.cargos.map(c => [
       c.id, c.nombre, c.labor, c.salarioBase, c.auxilio, c.propietario, c.recargoTercero,
       ...modelo.frentes.map(f => c.personasPorFrente[f.id] ?? 0),
     ])],
@@ -215,6 +218,13 @@ export function crearPlantillaExcel(modelo: ModeloInput = modeloBase()): XLSX.Wo
     hoja["!cols"] = ancho(datos);
     if (maestros[nombre].length > 1) hoja["!autofilter"] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: datos.length - 1, c: datos[0].length - 1 } }) };
     XLSX.utils.book_append_sheet(libro, hoja, nombre);
+  }
+  if(modelo.proyecto13?.entrada) {
+    const fuente = JSON.stringify({entrada:modelo.proyecto13.entrada,datos14:modelo.proyecto13.datos14});
+    const partes = fuente.match(/[\s\S]{1,11000}/gu) || [];
+    const hoja = XLSX.utils.aoa_to_sheet([["Orden","Diseño original por fragmentos JSON. Conservar esta hoja."], ...partes.map((v,i)=>[i+1,v])]);
+    hoja["!cols"]=[{wch:14},{wch:65}];
+    XLSX.utils.book_append_sheet(libro,hoja,"Diseño CATE");
   }
   return libro;
 }
@@ -239,6 +249,7 @@ export function leerLibroExcel(buffer: ArrayBuffer | Uint8Array): XLSX.WorkBook 
 /** Maestros actualizan/agregan filas; movimientos se agregan al aplicar (upsert sin id). */
 export function parseImportacionExcel(libro: XLSX.WorkBook, actual: ModeloInput): ImportacionExcel {
   const modelo: ModeloInput = {
+    ...actual,
     periodo: { ...actual.periodo },
     frentes: actual.frentes.map(f => ({ ...f })),
     ingenios: actual.ingenios.map(i => ({ ...i })),
@@ -301,8 +312,10 @@ export function parseImportacionExcel(libro: XLSX.WorkBook, actual: ModeloInput)
       if (key === "nombre") {
         const v = leerTexto(filaValor, "valor", e);
         if (v !== undefined) modelo.periodo.nombre = v;
+      } else if (key === "liberarNominaOperadores") {
+        modelo.periodo.liberarNominaOperadores = leerBool(filaValor, "valor", e, false);
       } else if (key === "turno") {
-        const v = leerEnum(filaValor, "valor", ["2x12", "3x8"] as const, e);
+        const v = leerEnum(filaValor, "valor", ["2x12", "3x8", "12/24"] as const, e);
         if (v) modelo.periodo.turno = v;
       } else {
         const v = leerNum(filaValor, "valor", e);
@@ -327,7 +340,7 @@ export function parseImportacionExcel(libro: XLSX.WorkBook, actual: ModeloInput)
       vistos.add(id);
       const columnasPersonas = [...new Set(Object.keys(datos).filter(c => c.startsWith("personas_")).map(normalizar))];
       for (const c of columnasPersonas) {
-        const fid = Object.keys(datos).find(k => k.startsWith("personas_") && normalizar(k) === c && k !== normalizar(k))!.slice("personas_".length).trim();
+        const fid = [...frenteIds].find(k => normalizar("personas_" + k) === c) ?? c.slice(9);
               if (!frenteIds.has(fid)) errores.push({ hoja, fila, mensaje: `Frente inexistente en columna personas_${fid}` });
       }
     }
@@ -335,10 +348,10 @@ export function parseImportacionExcel(libro: XLSX.WorkBook, actual: ModeloInput)
   const ingNombres = new Set([...modelo.ingenios.map(i => i.nombre), ...filasMaster.Ingenios.map(i => String(i.datos.nombre ?? "").trim()).filter(Boolean)]);
   lote("Frentes", (datos, e) => {
     const id = leerTexto(datos, "id", e)!;
-    const f: Partial<Frente> = {
+    const f: Partial<Frente> = { id,
       nombre: leerTexto(datos, "nombre", e), modalidad: leerEnum(datos, "modalidad", ["Manual", "Mecanizado", "Inactivo"] as const, e),
       activo: leerBool(datos, "activo", e, true), hectareas: leerNum(datos, "hectareas", e), tDia: leerNum(datos, "tDia", e),
-      tHa: leerNum(datos, "tHa", e), ingenio: leerTexto(datos, "ingenio", e), turno: leerEnum(datos, "turno", ["2x12", "3x8"] as const, e),
+      tHa: leerNum(datos, "tHa", e), ingenio: leerTexto(datos, "ingenio", e), turno: leerEnum(datos, "turno", ["2x12", "3x8", "12/24"] as const, e),
     };
     if (f.ingenio && !ingNombres.has(f.ingenio)) e.push(`Ingenio inexistente: ${f.ingenio}`);
     if (!e.length) {
@@ -349,7 +362,7 @@ export function parseImportacionExcel(libro: XLSX.WorkBook, actual: ModeloInput)
   });
   lote("Ingenios", (datos, e) => {
     const id = leerTexto(datos, "id", e)!;
-    const i: Partial<Ingenio> = {
+    const i: Partial<Ingenio> = { id,
       nombre: leerTexto(datos, "nombre", e),
       corteManual: leerNum(datos, "corteManual", e), corteMecanico: leerNum(datos, "corteMecanico", e),
       cadeneoManual: leerNum(datos, "cadeneoManual", e), cadeneoMecanico: leerNum(datos, "cadeneoMecanico", e),
@@ -388,7 +401,7 @@ export function parseImportacionExcel(libro: XLSX.WorkBook, actual: ModeloInput)
         if (n !== undefined) personas[fid] = n;
       }
     }
-    const c: Partial<Cargo> = {
+    const c: Partial<Cargo> = { id,
       nombre: leerTexto(datos, "nombre", e), labor: leerEnum(datos, "labor", LABORES, e, LABOR_ES),
       salarioBase: leerNum(datos, "salarioBase", e), auxilio: leerBool(datos, "auxilio", e, true),
       propietario: leerEnum(datos, "propietario", ["Propio", "Tercero"] as const, e), recargoTercero: leerNum(datos, "recargoTercero", e, false, 0),
@@ -412,7 +425,7 @@ export function parseImportacionExcel(libro: XLSX.WorkBook, actual: ModeloInput)
     const frenteId = leerTexto(datos, "frenteId", e)!;
     if (!frenteIds.has(frenteId)) e.push(`Frente inexistente: ${frenteId}`);
     const campos: (keyof Equipo)[] = ["unidades", "rendTH", "costoPropioH", "alquilerH", "canonMes", "precioOfertaT", "diarioGalH", "precioGal", "pmH", "correctivoH", "mttoTerceroH", "llantasPct", "valorEquipo"];
-    const eq: Partial<Equipo> = { frenteId, tipo: leerTexto(datos, "tipo", e), labor: leerEnum(datos, "labor", LABORES, e, LABOR_ES) };
+    const eq: Partial<Equipo> = { id, frenteId, tipo: leerTexto(datos, "tipo", e), labor: leerEnum(datos, "labor", LABORES, e, LABOR_ES) };
     const actual = modelo.mix.find(m => m.equipoId === id);
     for (const campo of campos) (eq as Record<string, number | undefined>)[campo] = leerNum(datos, campo, e);
     const paq = leerPaquete(datos, e);
@@ -509,6 +522,23 @@ export function parseImportacionExcel(libro: XLSX.WorkBook, actual: ModeloInput)
     const k = `${d.frenteId}|${d.ingenioId}`; if (pares.has(k)) errores.push({ hoja: "Distancias", fila: 1, mensaje: `Distancia final duplicada: ${k}` }); pares.add(k);
   }
   for (const eq of modelo.equipos) if (!frenteIds.has(eq.frenteId)) errores.push({ hoja: "Equipos", fila: 1, mensaje: `Equipo ${eq.id}: frente inexistente ${eq.frenteId}` });
+  if(libro.Sheets["Diseño CATE"]){
+    try {
+      const fragmentos=XLSX.utils.sheet_to_json<unknown[]>(libro.Sheets["Diseño CATE"],{header:1,defval:"",raw:true}).slice(1);
+      if(fragmentos.some((r,i)=>Number(r[0])!==i+1))throw Error("Orden incompleto");
+      const fuente=JSON.parse(fragmentos.map(r=>r[1]).join(""));
+      const orig=aCRM13({...calcular13(fuente.entrada),datos14:fuente.datos14});
+      modelo.proyecto13=orig.proyecto13;
+      modelo.periodo={...orig.periodo,...modelo.periodo};
+      modelo.frentes=modelo.frentes.map(x=>({...orig.frentes.find(y=>y.id===x.id),...x}));
+      modelo.cargos=modelo.cargos.map(x=>({...orig.cargos.find(y=>y.id===x.id),...x}));
+      modelo.equipos=modelo.equipos.map(x=>({...orig.equipos.find(y=>y.id===x.id&&y.frenteId===x.frenteId&&y.tipo===x.tipo),...x}));
+      advertencias.push("Se recuperó la configuración del diseño. La maestra refleja las ediciones de las hojas.");
+    }catch{
+      errores.push({hoja:"Diseño CATE",fila:1,mensaje:"El diseño asociado está incompleto. Restaurá su hoja original antes de importar."});
+    }
+  }
+  if(errores.length)return {hojas,modelo,tablas,errores,advertencias};
   const resultado = evaluarModelo(modelo);
   if (!Number.isFinite(resultado.total.costo) || !Number.isFinite(resultado.total.margen)) advertencias.push("El modelo contiene resultados no finitos; revisa horas y rendimiento.");
   if (Object.values(tablas).every(t => !t.length)) advertencias.push("No hay registros de ejecución en el archivo. Las hojas maestras actualizan el modelo.");

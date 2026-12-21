@@ -1,0 +1,171 @@
+/**
+ * node scripts/portable.mjs ./CATE-CRM-V12.html ./CATE-CRM-V14.html
+ * Solo requiere Node 24. Extrae los tipos de los módulos locales sin importar
+ * dependencias externas. El generador falla si la plantilla pierde sus anclajes.
+ */
+import { readFileSync, writeFileSync, realpathSync, existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { stripTypeScriptTypes } from 'node:module';
+import { Script } from 'node:vm';
+
+const [origen, destino] = process.argv.slice(2);
+if (!origen || !destino || resolve(origen)===resolve(destino) ||
+  (existsSync(destino) && realpathSync(destino)===realpathSync(origen))) {
+  throw Error('Indicá la plantilla V12 y un archivo de salida diferente.');
+}
+let html=readFileSync(origen,'utf8').replaceAll('\r\n','\n');
+function editar(ancla, nuevo) {
+  if (html.split(ancla).length!==2) throw Error('Anclaje ausente o no único en V12: '+ancla.slice(0,84));
+  html=html.replace(ancla,()=>nuevo);
+}
+function modulo(nombre) {
+  const ref=nombre.startsWith("fuente");
+  const archivo=ref?'./fuente/'+nombre.slice(6)+'.ts':nombre==='excel14'?'../client/src/lib/cate/excel.ts':'../shared/cate/'+nombre+'.ts';
+  const ruta=new URL(archivo,import.meta.url);
+  let js=stripTypeScriptTypes(readFileSync(ruta,'utf8'),{mode:'transform'});
+  if(ref)js=js.replaceAll('"./paquetes"','"./fuentepaquetes"');
+  js=js.replaceAll('../../scripts/fuente/','./fuente').replaceAll('@shared/cate/','./');
+  if(nombre==='excel14')js=js.replace(/^import \* as XLSX from ["']xlsx["'];?/m,()=>`const XLSX={
+   SSF:{parse_date_code(n){const d=new Date(Date.UTC(1899,11,30)+n*864e5);return{y:d.getUTCFullYear(),m:d.getUTCMonth()+1,d:d.getUTCDate()}}},
+   utils:{book_new(){return {Sheets:{}}},sheet_to_json(a){return a},aoa_to_sheet(a){a["!ref"]="A1";return a},encode_range(){return "A1"},book_append_sheet(w,s,n){w.Sheets[n]=s}}
+  };`);
+  const simbolos=[];
+  js=js.replace(/^import\s*\{([^}]+)\}\s*from\s*['"]\.\/(\w+)['"];?/gm,(_,vars,ruta)=>
+      'const {'+vars.replace(/\s+as\s+/g,':')+'}=modulos.'+ruta+';');
+  js=js.replace(/^export ((?:async )?(?:function|const|let|var|class))\s+([\w$]+)/gm,
+    (_,tipo,variable)=>{simbolos.push(variable);return tipo+' '+variable});
+  if (/^\s*(?:import|export)\s+/m.test(js)) throw Error('Módulo no compatible: '+nombre);
+  if (nombre==='panel13' && !simbolos.includes('montar13')) throw Error('Falta montar13() en panel13.ts.');
+  return 'modulos.'+nombre+'=(()=>{\n'+js+'\nreturn {'+simbolos.join(',')+'};\n})();';
+}
+const modulos=['seed','ubicacion','flota13','paquete13','jornadas13','seleccion13','diseno13','export13','puente13','paquetes','engine','plan','proyecto','fuentepaquetes','fuenteengine','fuenteseed','archivo14','control14','integral14','ampliado14','casos14','datos14','interfaz14','excel14','panel13'];
+const lote=modulos.map(modulo).join('\n').replace(/<\/script/gi,'<\\/script');
+
+editar('<title>CATE 12 · Control de cosecha</title>','<title>CATE 14 · Planeación y control de cosecha</title>');
+editar('CATE <small>12</small>','CATE <small>14</small>');
+editar('<nav id="nav">','<div id="proyectos13"><button id="datos14" class="nav"><b>▦</b>Simulaciones y datos</button><button type="button" class="nav" id="nuevo13"><b>✦</b>Nuevo proyecto</button><button type="button" class="nav" id="reanudar13" hidden><b>↺</b>Reabrir diseño</button></div><nav id="nav">');
+editar('<header class="row between">','<header id="zona12" class="row between">');
+editar('<div id="panel"></div>','<div id="panel13"></div><div id="panel"></div>');
+editar('</style></head>',`
+#proyectos13{margin-top:17px}#proyectos13 .nav{border:1px solid #689069}
+#proyectos13 .nav.on{border-color:#f4c879;background:#2b543c}
+aside nav{margin-top:11px;padding-top:11px}#panel13{min-width:0}
+#panel13[hidden]{display:none!important}
+@media(max-width:960px){#proyectos13{display:flex;gap:6px;margin-top:10px}#proyectos13 button{width:auto;flex-grow:1}}
+</style></head>`);
+editar("const KEY='cate-piloto-v12.3'","const KEY='cate-piloto-v14.0'");
+editar('CATE · Maestra 12','CATE · Maestra 14');
+editar('CATE-Vacia-V12.xlsx','CATE-Vacia-V14.xlsx');
+editar('CATE-Maestra-V12.xlsx','CATE-Maestra-V14.xlsx');
+// Dos turnos al día para 12/24, con tres grupos. Cada persona descansa según
+// un calendario que se valida por separado antes de aceptar cualquier planta.
+editar('ts=f.turnos, shift=div(24,ts)','ts=f.turnos, grupos=ts===2&&f.rotacion13==="12/24"?3:ts, shift=div(24,ts)');
+editar('const base=j===4?0:u*ts,legal=', 'const base=j===4?0:u*grupos,legal=');
+editar('const base=fix?spots:spots*ts;', 'const base=fix?spots:spots*(guard?ts:grupos);');
+editar('const shifts=guard?base*a.diasJornal:0;', 'const shifts=guard?base*days:0;');
+editar('!a.puestos||!a.diasJornal||a.diasJornal>days||a.jornal<','!a.puestos||!Number.isInteger(a.puestos)||!days||a.jornal<');
+editar('table[j].fixed+=cost;support.push({a,spots,base,count,shifts,cost});',
+  'table[j].fixed+=monthly;table[j].variable+=shifts*a.jornal;support.push({a,spots,base,count,shifts,cost});');
+editar('Guardavías usa jornales por demanda.', 'Guardavías por jornal cubre 24 horas en los días con caña. El cálculo usa dos turnos de 12 horas o tres turnos de 8 horas por puesto. La rotación 12/24 emplea tres grupos para dos turnos diarios.');
+editar("const value=data()[k][i][j],ty=kind(k,j),atts=",`
+ if(k==='Apoyos'&&j==='diasJornal')return data()[k][i].base==='Guardavías'?int(data().Periodo[0].dias):'—';
+ const value=data()[k][i][j],ty=kind(k,j),atts=`);
+editar("diasJornal:'Días de cruce'","diasJornal:'Días con caña · auto'");
+editar('function plantilla(data){',`function plantilla(data){
+ data=clone(data);ajustarJornales13(data);`);
+editar("if(z.origen)out.origen=String(z.origen);",`if(z.origen)out.origen=String(z.origen);
+ if(z.proyecto13?.entrada){out.proyecto13=cate13.calcular13(z.proyecto13.entrada);out.proyecto13.datos14=z.proyecto13.datos14||{}}
+ for(const [i,f] of out.Frentes.entries()){
+  if(z.Frentes[i].rotacion13==="12/24"&&f.turnos===2)f.rotacion13="12/24";
+ }
+ ajustarJornales13(out);`);
+editar('function persist(){try{localStorage.setItem(', 'function persist(){ajustarJornales13(data());try{localStorage.setItem(');
+editar("const old=item[col];item[col]=v;",`const old=item[col];item[col]=v;
+ if(k==='Frentes'&&col==='turnos'&&old!==v)item.rotacion13=v===3?'3x8':'2x12';`);
+editar('function draw(keep=false){',`function draw(keep=false){
+ $('panel13').hidden=true;
+ $('zona12').hidden=$('panel').hidden=false;
+ $('nuevo13').className=$('reanudar13').className='nav';
+ $('reanudar13').hidden=!data().proyecto13?.entrada;`);
+editar("const html=[summary,master",`const previo13=data().proyecto13;
+ const ficha13=previo13&&page===0?'<h2>Diseño guardado · V13</h2>'+kpi([['Toneladas',int(previo13.toneladas,1)+' t',int(previo13.servidas,1)+' t/d'],['Costo estimado · MM',mm(previo13.costo),'Propuesta inicial'],['Tarifa objetivo',money(previo13.tarifa)+'/t','Margen '+pct(previo13.entrada.meta)],['Resultado objetivo · MM',mm(previo13.utilidadMeta),'Sujeto a negociación']])+note('Esta propuesta se conserva al editar la maestra. La simulación clásica toma las tarifas de referencia y agrupa la ruta por distancia media. '+button('reabrir13','Reabrir diseño')):'';
+ const html=ficha13+[summary,master`);
+editar("if(op==='go'){page=+k;",`if(op==='reabrir13')return abrir13(true);
+ if(op==='go'){page=+k;`);
+editar('\ndraw();\n\n</script>',`
+const cate13=(()=>{
+ const modulos=Object.create(null);
+ ${lote}
+ return Object.freeze({xlsx:modulos.excel14,base:modulos.seed.modeloBase,montar13:modulos.panel13.montar13,aLocal13:modulos.puente13.aLocal13,calcular13:modulos.diseno13.calcular13,tablas13:modulos.export13.tablas13});
+})();
+function ajustarJornales13(z) {
+ for(const a of z.Apoyos)a.diasJornal=a.base==='Guardavías'?z.Periodo[0].dias:0;
+ return z;
+}
+function abrir13(reabrir=false,verCentro=false) {
+ const zona=$('panel13'),target=document.createElement('div');
+ zona.replaceChildren(target);zona.hidden=false;
+ $('panel').hidden=$('zona12').hidden=true;
+ $('nuevo13').className=reabrir?'nav':'nav on';
+ $('reanudar13').className=reabrir?'nav on':'nav';
+ document.querySelectorAll('#nav .on').forEach(b=>b.classList.remove('on'));
+ const entrada=reabrir?clone(data().proyecto13.entrada):undefined;
+ cate13.montar13(target,{
+  entrada,verCentro,
+  extra:reabrir?data().proyecto13.datos14?.extra:{},
+  operacion:reabrir?{nombre:space().name,z:data(),hist:space().hist,approved:space().approved,guardados:data().proyecto13.datos14?.guardados||[]}:undefined,
+  cambios(extra,guardados){
+   if(reabrir&&data().proyecto13){data().proyecto13.datos14={extra,guardados};persist();}
+  },
+  async plantilla(m){
+   const tablas=cate13.xlsx.crearPlantillaExcel(m).Sheets;
+   download(await crearLibro(tablas),'CATE-Maestra-CRM-V14.xlsx');
+  },
+  async importar(file){
+   const hojas=await leerLibro(await file.arrayBuffer());
+   const base=cate13.base();
+   if(!hojas.Frentes||!hojas.Cargos||!hojas.Ingenios||!hojas.Equipos||!hojas.Mix||!hojas.Distancias||!hojas.Periodo)throw Error('Usá la plantilla CRM con sus siete hojas maestras.');
+   const x=cate13.xlsx.parseImportacionExcel({Sheets:hojas},{...base,frentes:[],cargos:[],ingenios:[],equipos:[],distancias:[],mix:[]});
+   if(x.errores.length)throw Error(x.errores.slice(0,4).map(r=>r.hoja+' '+r.fila+' · '+r.mensaje).join(' / '));
+   if(!x.modelo.frentes.length)throw Error('Faltan los frentes en la maestra.');
+   return {nombre:file.name,modelo:x.modelo,tablas:x.tablas,avisos:x.advertencias,hojasOriginales:hojas};
+  },
+  async excel(tables){
+   const book=await crearLibro(tables);
+   download(book,'CATE-Proyecto-V14.xlsx');
+  },
+  guardar(plan){
+   const next=ajustarJornales13(cate13.aLocal13(plan,fresh()));
+   next.proyecto13.datos14=plan.datos14;start(state(plan.entrada.nombre,next));
+   persist();draw();
+   if(!memory)say('Diseño guardado. Revisá la programación antes de aprobar el presupuesto.');
+   window.scrollTo(0,0);
+   return true;
+  }
+ });
+ window.scrollTo(0,0);
+}
+$('datos14').onclick=()=>abrir13(!!data().proyecto13?.entrada,true);
+$('nuevo13').onclick=()=>abrir13(false);
+$('reanudar13').onclick=()=>abrir13(true);
+draw();
+abrir13(false);
+
+</script>`);
+editar("JSON.parse(localStorage.getItem(KEY))","JSON.parse(localStorage.getItem(KEY)||localStorage.getItem('cate-piloto-v13.0'))");
+
+editar("if(k==='Entrada'){o.hora='06:00';o.tarifa=f?simulate(data(),f).rate:0}", "if(k==='Entrada'){o.hora='06:00';const presupuesto=data().proyecto13?.frentes?.find(r=>r.id===f?.id);o.tarifa=presupuesto?.referencia??(f?simulate(data(),f).rate:0)}");
+editar("if(op==='reabrir13')return abrir13(true);","if(op==='reabrir13')return abrir13(true);if(op==='control14')return abrir13(true,'Ejecución');");
+editar("const html=ficha13+[summary,master", "const caja14=previo13?note('Diseño original · '+esc(previo13.entrada.nombre)+' '+button('control14','Presupuesto y ejecución del diseño')+' El simulador clásico conserva su propia configuración.') : '';const html=caja14+ficha13+[summary,master");
+editar('function readBackup(obj){',`function readBackup(obj){
+ if(obj.formato==='CATE-14'){
+  const plan=obj.entrada?cate13.calcular13(obj.entrada):null;
+  const z=obj.operacion?.z||(plan?cate13.aLocal13(plan,fresh()):null);
+  if(!z)throw Error("Para abrir la maestra del CRM usá Simulaciones y datos.");
+  if(plan){z.proyecto13=plan;z.proyecto13.datos14={extra:obj.extra||{},guardados:obj.operacion?.guardados||[]};}
+  obj={name:obj.operacion?.nombre||plan?.entrada?.nombre,z,hist:obj.operacion?.hist||[],approved:obj.operacion?.approved||{}};
+ }`);
+const script=html.split('<script>')[1].split('</script>')[0];
+new Script(script,{filename:'CATE-CRM-V14.html'});
+writeFileSync(destino,html);
+console.log('CATE V14 generado en '+destino+' ('+Buffer.byteLength(html)+' bytes)');

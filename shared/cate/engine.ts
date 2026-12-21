@@ -3,6 +3,8 @@
  * sensibilidad de toneladas, QA y control de la ejecución.
  * Todo en COP y toneladas; los agregados se devuelven también en MM (÷1e6).
  */
+import { paquete13 } from "./paquete13";
+import { jornadas13 } from "./jornadas13";
 import { PAQUETES, coberturaPaquete, type PaqueteDef } from "./paquetes";
 import type {
   Cargo,
@@ -41,6 +43,15 @@ export interface CostoCargo {
 }
 
 export function costoCargo(cargo: Cargo, p: Periodo): CostoCargo {
+  const jornalExterno = cargo.id.split("-")[0] === 'C16' ? cargo.jornalRecogedor : cargo.jornalCuadrilla;
+  if (cargo.propietario === 'Tercero' && jornalExterno && jornalExterno > 0) {
+    const dia = jornalExterno;
+    const totalMes = dia * Math.max(0, p.diasConCaña ?? p.diasOperacion);
+    const hora = dia / Math.max(1, cargo.horasJornalRecogedor ?? p.horasPorDia);
+    return { cargo, base: 0, auxilio: 0, prestaciones: 0, seguridadSocial: 0, dotacion: 0,
+      totalMes, quincena: totalMes / p.quincenasMes, semana: totalMes / p.semanasMes, dia, hora,
+      horaEfectiva: hora, factorCarga: 0 };
+  }
   const base = cargo.salarioBase;
   const auxilio = cargo.auxilio ? p.auxilioTransporte : 0;
   const prest =
@@ -50,6 +61,8 @@ export function costoCargo(cargo: Cargo, p: Periodo): CostoCargo {
   const dotacion = p.dotacionMensual;
   let totalMes = base + auxilio + prest + ss + dotacion;
   if (cargo.propietario === "Tercero") totalMes = totalMes * (1 + cargo.recargoTercero);
+  // El cargo C2 externo conserva su dotación visible. Su cobro está en el contrato.
+  if ((cargo as Cargo & { servicioEnEquipo13?: boolean }).servicioEnEquipo13 && cargo.propietario === "Tercero") totalMes = 0;
   const hora = totalMes / p.horasOrdinariasMes;
   const horasMesEquipo = p.diasOperacion * p.horasPorDia * Math.max(0.01, p.factorUso);
   return {
@@ -97,7 +110,7 @@ export function tarifaLabor(ing: Ingenio | undefined, labor: Labor, modalidad: F
     case "Cadeneo":
       return mecan ? ing.cadeneoMecanico : ing.cadeneoManual;
     case "Alce":
-      return ing.alce;
+      return mecan ? 0 : ing.alce;
     case "Transporte":
       return ing.fleteFijo + ing.fleteKm * km;
     default:
@@ -138,16 +151,27 @@ export interface CostoEquipo {
   unidades: number;
   /** MO de operadores propios que sale de la nómina si el operador es tercero. */
   nominaOperadorLiberadaMes: number;
+  dotacion13?: { cargo: string; porTurno: number; activosDia: number; grupos: number; plantilla: number; externo: boolean; nomina: number };
   cobertura: number;
 }
 
 export function demandaLabor(frente: Frente, labor: Labor, equipos: Equipo[]): number {
   // La demanda de la labor es la caña diaria del frente (una sola pasada por labor).
   void equipos;
-  if (labor === "Corte manual" && frente.modalidad === "Mecanizado") return 0;
+  if ((labor === "Corte manual" || labor === "Alce") && frente.modalidad === "Mecanizado") return 0;
   if (labor === "Corte mecanico" && frente.modalidad === "Manual") return 0;
   return Math.max(0, frente.tDia);
 }
+
+/** V13 mantiene el mismo desglose al trasladar una oferta al CRM.
+ * Los precios explícitos por contrato sólo sustituyen su propia modalidad.
+ * El operador se valora una vez en el equipo y se clasifica al consolidar. */
+type Contrato13 = {
+  cargo: string; salario: number; retenido: number; tenencia: number;
+  diasSemana: number; reserva: number; horas: number; hTransporte: number;
+  paquetes: Record<number, number>; seleccionado: number; alquilerBase: number;
+};
+const contrato13 = (eq: Equipo) => (eq as Equipo & { operacion13?: Contrato13 }).operacion13;
 
 export function costoEquipo(eq: Equipo, mix: MixEquipo | undefined, paqueteId: string, p: Periodo, frente: Frente, equipos: Equipo[]): CostoEquipo {
   const paquete = PAQUETES.find(x => x.id === paqueteId) ?? PAQUETES[0];
@@ -161,6 +185,38 @@ export function costoEquipo(eq: Equipo, mix: MixEquipo | undefined, paqueteId: s
     operadorPropioH: base.operadorPropioH,
     operadorTerceroH: base.operadorTerceroH,
   };
+  const acuerdo = contrato13(eq);
+  if (acuerdo) {
+    const numero = Number(paquete.id.slice(1));
+    const unidades = Math.max(0, eq.unidades);
+    const demanda = demandaLabor(frente, eq.labor, equipos);
+    const toneladas = unidades ? demanda * (p.diasConCaña ?? p.diasOperacion) : 0;
+    const productividad = eq.rendTH * p.factorUso * p.disponibilidadMecanica * p.eficienciaOperacional;
+    const hDia = unidades && productividad > 0 ? Math.min(acuerdo.horas, demanda / unidades * Math.max(1 / productividad, acuerdo.hTransporte || 0)) : 0;
+    const hMes = hDia * (p.diasConCaña ?? p.diasOperacion);
+    const horas = hMes * unidades;
+    const plantilla = jornadas13({puestos:acuerdo.cargo ? unidades : 0,
+      esquema:frente.turno === "12/24" ? "12x24" : frente.turno,per:p,
+      semana:p.jornadaMaxSemanal,dias:p.diasConCaña ?? p.diasOperacion,pagados:p.diasPagados,
+      diasSemana:acuerdo.diasSemana,reserva:acuerdo.reserva,salario:acuerdo.salario});
+    const precio = numero === acuerdo.seleccionado || acuerdo.seleccionado < 5 || acuerdo.seleccionado > 8
+      ? eq.alquilerH : acuerdo.alquilerBase;
+    const alquilerH = numero === acuerdo.seleccionado ? eq.alquilerH : acuerdo.paquetes[numero] ?? precio;
+    const r = paquete13({equipo:{...eq,alquilerH},fila:{tipo:eq.tipo,unidades,horasMes:horas,toneladas},
+      operador:plantilla.costoPropio,horaExterna:m.operadorTerceroH,per:p,numero,
+      retenido:acuerdo.retenido,tenencia:acuerdo.tenencia});
+    const h = (c: number) => horas ? c / horas : 0;
+    return {equipo:eq,paquete,hDia,hMes,unidades,
+      maquinaH:h(r.maquina+r.seguro+r.tenenciaRetenida),
+      operadorH:h(r.operador+r.nominaRetenida+r.detalleAdministracion.operador),
+      dieselH:h(r.combustible+r.detalleAdministracion.combustible),
+      mttoH:h(r.preventivo+r.correctivo+r.detalleAdministracion.taller),
+      llantasH:h(r.llantas),totalH:h(r.total),totalMes:r.total,
+      quincena:r.total/p.quincenasMes,semana:r.total/p.semanasMes,dia:r.total/Math.max(1,p.diasOperacion),
+      copT:toneladas ? r.total/toneladas : 0,nominaOperadorLiberadaMes:0,cobertura:r.cobertura,
+      dotacion13:{cargo:acuerdo.cargo,porTurno:plantilla.puestos,activosDia:plantilla.activosDia,
+        grupos:plantilla.grupos,plantilla:plantilla.plantilla,externo:r.externo,nomina:r.externo?r.nominaRetenida:r.operador}};
+  }
   const horasMaxDia = p.horasPorDia;
   const dem = demandaLabor(frente, eq.labor, equipos) / Math.max(1, eq.unidades);
   const denom = Math.max(0.01, eq.rendTH * p.factorUso * p.disponibilidadMecanica * p.eficienciaOperacional);
@@ -243,6 +299,7 @@ export interface ResultadoFrente {
   labores: ResultadoLabor[];
   personas: number;
   costoPersonal: number;
+  servicioGuardavias?: { jornales: number; valor: number };
   horasExtraEstimadas: number;
   alertas: string[];
 }
@@ -281,7 +338,10 @@ export function evaluarModelo(input: ModeloInput, paquetePorEquipo?: Record<stri
     const mix = mixFor(input, eq);
     const pid = paquetePorEquipo?.[eq.id] ?? eqPaquete(input, eq, mix);
     const frente = input.frentes.find(f => f.id === eq.frenteId) ?? input.frentes[0];
-    return costoEquipo(eq, mix, pid, p, frente, input.equipos);
+    // Alzador propio en planta y operador por hora son alternativas excluyentes.
+    const enPlanta = !contrato13(eq) && /alzadora/i.test(eq.tipo)
+      && input.cargos.some(c => c.id === "C2" && c.personasPorFrente[frente.id] > 0);
+    return costoEquipo(eq, enPlanta && mix ? {...mix,operadorPropioH:0} : mix, pid, p, frente, input.equipos);
   });
 
   const frentes = input.frentes
@@ -324,6 +384,29 @@ export function eqPaquete(input: ModeloInput, eq: Equipo, mix?: MixEquipo): stri
   return found?.id ?? "P1";
 }
 
+/** Los importadores antiguos pueden omitir la política vial y conservan su
+ * planta histórica. Las fichas nuevas no admiten una fracción de cobertura. */
+export function coberturaVialCompleta(modelo: unknown): boolean {
+  const m = modelo as any;
+  if (!Array.isArray(m?.frentes)) return true;
+  for (const f of m.frentes) {
+    if (!f || !f.activo) continue;
+    const ext = f.guardaviasPorDemanda, planta = f.guardaviasPropios;
+    if (ext == null && planta == null) {
+      if (m.proyecto13) return false;
+      continue;
+    }
+    if ((ext != null && planta != null) || !["3x8","2x12","12/24"].includes(f.turno)) return false;
+    const g = ext ?? planta;
+    if (!Number.isInteger(g?.puestos) || g.puestos < 3) return false;
+    if ("turnos" in g || "dias" in g) return false;
+    if (ext != null && (!Number.isFinite(g.jornal) || g.jornal <= 0)) return false;
+    if (planta != null && (!Number.isInteger(g.diasSemana) || g.diasSemana < 1 || g.diasSemana > 7 ||
+        !Number.isFinite(g.reserva) || g.reserva < 0 || g.reserva > 1)) return false;
+  }
+  return true;
+}
+
 function evaluarFrente(f: Frente, input: ModeloInput, cc: Record<string, CostoCargo>, equipos: CostoEquipo[]): ResultadoFrente {
   const p = input.periodo;
   const ing = input.ingenios.find(i => i.nombre === f.ingenio);
@@ -331,17 +414,55 @@ function evaluarFrente(f: Frente, input: ModeloInput, cc: Record<string, CostoCa
   const eqsF = equipos.filter(e => e.equipo.frenteId === f.id);
 
   const laboresList: Labor[] = f.modalidad === "Mecanizado"
-    ? ["Corte mecanico", "Cadeneo", "Alce", "Transporte"]
+    ? ["Corte mecanico", "Cadeneo", "Transporte"]
     : ["Corte manual", "Cadeneo", "Alce", "Transporte"];
 
-  // Mano de obra: costos fijos por periodo.
+  // Cada puesto tercerizado se factura por turno activo y por día de servicio.
+  // En 12/24 hay dos turnos cubiertos aunque la rotación tenga tres grupos.
+  const vial = f.guardaviasPorDemanda;
+  const turnosActivos = f.turno === '3x8' ? 3 : 2;
+  const diasActivos = Math.max(0, p.diasConCaña ?? p.diasOperacion);
+  const jornales = vial ? Math.ceil(Math.max(3, vial.puestos)) * turnosActivos * diasActivos : 0;
+  const propios = !vial ? f.guardaviasPropios : undefined;
+  const turnosSemana = Math.max(1, Math.min(6, Math.floor(p.jornadaMaxSemanal / (24 / turnosActivos))));
+  const puestos = propios ? Math.ceil(Math.max(3, propios.puestos)) : 0;
+  const grupos = f.turno === "2x12" ? 2 : 3;
+  const minimoVial = propios ? Math.max(
+    puestos * grupos + Math.ceil(puestos * grupos * propios.reserva - 1e-10),
+    Math.ceil(puestos * turnosActivos * propios.diasSemana / turnosSemana),
+  ) : 0;
+  let faltanGuardas = minimoVial, ajusteVial = 0;
+  const cargoVial = (c: Cargo) => !!c.esGuardavia || c.id === "C1" || /guardav[ií]a/i.test(c.nombre);
+  const titular = propios && (input.cargos.find(c => cargoVial(c) && c.propietario === "Propio" && c.personasPorFrente[f.id]>0)
+    ?? input.cargos.find(c => cargoVial(c) && c.propietario === "Propio"));
+  if (propios) for (const c of input.cargos) if (cargoVial(c) && c.propietario === "Propio") faltanGuardas -= Math.max(0, c.personasPorFrente[f.id] ?? 0);
+  const valorVial = jornales * Math.max(0, vial?.jornal ?? 0);
+  let guardaviaEnNomina = false;
+  // Mano de obra de planta por periodo.
   let mo = 0, moLib = 0, personas = 0, costoPersonal = 0, moComun = 0, moTaller = 0;
   const moPorLabor: Record<string, number> = {};
   for (const c of input.cargos) {
-    const n = c.personasPorFrente[f.id] ?? 0;
+    const id = c.id.split("-")[0];
+    if (f.modalidad === "Mecanizado" && (id === "C2" || id === "C16" || id === "C4")) continue;
+    if (eqsF.some(e => e.dotacion13?.cargo === id)) continue;
+    let n = c.personasPorFrente[f.id] ?? 0;
+    if (id === "C2" && f.modalidad === "Manual") {
+      const alz = eqsF.filter(e=> /alzadora/i.test(e.equipo.tipo));
+      const propias = sum(alz.filter(e=>e.paquete.operador === "Propio"),e=>e.unidades);
+      if (alz.length && !propias && (p.liberarNominaOperadores || c.propietario === "Tercero")) continue;
+      if (propias) n = Math.max(n, propias * grupos);
+    }
+    if (c === titular && faltanGuardas > 0) {
+      ajusteVial = faltanGuardas;
+      n = Math.max(0, n) + ajusteVial;
+    }
     if (n <= 0) continue;
+    if (vial && cargoVial(c)) {
+      guardaviaEnNomina = true;
+      continue;
+    }
     const cst = cc[c.id]?.totalMes ?? 0;
-    personas += n;
+    if (!(id === "C16" && c.propietario === "Tercero" && c.jornalRecogedor)) personas += n;
     costoPersonal += n * cst;
     if (c.labor === "Todas") {
       moComun += n * cst; // se prorratea entre las labores del frente
@@ -356,8 +477,15 @@ function evaluarFrente(f: Frente, input: ModeloInput, cc: Record<string, CostoCa
   const eqPorLabor: Record<string, number> = {};
   let eqTotal = 0;
   for (const e of eqsF) {
-    eqTotal += e.totalMes;
-    eqPorLabor[e.equipo.labor] = (eqPorLabor[e.equipo.labor] ?? 0) + e.totalMes;
+    const nomina = e.dotacion13?.nomina ?? 0;
+    if (e.dotacion13?.cargo) {
+      // Reclasificar, no volver a sumar. Un tercero integral ya lleva el operador.
+      moPorLabor[e.equipo.labor] = (moPorLabor[e.equipo.labor] ?? 0) + nomina;
+      costoPersonal += nomina;
+      if (!e.dotacion13.externo) personas += e.dotacion13.plantilla;
+    }
+    eqTotal += e.totalMes - nomina;
+    eqPorLabor[e.equipo.labor] = (eqPorLabor[e.equipo.labor] ?? 0) + e.totalMes - nomina;
     moLib += e.nominaOperadorLiberadaMes;
   }
   // Prorrateo de cargos 'Todas' (guardavías, ayudantes, supervisores) entre las labores con MO.
@@ -366,6 +494,12 @@ function evaluarFrente(f: Frente, input: ModeloInput, cc: Record<string, CostoCa
     const share = moLabores > 0 ? (moPorLabor[l] ?? 0) / moLabores : 1 / laboresList.length;
     moPorLabor[l] = (moPorLabor[l] ?? 0) + moComun * share;
   });
+  if (vial) {
+    // Mismo criterio del diseño inicial. El corte mecanizado no requiere alce.
+    const activas = laboresList.filter(l => f.modalidad !== 'Mecanizado' || l !== 'Alce');
+    for (const l of activas) moPorLabor[l] = (moPorLabor[l] ?? 0) + valorVial / activas.length;
+    costoPersonal += valorVial;
+  }
   // Taller propio: se suma al mantenimiento de los equipos activos del frente.
   const eqActivosF = eqsF.filter(e => e.hMes > 0);
   const horasEqF = eqActivosF.reduce((s, e) => s + e.hMes * e.unidades, 0);
@@ -392,6 +526,13 @@ function evaluarFrente(f: Frente, input: ModeloInput, cc: Record<string, CostoCa
   const margen = ingreso - costo;
 
   const alertas: string[] = [];
+  if (guardaviaEnNomina) alertas.push("Hay guardavías en dos modalidades. Solo se causaron los jornales por demanda. Revisá la dotación.");
+  if (vial && (vial.puestos < 3 || !Number.isInteger(vial.puestos) || !(vial.jornal > 0))) {
+    alertas.push("Cobertura vial incompleta. Revisá los puestos y el precio del jornal.");
+  }
+  if (propios && (!titular || propios.puestos < 3)) alertas.push("Cobertura vial incompleta. Falta el cargo de guardavías o los puestos.");
+  if (ajusteVial > 0) alertas.push("Se incluyen " + ajusteVial + " guardavías adicionales en la simulación. Revisá la plantilla para cubrir las 24 horas.");
+
   const horasSemana = (personas * p.diasOperacion * p.horasPorDia * (p.factorHorasPersona ?? 1)) / (p.diasOperacion / 7);
   if (personas > 0 && horasSemana / Math.max(1, personas) > p.jornadaMaxSemanal) {
     alertas.push(`Jornada: ${(horasSemana / personas).toFixed(1)} h/sem por persona supera el máximo legal (${p.jornadaMaxSemanal} h).`);
@@ -418,6 +559,7 @@ function evaluarFrente(f: Frente, input: ModeloInput, cc: Record<string, CostoCa
     labores,
     personas,
     costoPersonal,
+    ...(vial ? { servicioGuardavias: { jornales, valor: valorVial } } : {}),
     horasExtraEstimadas,
     alertas,
   };
@@ -656,9 +798,10 @@ export function validarEscenario(input: ModeloInput, cambios: Partial<ModeloInpu
   const a = evaluarModelo(input);
   const b = evaluarModelo(nuevo);
   const motivos: string[] = [];
+  if (!coberturaVialCompleta(nuevo)) motivos.push("La cobertura vial exige al menos tres puestos y 24 horas por día operativo.");
   if (b.total.margenPct < nuevo.periodo.metaMargen)
     motivos.push(`Margen ${(b.total.margenPct * 100).toFixed(1)} % por debajo de la rentabilidad mínima ${(nuevo.periodo.metaMargen * 100).toFixed(1)} %`);
-  b.frentes.forEach(f => f.alertas.filter(x => x.startsWith("Jornada")).forEach(x => motivos.push(`${f.frente.nombre}: ${x}`)));
+  b.frentes.forEach(f => f.alertas.filter(x => x.startsWith("Jornada") || x.startsWith("Cobertura vial incompleta")).forEach(x => motivos.push(`${f.frente.nombre}: ${x}`)));
   return { viable: motivos.length === 0, motivos, margenActual: a.total.margen, margenNuevo: b.total.margen };
 }
 

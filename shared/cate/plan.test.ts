@@ -115,9 +115,9 @@ describe("planificación V11", () => {
 
   it("compara faltantes y rechaza turnos que exceden 24 horas", () => {
     const puestos = [
-      { id: "a", nombre: "Alzadores", puestosPorTurno: 2, disponibles: 1 },
+      { id: "a", nombre: "Recogedores", puestosPorTurno: 2, disponibles: 1 },
     ];
-    const cargo = m.cargos.find(c => c.id === "C2")!;
+    const cargo = m.cargos.find(c => c.id === "C16")!;
     const r = calcularDotacion(puestos, cargo, m.periodo, {
       id: "2x12",
       turnos: 2,
@@ -137,23 +137,19 @@ describe("planificación V11", () => {
     ).toThrow();
   });
 
-  it("elige 3 alzadores sobre el umbral y 2 debajo, con alcance Unidad o Turno", () => {
+  it("separa C2 de C16, incluso con cero recogedores o con operador externo", () => {
+    const a = { id: "A", nombre: "Alzadora", unidades: 2, utilizacion: 0.85 };
     const filas = calcularAlzadores([
-      { id: "A", nombre: "Alzadora", unidades: 2, utilizacion: 0.85 },
-      { id: "B", nombre: "Baja", unidades: 1, utilizacion: 0.84 },
-      {
-        id: "C",
-        nombre: "Manual",
-        unidades: 1,
-        utilizacion: 0.9,
-        pautaAuto: false,
-        pautaManual: 4,
-        alcance: "Turno",
-        relevos: 3,
-      },
+      { ...a, turno: "2x12" },
+      { ...a, turno: "3x8", utilizacion: 0.84, incluido: true },
+      { ...a, turno: "12/24", pautaAuto: false, pautaManual: 0 },
+      { ...a, mecanizado: true },
     ]);
-    expect(filas.map(f => f.cantidad)).toEqual([6, 2, 12]);
-    expect(filas[2].pautaAuto).toBe(3);
+    expect(filas.map(f => f.alzadoresPorTurno)).toEqual([2, 2, 2, 0]);
+    expect(filas.map(f => f.alzadoresPropios)).toEqual([4, 0, 6, 0]);
+    expect(filas.map(f => f.alzadoresTerceros)).toEqual([0, 6, 0, 0]);
+    expect(filas.map(f => f.recogedores)).toEqual([12, 12, 0, 0]);
+    expect(() => calcularAlzadores([{...a, pautaAuto: false, pautaManual: 4}])).toThrow();
   });
 
   it("capacidad efectiva y entrega usan el MIN de las labores, no la suma", () => {

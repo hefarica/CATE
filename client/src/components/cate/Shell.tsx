@@ -53,6 +53,7 @@ const NAV = [
     { path: "/presupuesto", label: "Control presupuestal", icon: Landmark },
   ] },
   { grupo: "Datos", items: [
+    { path: "/datos", label: "Simulaciones y datos", icon: Activity },
     { path: "/importar", label: "Excel maestro", icon: FileSpreadsheet },
     { path: "/escenarios", label: "Escenarios y decisiones", icon: ShieldCheck },
     { path: "/pruebas", label: "Pruebas del modelo", icon: ShieldCheck },
@@ -134,7 +135,8 @@ function Marca() {
 function WorkspaceSelector() {
   const { workspaceId, setWorkspaceId, nombreWs } = useModelo();
   const utils = trpc.useUtils();
-  const list = trpc.cate.workspaces.list.useQuery();
+  const { user: viewer } = useAuth();
+  const list = trpc.cate.workspaces.list.useQuery(undefined, {enabled: !!viewer});
   const crear = trpc.cate.workspaces.create.useMutation();
   const [dialog, setDialog] = useState(false);
   const [nombre, setNombre] = useState("Mi contratista CATE");

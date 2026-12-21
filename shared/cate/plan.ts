@@ -15,7 +15,7 @@ export const PARAMS_PLAN = {
   eficiencia: 0.88,
   pautaAlta: 3,
   pautaBase: 2,
-  umbralAlzadores: 0.85,
+  umbralRecogedores: 0.85,
   reservaOperativaViajes: 0.1,
   intervalosPM: [250, 500, 1000, 2000] as readonly number[],
   hhPMPor1000h: 8,
@@ -47,7 +47,7 @@ export interface PuestoDotacion {
   disponibles: number;
 }
 export interface EsquemaTurnos {
-  id: "2x12" | "3x8";
+  id: "2x12" | "3x8" | "12/24";
   turnos: number;
   horasTurno: number;
   diasTrabajoSemana: number;
@@ -121,8 +121,9 @@ export function calcularDotacion(
     const puestosTurno = noNeg(p.puestosPorTurno);
     const horasSemana =
       esquema.horasSemana ?? puestosTurno * turnos * horas * diasTrabajoSemana;
-    const necesarios =
-      horasSemana > 0
+    const necesarios = ["C2", "C16"].includes(cargo.id.split("-")[0])
+      ? Math.ceil(puestosTurno) * modeloTurno(esquema.id).operadoresPorEquipo
+      : horasSemana > 0
         ? Math.ceil(
             finito(horasSemana) / (jornadaMaxSemanal * diasTrabajoSemana) -
               1e-10
@@ -190,52 +191,50 @@ export function calcularDotacion(
   };
 }
 
-/* -------------------------- Alzadores (antes recogedores) -------------------------- */
+/* -------------------------- Alce manual -------------------------- */
 export interface AlzadoraDotacion {
   id: string;
   nombre: string;
   unidades: number;
   utilizacion: number;
-  relevos?: number;
+  turno?: "2x12" | "3x8" | "12/24";
+  mecanizado?: boolean;
+  incluido?: boolean;
   pautaAuto?: boolean;
   pautaManual?: number;
-  alcance?: "Unidad" | "Turno";
 }
 export interface FilaAlzadores {
   id: string;
   nombre: string;
   pautaAuto: number;
   pautaAplicada: number;
-  alcance: "Unidad" | "Turno";
-  relevos: number;
+  grupos: number;
+  turnos: number;
+  alzadoresPorTurno: number;
+  alzadoresPropios: number;
+  alzadoresTerceros: number;
+  recogedoresPorTurno: number;
+  recogedores: number;
   cantidad: number;
 }
-/** Auto = 3 sobre umbral; 2 debajo. Unidad deja un total; Turno multiplica relevos. */
-export function calcularAlzadores(
-  alzadoras: AlzadoraDotacion[]
-): FilaAlzadores[] {
+/** C2 cubre una cabina por turno. C16 es la cuadrilla manual detrás de la máquina.
+ * El paso de dos turnos diarios a tres grupos en 12/24 solo se aplica una vez. */
+export function calcularAlzadores(alzadoras: AlzadoraDotacion[]): FilaAlzadores[] {
   return alzadoras.map(a => {
-    const pautaAuto =
-      a.utilizacion >= PARAMS_PLAN.umbralAlzadores
-        ? PARAMS_PLAN.pautaAlta
-        : PARAMS_PLAN.pautaBase;
-    const pautaAplicada = Math.max(
-      0,
-      Math.round(
-        finito(a.pautaAuto === false ? (a.pautaManual ?? 2) : pautaAuto)
-      )
-    );
-    const alcance = a.alcance ?? "Unidad";
-    const relevos =
-      alcance === "Turno" ? Math.max(1, Math.ceil(finito(a.relevos ?? 2))) : 1;
+    const mt = modeloTurno(a.turno ?? "2x12");
+    const grupos = mt.operadoresPorEquipo;
+    const alzadoresPorTurno = a.mecanizado ? 0 : Math.ceil(noNeg(a.unidades));
+    const pautaAuto = a.utilizacion >= PARAMS_PLAN.umbralRecogedores ? PARAMS_PLAN.pautaAlta : PARAMS_PLAN.pautaBase;
+    const pautaAplicada = !alzadoresPorTurno ? 0 : a.pautaAuto === false ? a.pautaManual ?? 2 : pautaAuto;
+    if (![0, 1, 2, 3].includes(pautaAplicada)) throw new Error("Elegí 0, 1, 2 o 3 recogedores por alzadora y turno.");
+    const cantidad = alzadoresPorTurno * grupos;
+    const recogedoresPorTurno = alzadoresPorTurno * pautaAplicada;
     return {
-      id: a.id,
-      nombre: a.nombre,
-      pautaAuto,
-      pautaAplicada,
-      alcance,
-      relevos,
-      cantidad: noNeg(a.unidades) * pautaAplicada * relevos,
+      id: a.id, nombre: a.nombre, pautaAuto, pautaAplicada, grupos,
+      turnos: mt.turnos, alzadoresPorTurno, cantidad,
+      alzadoresPropios: a.incluido ? 0 : cantidad,
+      alzadoresTerceros: a.incluido ? cantidad : 0,
+      recogedoresPorTurno, recogedores: recogedoresPorTurno * grupos,
     };
   });
 }
@@ -345,6 +344,7 @@ export function calcularCapacidadFrente(
     .filter(
       e =>
         e.frenteId === frente.id &&
+        !(frente.modalidad === "Mecanizado" && e.labor === "Alce") &&
         noNeg(e.unidades) > 0 &&
         e.rendTH > 0 &&
         e.labor !== "Todas" &&
@@ -378,6 +378,7 @@ export function calcularCapacidadFrente(
     if (
       personas <= 0 ||
       existeMecanico ||
+      lab === "Alce" ||
       (lab === "Corte" && frente.modalidad === "Mecanizado")
     )
       continue;
@@ -559,7 +560,7 @@ export function calcularMantenimiento(
     .filter(r => r.intervaloH > 0 && r.hh >= 0)
     .map(r => {
       const eventos =
-        noNeg(horas) > 0
+        noNeg(horas) > 0 && noNeg(horas) >= noNeg(r.horasHastaProximoPM ?? horasHastaProximoPM)
           ? 1 +
             Math.floor(
               Math.max(
@@ -596,7 +597,7 @@ export function planMateriales(
   tasaPorH: number,
   stock: number,
   transito: number,
-  seguridadPct = PARAMS_PLAN.seguridadStock
+  seguridadPct: number = PARAMS_PLAN.seguridadStock
 ) {
   const necesidad = noNeg(necesidadH) * noNeg(tasaPorH);
   const seguridad = necesidad * noNeg(seguridadPct);

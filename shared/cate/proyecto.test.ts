@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { evaluarModelo, probarModelo } from "./engine";
 import { aplicarCondiciones, generarProyecto, type EntradaProyecto } from "./proyecto";
 import { distanciaKm, MUNICIPIOS, municipioById } from "./ubicacion";
 
@@ -23,11 +22,10 @@ describe("generador de proyecto CATE", () => {
     expect(viabilidad.veredicto).toBe(viabilidad.kpis.margenPct >= viabilidad.metaMargen ? "VIABLE" : "NO VIABLE");
     expect(viabilidad.workflow).toHaveLength(10);
   });
-  it("600 t/día manual Palmira + Candelaria tiene dos municipios y guardavías propuestos: mínimo 5, elegido 3 por menor costo", () => {
+  it("600 t/día manual Palmira + Candelaria tiene dos municipios y guardavías propuestos: cinco puestos de referencia y tres por solicitud", () => {
     const { modelo, viabilidad } = generarProyecto(entrada({ modalidad: "Manual", toneladasDia: 600, ingenioId: "MANUELITA", municipios: ["valle-palmira", "valle-candelaria"] }));
     expect(viabilidad.frente[0].municipios).toHaveLength(2);
-    const c1 = modelo.cargos.find(c => c.id === "C1")!;
-    expect(c1.personasPorFrente.F1).toBe(3);
+    expect(viabilidad.estructura.guardavias[0].puestos).toBe(5);
     expect(viabilidad.estructura.guardavias[0].opciones.map(o => o.personas)).toEqual(expect.arrayContaining([5, 3]));
     expect(modelo.cargos.find(c => c.id === "C5")!.personasPorFrente.F1).toBeGreaterThan(0);
   });
@@ -45,7 +43,7 @@ describe("generador de proyecto CATE", () => {
   });
   it("respeta las cinco tarifas ingresadas en lugar de la base del ingenio", () => {
     const tarifas = { modo: "ingresar" as const, corte: 50123, cadeneo: 11234, alce: 12001, fleteFijo: 9000, fleteKm: 200 };
-    const { modelo, viabilidad } = generarProyecto(entrada({ tarifas }));
+    const { modelo, viabilidad } = generarProyecto(entrada({ tarifas, modalidad: "Manual" }));
     expect(viabilidad.tarifasUsadas[0].corte).toBe(50123);
     expect(viabilidad.tarifasUsadas[0].cadeneo).toBe(11234);
     expect(viabilidad.tarifasUsadas[0].alce).toBe(12001);
@@ -196,18 +194,45 @@ describe("estructura mínima del frente y tarifa rentable", () => {
     expect(base({}, { turno: "2x12" }).viabilidad.estructura.operadores[0].operadoresPorEquipo).toBe(2);
     expect(base({}, { turno: "3x8" }).viabilidad.estructura.operadores[0].operadoresPorEquipo).toBe(3);
   });
-  it("tarifa rentable deja el margen en la meta en cada frente, para las cuatro labores", () => {
+  it("tarifa rentable deja el margen en la meta en cada frente, tres labores en mecanizado", () => {
     const { viabilidad } = base();
     expect(viabilidad.estructura.modoTarifa).toBe("rentable");
     expect(viabilidad.kpis.margenPct).toBeCloseTo(.08, 3);
     const filas = viabilidad.estructura.tarifasRentables;
-    expect(new Set(filas.map(f => f.labor)).size).toBe(4);
+    expect(new Set(filas.map(f => f.labor)).size).toBe(3);
+    expect(filas.some(f => f.labor === "Alce")).toBe(false);
     filas.forEach(f => { expect(f.tarifaRequerida).toBeGreaterThan(0); });
   });
   it("la tarifa de referencia del ingenio puede quedar por debajo de la requerida", () => {
     const { viabilidad } = generarProyecto({ nombre: "Ref", modalidad: "Manual", toneladasDia: 250, ingenioId: "MANUELITA", municipios: ["valle-palmira"], tarifas: { modo: "calcular" }, metaMargen: .08, detalle: { turno: "3x8" } });
     expect(viabilidad.estructura.modoTarifa).toBe("ingenio");
     expect(viabilidad.estructura.tarifasRentables).toHaveLength(0);
+  });
+  for (const turno of ["2x12", "3x8", "12/24"] as const) it("guardavías 24 h sin doble nómina en " + turno, () => {
+    const { viabilidad, modelo } = base({}, { turno, proveedorGuardavias: "Tercero", diasConCaña: 20, guardaviaJornal: 450000 });
+    const g = viabilidad.estructura.guardavias[0];
+    expect(g.jornales).toBe(5 * (turno === "3x8" ? 3 : 2) * 20);
+    expect(g.horasCubiertas).toBe(5 * 24 * 20);
+    expect(modelo.frentes[0].guardaviasPorDemanda).toEqual({ puestos: 5, jornal: 450000 });
+    expect(modelo.cargos.find(c => c.id === "C1")!.personasPorFrente.F1).toBe(0);
+    expect(g.terceroCostoPeriodoMM).toBeCloseTo(g.jornales * .45);
+  });
+  it("separa la nómina de alzadores de los recogedores y del vagón", () => {
+    for (const paqueteForzado of ["P1", "P5"] as const) for (const recogedoresPorAlzadora of [0,1,2,3] as const) {
+      const r = base({ modalidad: "Manual" }, { turno: "12/24", paqueteForzado, recogedoresPorAlzadora });
+      const dot = (id: string) => r.modelo.cargos.find(c => c.id === id)!.personasPorFrente.F1;
+      const unidades = r.modelo.equipos.find(eq => eq.tipo.startsWith("Alzadora"))!.unidades;
+      expect(dot("C16")).toBe(unidades * 3 * recogedoresPorAlzadora);
+      expect(dot("C2")).toBe(paqueteForzado === "P1" ? unidades * 3 : 0);
+      expect(dot("C8")).toBe(0);
+    }
+    const r = base({}, { paqueteForzado: "P1" });
+    expect(r.modelo.cargos.filter(c => ["C16","C2","C8"].includes(c.id)).every(c => c.personasPorFrente.F1 === 0)).toBe(true);
+  });
+  it("impide la cobertura parcial por parámetros y condiciones", () => {
+    expect(() => base({}, { turnoGuardavias: 1 } as never)).toThrow();
+    const r = aplicarCondiciones(entrada(), [{ condicion: "turnoGuardavias", valor: 1, aplicarA: "turno" }]);
+    expect(r.condicionesNoAplicables).toHaveLength(1);
   });
   it("guardavía tercero por jornal paga solo días con caña; propio paga el periodo", () => {
     const { viabilidad, modelo } = base({}, { guardaviasPorFrente: { F1: 3 }, diasOperacion: 30, diasPagados: 30, diasConCaña: 25 });
@@ -217,7 +242,8 @@ describe("estructura mínima del frente y tarifa rentable", () => {
     expect(ter.diasPagados).toBe(25);
     expect(pro.diasPagados).toBe(modelo.periodo.diasPagados);
     expect(pro.diasPagados).toBeGreaterThan(ter.diasPagados);
-    expect(ter.costoPorPersona).toBeCloseTo(g.jornal12h * 25, 0);
+    expect(ter.costoPorPersona).toBeCloseTo(g.jornal * g.turnos * 25, 0);
+    expect(ter.horasCubiertas).toBe(3 * 24 * 25);
     expect(g.forzado).toBe(true);
   });
 });
@@ -247,16 +273,21 @@ describe("idempotencia e isomorfismo del generador", () => {
 });
 
 describe("mejor opción por labor y tarifa justa", () => {
-  it("400 t/día mecanizado 12/24: cuatro labores decididas, cada una con 10 paquetes y la de menor costo elegida", () => {
+  it("400 t/día mecanizado 12/24: tres labores decididas, cada una con 10 paquetes y la de menor costo elegida", () => {
     const { viabilidad } = generarProyecto(entrada({ tarifas: { modo: "rentable" }, detalle: { turno: "12/24" } }));
     const d = viabilidad.estructura.decisiones;
-    expect(d.map(x => x.labor)).toEqual(["Corte mecanico", "Alce", "Cadeneo", "Transporte"]);
+    expect(d.map(x => x.labor)).toEqual(["Corte mecanico", "Cadeneo", "Transporte"]);
     for (const x of d) {
       expect(new Set(x.opciones.map(o => o.paqueteId)).size).toBe(10);
       expect(x.elegida.totalMM).toBe(Math.min(...x.opciones.map(o => o.totalMM)));
       expect(x.tarifaJusta).toBeCloseTo(x.elegida.copT / (1 - 0.08), 6);
     }
-    const alce = d.find(x => x.labor === "Alce")!;
+    expect(d.some(x => x.labor === "Alce")).toBe(false);
+  });
+  it("manual conserva todas las variantes de alce y un único operador por turno", () => {
+    const { viabilidad } = generarProyecto(entrada({ modalidad:"Manual", tarifas:{modo:"rentable"}, detalle:{turno:"12/24"} }));
+    const alce = viabilidad.estructura.decisiones.find(x => x.labor === "Alce")!;
+    expect(alce.opciones.some(o => o.variante.includes("1 recogedor a pie"))).toBe(true);
     expect(alce.opciones.length).toBe(140); // 10 paquetes × (alzador propio: 7 variantes + alzador del tercero: 7)
     expect(alce.opciones.some(o => /sin alzador|0 alzadores/.test(o.variante))).toBe(false);
     const sinRec = alce.escenarioSinRecogedores ?? (alce.elegida.variante.includes("sin recogedores") ? alce.elegida : undefined);

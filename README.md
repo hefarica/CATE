@@ -1,3 +1,17 @@
+# CATE V14 · Planeación y control de cosecha
+
+Esta versión integra la planeación multifrente y los datos de la V14. El servicio web privado se documenta en [saas-v14](saas-v14/README.md). El repositorio comparte el motor y las pruebas entre el cliente portable, la edición con base D1 y el CRM React con MySQL. Las bases son independientes. Los espacios de trabajo, los registros de báscula y los documentos financieros se conservan fuera del repositorio.
+
+## Desarrollo
+
+- El motor vive en `shared/cate`. Para generar el HTML portable y ejecutar las pruebas sin instalar paquetes, consultá [Verificación](VERIFICACION-V14.md).
+- Para el sitio con autenticación y guardado por cuenta, desde `saas-v14` usá Node 24 y ejecutá `npm ci`, `npm test` y `npm run build`. Configurá el identificador del proyecto en el entorno de publicación, nunca credenciales en Git. La prueba de SQL incluye aislamiento de usuarios, concurrencia, reversión y conciliación.
+- El modo React, Express y tRPC original conserva sus instrucciones debajo. La sesión y las variables de esa instalación son independientes del despliegue privado.
+
+## Operación
+
+El menú Nuevo proyecto propone una estructura. Revisá la rentabilidad sobre tarifas pactadas, la cobertura por turno y los recargos antes de adoptar la propuesta. Los ejemplos son simulaciones. El control de ejecución distingue servicio causado, facturación, cartera, recaudo y caja. La fecha contable se corta a las 06:00.
+
 # CATE CRM - Costos de cosecha de caña
 
 React / Express / tRPC / Drizzle starter, adapted from the Sandbox web-db-user template.

@@ -12,7 +12,7 @@ import {
   cateRegistros,
   cateWorkspaces,
 } from "../../drizzle/schema";
-import { analizarControl, evaluarModelo, probarModelo, validarEscenario } from "@shared/cate/engine";
+import { analizarControl, evaluarModelo, probarModelo, validarEscenario, coberturaVialCompleta } from "@shared/cate/engine";
 import { modeloBase } from "@shared/cate/seed";
 import type { ModeloInput } from "@shared/cate/types";
 
@@ -22,7 +22,8 @@ async function db() {
   return d;
 }
 
-const modeloZ = z.record(z.string(), z.unknown());
+const avisoVial = "Los guardavías requieren al menos tres puestos y cobertura de 24 h todos los días operativos. Generá nuevamente el diseño.";
+const modeloZ = z.record(z.string(), z.unknown()).refine(coberturaVialCompleta, { message: avisoVial });
 
 async function ownWorkspace(userId: number, workspaceId: number) {
   const d = await db();
@@ -206,6 +207,7 @@ export const cateRouter = router({
       const e = await d.select().from(cateEscenarios).where(and(eq(cateEscenarios.id, input.id), eq(cateEscenarios.workspaceId, input.workspaceId))).limit(1);
       if (!e[0]) throw new TRPCError({ code: "NOT_FOUND", message: "Escenario no encontrado" });
       if (!e[0].viable) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "No se puede aceptar un escenario inviable: " + ((e[0].motivos as string[]) ?? []).join(" · ") });
+      if (!coberturaVialCompleta(e[0].modelo)) throw new TRPCError({ code: "PRECONDITION_FAILED", message: avisoVial });
       const modelo = e[0].modelo as unknown as ModeloInput;
       const r = evaluarModelo(modelo);
       await d.update(cateWorkspaces).set({ modelo: modelo as any }).where(eq(cateWorkspaces.id, ws.id));
@@ -225,6 +227,7 @@ export const cateRouter = router({
       const d = await db();
       const e = await d.select().from(cateEscenarios).where(and(eq(cateEscenarios.id, input.id), eq(cateEscenarios.workspaceId, input.workspaceId))).limit(1);
       if (!e[0]) throw new TRPCError({ code: "NOT_FOUND", message: "Escenario no encontrado" });
+      if (!coberturaVialCompleta(e[0].modelo)) throw new TRPCError({ code: "PRECONDITION_FAILED", message: avisoVial });
       await d.update(cateWorkspaces).set({ modelo: e[0].modelo as any }).where(eq(cateWorkspaces.id, ws.id));
       return { ok: true };
     }),

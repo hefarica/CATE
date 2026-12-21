@@ -9,6 +9,11 @@ import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer,
 export default function Home() {
   const { modelo, resultado, optimo, equilibrio } = useModelo();
   const p = modelo.periodo;
+  const d = modelo.proyecto13;
+  const franjas = d?.frentes?.some(f => f.turno === '12x24' || f.turno === '12/24');
+  const rutas = d?.frentes?.some(f => f.rutas?.length > 1);
+  const limitado = d?.frentes?.some(f => f.flota?.factible === false);
+  const alcanzan = optimo.paquetesGlobales.filter(g => g.ingreso > 0 && g.margenPct >= p.metaMargen).length;
   const T = resultado.total;
   const cumpleMeta = T.margenPct >= p.metaMargen;
   const margenPorFrente = Math.max(1, ...resultado.frentes.map(f => Math.abs(f.margen)));
@@ -37,6 +42,32 @@ export default function Home() {
         }
       />
 
+      {d && (
+        <section className="rounded-xl border border-emerald-900/20 bg-emerald-50/70 px-5 py-4 text-emerald-950">
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-1">
+            <h2 className="font-semibold">Diseño inicial · meta de {pct(d.entrada?.meta)} sobre ventas</h2>
+            <span className="text-xs font-medium">Propuesta sin aprobar · millones de COP</span>
+          </div>
+          <dl className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+            {[
+              ["Costo del periodo", mm(d.costo, 2)],
+              ["Ingreso de referencia", mm(d.ingreso, 2)],
+              ["Tarifa propuesta · COP/t", cop(d.tarifa, 2)],
+              ["Venta a la propuesta", mm(d.ingresoMeta, 2)],
+              ["Utilidad proyectada", mmS(d.utilidadMeta, 2)],
+            ].map(([label, value]) => (
+              <div key={label}><dt className="text-xs opacity-80">{label}</dt><dd className="mt-1 font-mono text-lg font-semibold">{value}</dd></div>
+            ))}
+          </dl>
+          <p className="mt-3 text-sm">
+            {limitado ? "La capacidad no cubre lo solicitado. Revisá las restricciones antes de cotizar. " : ""}
+            {franjas ? "La rotación 12/24 distribuye dos turnos diarios entre tres grupos. Validá los relevos y descansos. " : ""}
+            {rutas ? "El diseño conserva los ciclos por municipio. El simulador clásico usa kilómetros ponderados por frente. " : ""}
+            La propuesta conserva el cálculo original. El simulador clásico que sigue usa las tarifas de referencia y recalcula la jornada, los jornales y los equipos con sus propias reglas.
+          </p>
+        </section>
+      )}
+      {d && <h2 className="font-semibold">Simulador clásico · escenario independiente</h2>}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <Kpi etiqueta="Caña del periodo" valor={t(T.toneladas)} unidad="t" nota={`${t(modelo.frentes.filter(f => f.activo).reduce((s, f) => s + f.tDia, 0))} t/día × ${p.diasConCaña} días`} />
         <Kpi etiqueta="Ingreso por tarifa" valor={mm(T.ingreso)} unidad="MM" nota={`${cop(T.toneladas ? T.ingreso / T.toneladas : 0)} COP/t`} />
@@ -63,6 +94,11 @@ export default function Home() {
                     <span className={tono(f.margen)}>margen {mm(f.margen)} MM ({pct(f.margenPct)})</span>
                   </div>
                 </div>
+                {f.servicioGuardavias && (
+                  <p className="text-xs text-muted-foreground">
+                    Guardavías por demanda · {t(f.servicioGuardavias.jornales)} jornales · {mm(f.servicioGuardavias.valor, 2)} MM incluidos en mano de obra, fuera de nómina.
+                  </p>
+                )}
                 <div className="mt-1 flex h-2 overflow-hidden rounded bg-muted">
                   <div className="h-full bg-[oklch(0.62_0.10_155)]" style={{ width: `${(f.costo / margenPorFrente) * 100}%` }} />
                   <div className={f.margen >= 0 ? "h-full bg-[oklch(0.66_0.14_60)]" : "h-full bg-[oklch(0.62_0.16_30)]"} style={{ width: `${(Math.abs(f.margen) / margenPorFrente) * 100}%` }} />
@@ -99,7 +135,7 @@ export default function Home() {
               </ResponsiveContainer>
             </div>
             <p className="mt-2 text-xs text-muted-foreground">
-              Mismo paquete aplicado a todos los equipos. Ninguno alcanza la meta de {pct(p.metaMargen)}. Mezcla por equipo:{" "}
+              Al aplicar un solo paquete a toda la flota, {alcanzan} de {optimo.paquetesGlobales.length} alcanzan la meta de {pct(p.metaMargen)}. La mezcla por equipo genera un cambio de{" "}
               <span className={tono(optimo.ahorroMezcla)}>{mmS(optimo.ahorroMezcla)} MM</span> frente al vigente.
             </p>
           </Seccion>

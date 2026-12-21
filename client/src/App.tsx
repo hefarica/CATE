@@ -11,6 +11,8 @@ import { ModeloProvider } from "./contexts/ModeloContext";
 import { ThemeProvider } from "./contexts/ThemeContext";
 
 const Home = lazy(() => import("./pages/cate/Home"));
+const Centro14 = lazy(() => import("./pages/cate/Centro14"));
+const Proyecto13 = lazy(() => import("./pages/cate/Proyecto13"));
 const NuevoProyecto = lazy(() => import("./pages/cate/NuevoProyecto"));
 const ConfigPeriodo = lazy(() => import("./pages/cate/ConfigPeriodo"));
 const ConfigFrentes = lazy(() => import("./pages/cate/ConfigFrentes"));
@@ -36,8 +38,10 @@ function Router() {
     <Shell>
       <Suspense fallback={<div className="py-20 text-center text-sm text-muted-foreground">Cargando módulo…</div>}>
         <Switch>
-          <Route path="/" component={NuevoProyecto} />
-          <Route path="/nuevo" component={NuevoProyecto} />
+          <Route path="/" component={Proyecto13} />
+          <Route path="/nuevo" component={Proyecto13} />
+          <Route path="/clasico" component={NuevoProyecto} />
+          <Route path="/datos" component={Centro14} />
           <Route path="/panel" component={Home} />
           <Route path="/config/periodo" component={ConfigPeriodo} />
           <Route path="/config/frentes" component={ConfigFrentes} />
