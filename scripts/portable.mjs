@@ -60,12 +60,11 @@ editar('CATE-Maestra-V12.xlsx','CATE-Maestra-V14.xlsx');
 // Dos turnos al día para 12/24, con tres grupos. Cada persona descansa según
 // un calendario que se valida por separado antes de aceptar cualquier planta.
 editar('ts=f.turnos, shift=div(24,ts)','ts=f.turnos, grupos=ts===2&&f.rotacion13==="12/24"?3:ts, shift=div(24,ts)');
+editar('function crearTransporte(parametros){return null}', 'function crearTransporte(parametros){return cate13.transporteDiario13(parametros)}');
 editar('const base=j===4?0:u*ts,legal=', 'const base=j===4?0:u*grupos,legal=');
 editar('const base=fix?spots:spots*ts;', 'const base=fix?spots:spots*(guard?ts:grupos);');
 editar('const shifts=guard?base*a.diasJornal:0;', 'const shifts=guard?base*days:0;');
 editar('!a.puestos||!a.diasJornal||a.diasJornal>days||a.jornal<','!a.puestos||!Number.isInteger(a.puestos)||!days||a.jornal<');
-editar('table[j].fixed+=cost;support.push({a,spots,base,count,shifts,cost});',
-  'table[j].fixed+=monthly;table[j].variable+=shifts*a.jornal;support.push({a,spots,base,count,shifts,cost});');
 editar('Guardavías usa jornales por demanda.', 'Guardavías por jornal cubre 24 horas en los días con caña. El cálculo usa dos turnos de 12 horas o tres turnos de 8 horas por puesto. La rotación 12/24 emplea tres grupos para dos turnos diarios.');
 editar("const value=data()[k][i][j],ty=kind(k,j),atts=",`
  if(k==='Apoyos'&&j==='diasJornal')return data()[k][i].base==='Guardavías'?int(data().Periodo[0].dias):'—';
@@ -96,7 +95,7 @@ editar('\ndraw();\n\n</script>',`
 const cate13=(()=>{
  const modulos=Object.create(null);
  ${lote}
- return Object.freeze({xlsx:modulos.excel14,base:modulos.seed.modeloBase,montar13:modulos.panel13.montar13,aLocal13:modulos.puente13.aLocal13,calcular13:modulos.diseno13.calcular13,tablas13:modulos.export13.tablas13});
+ return Object.freeze({xlsx:modulos.excel14,transporteDiario13:modulos.flota13.transporteDiario13,base:modulos.seed.modeloBase,montar13:modulos.panel13.montar13,aLocal13:modulos.puente13.aLocal13,calcular13:modulos.diseno13.calcular13,tablas13:modulos.export13.tablas13});
 })();
 function ajustarJornales13(z) {
  for(const a of z.Apoyos)a.diasJornal=a.base==='Guardavías'?z.Periodo[0].dias:0;

@@ -72,3 +72,20 @@ for(const modo of ['Manual','Mecanizado'])test('Motor integrado, presupuesto, op
  const flujo=out['Flujo de caja'];assert.equal(flujo[2][1],8e6);assert.equal(flujo[6][1],5e6);assert.equal(flujo[9][1],2e6);assert.equal(flujo[10][1],2e6)
  assert.equal(flujo[11][1],3e6+(vuelta.Periodo[0].capital||0)); assert.equal(out['Indicadores de campo'][1][5],9)
 })
+
+test('D1 · al reabrir el proyecto, el cliente desplegable cobra los viajes por fecha y ruta',async()=>{
+ const d=bd(),s=estado()
+ const plan=motor.diseno13.calcular13({meta:.08,t:400,dias:25,pagados:30,modo:'Mecanizado',ingenio:'INCAUCA',municipios:['cauca-miranda']})
+ s.spaces[0].z=motor.puente13.aLocal13(plan,vacio())
+ assert.equal((await api(d,'A',s)).status,200)
+ const vuelta=await (await api(d)).json()
+ const z=vuelta.estado.spaces[0].z
+ const simular=Function('cate13',js.slice(js.indexOf('const packs='),js.indexOf('const SEED='))+'\nreturn simulate')(motor.flota13)
+ const actual=simular(z,z.Frentes[0])
+ assert.equal(actual.viajesDia,12)
+ assert.equal(actual.viajesPeriodo,300)
+ assert.equal(Math.round(actual.cost),525669057)
+ assert.equal(Math.round(actual.cost),Math.round(z.proyecto13.costo))
+ assert.equal(Math.round(actual.profit),Math.round(z.proyecto13.utilidad))
+ assert.deepEqual(await (await api(d)).json(),vuelta)
+})

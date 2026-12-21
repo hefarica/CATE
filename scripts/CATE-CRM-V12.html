@@ -78,23 +78,52 @@ function employer(p,sal){
  const b=Math.max(p.minimo,sal),aux=b<=2*p.minimo?p.auxilio:0;
  return (b*(1+p.salud+p.pension+p.arl+p.caja+p.icbf+p.sena+p.vacaciones+p.dotacion)+(b+aux)*(p.cesantias+p.intereses+p.prima)+aux)*p.pagados/30
 }
+// La edición V14 conecta el motor de rutas compartido al ensamblar el cliente.
+function crearTransporte(parametros){return null}
+function perfilTransporte(z,f){
+ const plan=z.proyecto13,frente=plan?.frentes?.find(a=>a.id===f.id);
+ if(!frente)return f.perfilRuta;
+ // Solo se trasladan las reglas de reparto y los compromisos del diseño.
+ // Las toneladas, los ciclos, las horas y los costos se calculan de nuevo.
+ const cargos=frente.personal.filter(a=>!a.incluido).map(a=>({nombre:a.nombre,id:a.cargoId,externo:a.externo}));
+ const taller=frente.equipos.map(a=>({clase:a.tipo.split(' · ')[0].replace('Tractor cadeneo','Tractor').replace('Vagón cañero','Vagón'),hh:a.paq.horasTecnico}));
+ return {ingenio:plan.ingenio.id+(plan.frentes.length>1?'-'+frente.id:''),km:frente.km,
+   rutas:frente.rutas.map(({nombre,km,tDia})=>({nombre,km,tDia})),vagones:frente.flota.vagonesPorTracto,
+   movilidad:frente.movilidad||0,cargos,taller};
+}
 function simulate(z,f,uniform=0,request=null){
  const p=f.rutaPropia==='Sí'?{...z.Periodo[0],velocidad:f.velocidad,espera:f.espera,carga:f.carga}:z.Periodo[0],fees=z.Ingenios.find(i=>i.id===f.ingenio),r=z.Rutas.find(a=>a.frente===f.id&&a.ingenio===f.ingenio);
  const warn=[],add=s=>{if(!warn.includes(s))warn.push(s)},fr=k=>z[k].filter(e=>e.frente===f.id);
  const eff=p.uso*p.disponibilidad*p.eficiencia, days=p.dias, ts=f.turnos, shift=div(24,ts),h=f.horas, x=f.modo==='Manual'?1:f.modo==='Mixto'?clamp(f.pctManual):0;
  const km=r?.km||0, cycle=div(2*km,p.velocidad)+p.espera, cont=f.ciclo==='Continuo', equip=fr('Equipos').filter(e=>e.unidades>0),gr=kl.map(c=>equip.filter(e=>e.clase===c));
- const trips=div(h*p.uso*p.disponibilidad,cycle),daily=cont?trips:Math.floor(trips), route=km>0&&p.velocidad>0&&cycle>0?sum(gr[3],e=>e.unidades)*daily*p.carga:0,cap=gr.map(arr=>sum(arr,e=>e.unidades*e.tph*h*eff));
+ const trips=div(h*p.uso*p.disponibilidad,cycle),daily=cont?trips:Math.floor(trips+1e-10);
+ const cap=gr.map(arr=>sum(arr,e=>e.unidades*e.tph*h*eff));
+ const camiones=sum(gr[3],e=>e.unidades),vagones=sum(gr[4],e=>e.unidades);
+ const perfil=perfilTransporte(z,f);
+ const mismaRuta=perfil&&perfil.ingenio===f.ingenio&&Math.abs(perfil.km-km)<1e-7;
+ const recorridos=mismaRuta&&perfil.rutas.length?perfil.rutas:[{nombre:f.ingenio,km,tDia:1}];
+ const disponibles=Math.min(camiones,Math.floor(vagones/(perfil?.vagones||1)));
+ const valido=km>0&&p.velocidad>0&&cycle>0&&p.carga>0&&days>0;
+ const motor=valido&&gr[3].length===1&&Number.isSafeInteger(disponibles)&&disponibles>=0
+   ? crearTransporte({recorridos,horasUtiles:h*p.uso*p.disponibilidad,efectivo:gr[3][0].tph*eff,
+     horas:h,velocidad:p.velocidad,cola:p.espera,tViaje:p.carga,continuo:cont}) : null;
+ const route=!valido?0:motor?motor.asignar(disponibles):disponibles*daily*p.carga;
  if(!fees||!r||!km)add('Falta tarifa o distancia');
  if(f.destinoValidado!=='Sí')add('Validar ruta y precios');
  if(![2,3].includes(ts)||!days||!p.pagados||days>p.pagados||h>24||!h||!f.diasSemana||f.diasSemana>7||!p.semana||!p.jornadaMes||!p.minimo||!p.carga||!p.velocidad||p.margen>=1||!p.cobertura||p.cobertura>5||p.uso>1||p.eficiencia>1||p.disponibilidad>1||f.pctManual>1)add('Verificar periodo y límites');
  if(f.modo==='Inactivo')add('Frente inactivo');
  if(gr.some(a=>a.length>1)||!f.id||!f.ingenio||z.Frentes.filter(a=>a.id===f.id).length!==1||z.Ingenios.filter(a=>a.id===f.ingenio).length!==1||fr('Rutas').filter(a=>a.ingenio===f.ingenio).length!==1)add('Revisar claves y duplicados');
- if(x>0&&(!f.corteros||!f.tCortero||!f.destajo))add('Validar cuadrilla y destajo');
+ if(x>0&&(!f.corteros||!f.tCortero||(!f.destajo&&!perfil?.cargos?.some(c=>c.id==='C5'))))add('Validar cuadrilla y destajo');
  if(!f.ha||!f.tch)add('Validar área y TCH');
  const demand=request??f.meta;
  const machine=Math.min(x<1?cap[0]/(1-x):Infinity,x>0?cap[1]/x:Infinity,cap[2],cap[3],cap[4]);
- const limit=f.modo==='Inactivo'?0:Math.min(machine,route,x*f.corteros*f.tCortero?f.corteros*f.tCortero/x:Infinity,f.ha*f.tch?div(f.ha*f.tch,days):Infinity);
- const q=Math.min(limit,demand),t=q*days;
+ const capacidadManual=x&&(perfil||f.corteros*f.tCortero)?f.corteros*f.tCortero/x:Infinity;
+ const limit=f.modo==='Inactivo'?0:Math.min(machine,route,capacidadManual,f.ha*f.tch?div(f.ha*f.tch,days):Infinity);
+ const q=Math.max(0,limit>0&&limit>=demand-1e-7?demand:Math.min(limit,demand)),t=q*days;
+ // Una carga incompleta se despacha ese día. Solo el modo continuo admite fracciones.
+ const despacho=motor?.despachar(q,days);
+ const viajesDia=despacho?.viajesDia??(cont?div(q,p.carga):Math.max(0,Math.ceil(div(q,p.carga)-1e-9)));
+ const viajesPeriodo=viajesDia*days,horasRuta=despacho?.horasPeriodo??viajesDia*cycle*days;
  if(limit+1e-8<demand)add('Capacidad inferior a la meta');
  if(!q)add('Sin volumen viable');
  const i=fees||def('Ingenios'),rates=[x*i.corteManual+(1-x)*i.corteMec,x*i.alce,x*i.cadManual+(1-x)*i.cadMec,i.flete+km*i.fleteKm,0];
@@ -105,7 +134,7 @@ function simulate(z,f,uniform=0,request=null){
  let relief=0,operators=0,spent=0;
  for(const e of equip){
  const j=kl.indexOf(e.clase),idx=Math.min(j,3),n=uniform||num(e.paquete.slice(1)),u=e.unidades,mult=j===0?1-x:j===1?x:1,ton=t*mult,rateH=e.tph*eff;
- const hours=Math.max(div(ton,rateH),j===3&&p.carga?(cont?ton/p.carga:Math.ceil(ton/p.carga-1e-9))*cycle:0);
+ const hours=Math.max(div(ton,rateH),j===3?horasRuta:0);
  const base=j===4?0:u*ts,legal=j===4?0:Math.ceil(div(u*24*f.diasSemana,p.semana)),need=Math.max(base,legal),own=base*(e.opMes||employer(p,e.sueldo)),back=(need-base)*(e.opMes||employer(p,e.sueldo));
  const leave=[2,4,5,8,10].includes(n),outside=[5,6,7,8,9,10].includes(n),bundled=n===5||n===10;
  const ownFixed=e.fijo*u, retained=outside&&(e.soltarActivo!=='Sí'||!e.soporte)?ownFixed:0, vendor=n===10?e.tonelada*ton:[5,6,7,8].includes(n)?e.hora*hours:0;
@@ -125,7 +154,8 @@ function simulate(z,f,uniform=0,request=null){
  }
  if(!fr('Apoyos').length)add('Faltan cargos de apoyo');
  if(!fr('Apoyos').some(a=>a.puestos>0&&(a.base==='Guardavías'||/guardav/i.test(a.cargo))))add('Revisar cobertura vial');
- if(x&&!fr('Apoyos').some(a=>a.base==='Recogedores'))add('Verificar recogedores');
+ if(x&&!fr('Apoyos').some(a=>a.base==='Recogedores'||perfil?.cargos?.some(c=>c.id==='C16'&&c.nombre===a.cargo)))add('Verificar recogedores');
+ let taller=0;
  for(const a of fr('Apoyos')){
  const j=lab.indexOf(a.labor),pick=a.base==='Recogedores',guard=a.base==='Guardavías',fix=a.base==='Fijo';
  const spots=pick?sum(gr[1],e=>e.unidades)*(div(q*x,cap[1])>=.8?3:2):a.puestos;
@@ -135,14 +165,36 @@ function simulate(z,f,uniform=0,request=null){
  const monthly=guard?0:count*(a.porPersona||employer(p,a.salario)),cost=monthly+shifts*a.jornal;
  if(guard&&(!a.puestos||!a.diasJornal||a.diasJornal>days||a.jornal<Math.max(div(p.minimo,30),shift*div(p.minimo,p.jornadaMes))))add('Verificar jornales y cobertura vial');
  if((!guard&&!a.porPersona&&!a.salario)||!a.cargo)add('Falta dato de apoyo');
- table[j].fixed+=cost;support.push({a,spots,base,count,shifts,cost});
+ const cargo=perfil?.cargos?.find(c=>c.nombre===a.cargo);
+ const rubro=guard||cargo?.id==='C16'&&cargo.externo?'variable':'fixed';
+ if(perfil&&j===4){
+   // Distribuir el apoyo general una sola vez, entre las labores activas.
+   if(cargo?.id==='C12')table[0][rubro]+=cost;
+   else if(['C13','C14','C15'].includes(cargo?.id))taller+=cost;
+   else{
+     const activas=x>0?[0,1,2,3]:[0,2,3];
+     for(const k of activas)table[k][rubro]+=cost/activas.length;
+   }
+ }else table[j][rubro]+=cost;
+ support.push({a,spots,base,count,shifts,cost});
  }
+ // La movilidad del taller queda fuera de la nómina y del alquiler por hora.
+ const movilidad=perfil?.movilidad||0;
+ // Respetar la distribución de horas de taller del presupuesto de origen.
+ taller+=movilidad;
+ const hh=sum(perfil?.taller||[],a=>a.hh);
+ if(hh>0){
+   for(const a of perfil.taller){
+     const k=kl.indexOf(a.clase);
+     table[k<0?4:Math.min(k,3)].fixed+=taller*a.hh/hh;
+   }
+ }else table[4].fixed+=taller;
  table.forEach(a=>{a.cost=(a.fixed+a.variable)*(1+p.gg);a.profit=a.income-a.cost});
  const fixed=sum(table,a=>a.fixed)*(1+p.gg),variable=sum(table,a=>a.variable)*(1+p.gg),cost=fixed+variable,profit=income-cost,margin=div(profit,income),contribution=rate-div(variable,t),eq=t&&contribution>0?fixed/contribution/days:null,goal=t&&contribution-p.margen*rate>0?fixed/(contribution-p.margen*rate)/days:null;
  if(!income||margin<p.margen)add('Margen inferior al objetivo');
  if((!f.relevos||f.relevos!=='Sí')&&relief>0)add('Confirmar relevos antes de aprobar');
  if(f.diasSemana*shift>p.semana&&f.relevos!=='Sí')add('Jornada sin rotación validada');
- return {f,t,limit,q,days,route,daily,cycle,km,machine,rate,income,cost,variable,fixed,contribution,profit,eq,goal,margin,table,details,support,warn,operators,relief,spent,cane:t*i.cana,caneCost:t*i.costoCana};
+ return {f,t,limit,q,days,route,daily,cycle,km,viajesDia,viajesPeriodo,horasRuta,rutasDiarias:motor?.rutas||[],movilidad,machine,rate,income,cost,variable,fixed,contribution,profit,eq,goal,margin,table,details,support,warn,operators,relief,spent,cane:t*i.cana,caneCost:t*i.costoCana};
 }
 DEF.Frentes+=' relevos rutaPropia velocidad espera carga'; lists.relevos=['No','Sí']; lists.rutaPropia=['No','Sí'];
 
@@ -180,7 +232,7 @@ function plantilla(data){
  const out={};
  for(const k of Object.keys(DEF)){const names=fields(k);out[k]=[names,...data[k].map(x=>names.map(j=>x[j]??''))]}
  out.Leeme=[['CATE · Maestra 12','Importar en un espacio nuevo'],['Unidades','Precios en COP enteros o decimales. Tasas como fracción, por ejemplo 0,08.'],['Fuente','La maestra de ejemplo proviene de la V12 y el CRM, con parámetros financieros editables. No contiene cotizaciones confirmadas.'],['Periodo','Una sola fila. Los parámetros son editables y deben validarse.'],['Frentes','Un ID por frente. Modo Manual, Mecánico, Mixto o Inactivo. Turnos de 2 o 3.'],['Ingenios','Tarifas por tonelada. El flete combina un fijo por tonelada con COP/t·km.'],['Equipos','Una fila por clase y frente. Paquete P1 a P10. Ver guía para el diccionario.'],['Apoyos','No repitas operadores de máquinas. Base Fijo, Turno, Recogedores o Guardavías.'],['Fechas','AAAA-MM-DD y hora HH:MM como texto. Corte operativo a las 06:00.'],['Indicadores','Resultado corresponde a la simulación local. Se vuelve a calcular al importar. ControlV12 y PaquetesV12 son las fotografías del Excel. CasoF1 es el escenario de la presentación.'],['Ruta','Si rutaPropia es Sí, la velocidad, espera y carga de Frentes reemplazan los parámetros generales para ese frente.']];
- out.Resultado=[['Frente','Ingenio','t/día','t periodo','Venta COP','Costo COP','Resultado COP','Margen','PE t/día','Meta t/día','Estado'],...data.Frentes.map(f=>{const a=simulate(data,f);return [f.id,f.ingenio,a.q,a.t,a.income,a.cost,a.profit,a.margin,a.eq??'Sin base',a.goal??'Sin base',a.warn.join(' · ')||'Apto']})];
+ out.Resultado=[['Frente','Ingenio','t/día','t periodo','Venta COP','Costo COP','Resultado COP','Margen','PE t/día','Meta t/día','Estado','Viajes/día','Viajes periodo','Horas transporte','Movilidad taller COP antes de GG'],...data.Frentes.map(f=>{const a=simulate(data,f);return [f.id,f.ingenio,a.q,a.t,a.income,a.cost,a.profit,a.margin,a.eq??'Sin base',a.goal??'Sin base',a.warn.join(' · ')||'Apto',a.viajesDia,a.viajesPeriodo,a.horasRuta,a.movilidad]})];
  if(data.referencia?.length)out.ControlV12=[['Frente','Ingenio','Pacto t/d','Plan t/d','t periodo','Tarifa COP/t','Venta MM','Operación MM','Reserva MM','Saldo MM','Margen','PE t/d'],...data.referencia];
  if(data.paquetes?.length)out.PaquetesV12=[['Paquete','Alcance','Servicio MM','Activo MM','Nómina MM','Costo MM','Resultado MM','Margen','Diferencia MM','Sin operadores MM','Cobertura','Filtro','COP/t'],...data.paquetes];
  const caso=case0();out.CasoF1=[['Caso 0 · F1','Servicio COP','Activo COP','Nómina COP','Costo COP','Resultado COP','Margen fracción','Diferencia P1 COP'],...caso.lista.map(a=>['P'+a.id,a.servicio,a.maq,a.sal,a.total,a.util,a.util/caso.ingreso,a.util-caso.lista[0].util]),['Referencia independiente de las entradas editables. 1750 t y 85525 COP/t.']];
@@ -206,6 +258,13 @@ function limpiar(z){
  }
  return obj
  })
+ }
+ for(const [i,f] of out.Frentes.entries()){
+ const p=z.Frentes[i].perfilRuta;
+ if(p&&Array.isArray(p.rutas)&&p.rutas.length&&p.rutas.every(r=>r&&Number.isFinite(r.km)&&r.km>0&&Number.isFinite(r.tDia)&&r.tDia>0)
+   &&Array.isArray(p.cargos)&&p.cargos.every(c=>c&&typeof c.nombre==='string')
+   &&Array.isArray(p.taller)&&p.taller.every(c=>c&&Number.isFinite(c.hh)&&c.hh>=0)
+   &&Number.isFinite(p.km)&&Number.isInteger(p.vagones)&&p.vagones>0&&Number.isFinite(p.movilidad)&&p.movilidad>=0)f.perfilRuta=p;
  }
  if(out.Periodo.length!==1)throw Error('La maestra requiere una fila en Periodo');
  if(Array.isArray(z.referencia))out.referencia=z.referencia.map(r=>r.map(x=>typeof x==='number'?x:String(x)));
@@ -416,13 +475,31 @@ function summary(){
  let out='<h2>Simulación local · presupuesto editable</h2>'+kpi([['Caña del periodo',int(t,1)+' t','Meta '+int(goal,1)+' t'],['Venta · MM',mm(v),'Servicio sin caña'],['Costo · MM',mm(g),'Incluye reserva y GG'],['Resultado · MM',mm(m),v?pct(m/v):'Sin ingreso',tone(m)]]);
  out+=button('go:10','Ver caso de la presentación · P1 a P10')+bar(div(t,goal))+'<div class="info">Cobertura de volumen &nbsp; '+pct(div(t,goal))+'</div><h2>Frentes activos</h2>'+table(['Frente','Destino','Meta t/d','Ruta t/d','Proyección t/d','PE t/d¹','Venta MM','Costo MM','Resultado MM','Margen','Control'],a.map(i=>[button('sim:'+data().Frentes.indexOf(i.f),esc(i.f.id)),esc(i.f.ingenio),int(i.f.meta,1),int(i.route,1),int(i.q,1),int(i.eq,1),mm(i.income),mm(i.cost),tag(i.profit),i.income?pct(i.margin):'—',i.warn.length?'<span class="neg">'+i.warn.length+' alertas</span>':'Apto']));
  if(!a.length)return out+note('Iniciá agregando un ingenio y un frente activo. '+button('go:2','Configurar'));
+ const prev=data().proyecto13;
+ if(prev?.frentes?.length){
+   const filas=a.map(i=>{
+     const d=prev.frentes.find(x=>x.id===i.f.id);
+     const dif=d?Math.round(i.cost)-Math.round(d.costo):null;
+     return [esc(i.f.id),int(i.viajesDia,i.f.ciclo==='Continuo'?2:0),int(i.days),int(i.viajesPeriodo,i.f.ciclo==='Continuo'?2:0),
+       int(i.horasRuta,2),d?money(d.costo):'—',money(i.cost),dif===null?'Sin diseño':dif===0?'<span class="pos">$0</span>':money(dif)];
+   });
+   out+='<h2>Conciliación por frente</h2>'+table(['Frente','Viajes/día','Días con caña','Viajes del periodo','Horas de transporte','Diseño COP','Simulación COP','Diferencia COP'],filas);
+   out+='<p class="info">Cada ruta se calcula por día. La diferencia compara el presupuesto editable con el diseño guardado, en pesos redondeados. Incluye los cambios que hagás en la configuración.</p>';
+ }
  out+='<p class="info">¹ El equilibrio es teórico con los mismos fijos y costos por tonelada. Recalculá equipos y personal antes de subir la meta.</p>';
  const cash=balances(data());
  out+='<h2>Ejecución del espacio</h2>'+kpi([['Devengado',mm(cash.earned),'Por entrada de caña'],['Por facturar',mm(cash.openBill),'Neto del periodo'],['Cartera',mm(cash.ar),'Incluye saldo inicial'],['Caja final',mm(cash.cash),'Después de pagos',tone(cash.cash)]]);
  if(data().referencia?.length)out='<h2>Control V12 · fotografía de Excel</h2>'+note('Valores guardados en el libro al importar. La simulación local independiente recalcula personal y contratación con los supuestos de la guía. La página Comparativo F1 reproduce la presentación y muestra los paquetes importados.')+table(['Frente','Ingenio','Meta t/d','Plan t/d','Toneladas','COP/t','Venta MM','Operación MM','Reserva MM','Saldo MM','Margen','PE t/d'],data().referencia.map(r=>r.map((v,i)=>typeof v==='number'?i===10?pct(v):int(v,2):esc(v))))+out;
  return out
 }
-const basex=z=>Object.fromEntries(config.map(k=>[k,clone(z[k])]));
+function basex(z){
+ const copia=Object.fromEntries(config.map(k=>[k,clone(z[k])]));
+ for(const f of copia.Frentes){
+   const perfil=perfilTransporte(z,f);
+   if(perfil)f.perfilRuta=perfil;
+ }
+ return copia;
+}
 function optimized(z,f){
  const rows=packs.slice(1).map((_,i)=>simulate(z,f,i+1));
  const alternate=basex(z),selected=alternate.Equipos.filter(e=>e.frente===f.id&&e.unidades>0);
@@ -443,6 +520,8 @@ function sim(){
  s+=note(a.warn.length?'<b>Propuesta bloqueada</b> · '+a.warn.map(esc).join(' · '):'La configuración actual supera los filtros del presupuesto.',a.warn.length?'warn':'ok');
  s+='<div class="row">'+button('adopt','Aceptar presupuesto','main',a.warn.length>0)+button('save','Guardar escenario')+button('restore','Restaurar aprobado','',!approved())+'</div>';
  s+='<h2>Destino y capacidad</h2>'+table(['Ingenio','Km ida','Ciclo h','Viajes / mula día','Ruta t/d','Equipos t/d','Plan t/d','COP/t','Margen'],data().Rutas.filter(r=>r.frente===f.id).map(r=>{const b=simulate(data(),{...f,ingenio:r.ingenio});return [esc(r.ingenio),int(b.km,1),int(b.cycle,2),int(b.daily,2),int(b.route,1),int(b.machine,1),int(b.q,1),money(b.rate),b.income?pct(b.margin):'—']}));
+ if(a.rutasDiarias.length)s+='<h2>Despachos por jornada</h2>'+table(['Recorrido','t/día','Km ida','Ciclo h','Tractomulas','Viajes/día','Viajes del periodo','Horas del periodo'],a.rutasDiarias.map(r=>[esc(r.nombre),int(r.tServidas,2),int(r.km,2),int(r.ciclo,2),int(r.tractos),int(r.viajes,f.ciclo==='Continuo'?2:0),int(r.viajes*a.days,f.ciclo==='Continuo'?2:0),int(r.horasMes,2)]));
+ if(a.movilidad)s+=note('Movilidad del taller distribuida por horas técnicas · '+money(a.movilidad)+' antes de gastos generales.');
  s+='<h2>Paquetes · presupuesto en MM COP</h2><p>Comparación a igual demanda y destino. El costo externo incluye el servicio adquirido. Las obligaciones propias continúan hasta documentar su liberación.</p>';
  s+=table(['Paquete','Cobertura','Operador propio','Op. por hora','Nómina retenida','Activo retenido','Alq. o t¹','Costo total','Resultado','Margen','Control',''],rows.map((r,j)=>{const acc=k=>mm(sum(r.details,d=>d[k]));return ['P'+(j+1)+' · '+packs[j+1],cover[j+1]+'/5',acc('staff'),acc('hired'),acc('reserve'),acc('retained'),acc('vendor'),mm(r.cost),tag(r.profit),r.income?pct(r.margin):'—','<span title="'+esc(r.warn.join(' · '))+'">'+(r.warn.length?r.warn.length+' alertas':'Apto')+'</span>',button('try:'+(j+1),'Simular')]}),best?.j);
  s+='<p class="info">¹ P5 y P10 incluyen el operador en la tarifa externa. P4 y P8 presentan el operador por hora. En P9, el canon mensual se incluye en el costo total.</p>';

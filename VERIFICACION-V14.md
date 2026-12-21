@@ -26,3 +26,15 @@ El directorio scripts/fuente guarda el motor de referencia y su generador de esc
 ## Aplicación React y servidor
 
 La página /datos está registrada en el menú. Mantiene las consultas de tRPC limitadas al espacio seleccionado. El HTML funciona sin servidor. Para el despliegue web, usá el entorno de desarrollo documentado en el proyecto original, con las dependencias del archivo de bloqueo. Validá la compilación completa, las credenciales, los permisos y el acceso a MySQL en ese entorno. Esos servicios privados no se incluyen en las fuentes adjuntas y no se probaron en producción.
+
+## Conciliación de viajes por frente
+
+El diseño y el simulador editable usan el mismo despacho diario en `shared/cate/flota13.ts`. Primero asignan tractomulas habilitadas por los vagones a cada recorrido. Limitan las toneladas por capacidad, cierre de ciclos y oferta. Cuentan la última carga parcial de cada ruta en esa jornada antes de multiplicar por los días con caña. La opción explícita de ciclo continuo conserva el cálculo fraccional por jornada.
+
+En Resumen, **Conciliación por frente** muestra viajes diarios, días, viajes del periodo, horas de la flota y diferencia entre los dos costos redondeados a pesos. En Paquetes y meta, **Despachos por jornada** separa los recorridos. Cambiar la distancia ponderada en el simulador reemplaza el reparto municipal por una ruta editada. Una diferencia puede ser intencional tras modificar la configuración.
+
+Con el mismo diseño, los apoyos generales se distribuyen entre las labores activas. La movilidad del taller es un compromiso fijo del frente. Se distribuye con el personal de taller conforme a las horas técnicas del plan de origen. El costo se suma una vez antes de gastos generales. Para redimensionar el taller con otra mezcla de contratación, regenerá el diseño con los nuevos paquetes. Las aprobaciones anteriores y los registros ejecutados se conservan.
+
+- Miranda a INCAUCA, 400 t/día, 35 t por viaje y 25 días. Deben resultar 12 viajes diarios y 300 en el periodo. La referencia mecanizada del modelo cuesta 525.669.057 COP redondeados.
+- La prueba de 300 t/día repartidas entre dos municipios exige 7 viajes para 225 t y 3 para 75 t, a ciclos diferentes. Cada retorno con cupo libre pertenece al recorrido de origen.
+- En la raíz, `node --test tests/portable14.mjs` ejecuta la comparación P1–P10, múltiples frentes, varios municipios, días operativos, límites de flota y una edición de tarifa. En `saas-v14`, `npm test` también comprueba la conciliación tras escritura y relectura con el adaptador SQL en memoria.
