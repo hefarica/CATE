@@ -45,6 +45,10 @@ export function matriz14(plan:any){
    for(const z of corte?.tipos??[])cm(key,f.id,corte.fuente,z.nombre,z.porcentaje,z.tarifa,z.aporte,corte.dias,q.entrada.pagados-corte.dias,z.toneladasDia,z.costoDia,z.toneladas,z.costo);
    for(const l of f.labores)lf(key,f.id,l.labor,l.activa,l.activa?f.toneladas:0,l.personal,l.equipo,l.taller,l.gg,l.fijo,l.variable,l.costo,l.costoT,l.referencia,l.propuesta,l.brecha,l.ingreso,l.utilidad,l.utilidadMeta,pct(ratio(l.utilidad,l.ingreso)),l.servicio??0);
    for(const p of f.personal){
+    if(p.porDemanda){
+     pp(key,f.id,p.cargoId,p.nombre,lab(p),'Jornal por demanda',p.esquema,p.puestos,p.turnos,p.hTurno,null,p.activosDia,null,null,null,p.activosDia,null,null,p.jornales,p.jornal,p.baseServicio,...Array(9).fill(null),p.costoPropio,p.costo,'Servicio por turno',p.fuenteServicio,null,null,null,null);
+     continue;
+    }
     const d=p.detalle||{};
     const paq=p.incluido?f.equipos.find((x:any)=>ops13[x.tipo]===p.cargoId)?.paq:null;
     const importe=p.costo+(p.externo&&paq?paq.operador+paq.detalleAdministracion.operador:0);

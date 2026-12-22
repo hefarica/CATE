@@ -51,8 +51,11 @@ const explicacion:Record<string,string>={
  'Sábana de personal':'Una plaza por fila. Identificá a las personas en Plazas. El total suma nómina, servicios y nómina retenida. Los operadores integrales permanecen en el costo del equipo. Las horas se distribuyen entre las plazas del cargo.',
  'Resumen de personal':'El personal cubierto por paquete se cuenta una sola vez. Los corteros externos son puestos diarios equivalentes. La diferencia contra el costo total de cada frente debe ser cero.',
  'Vínculos de apoyo':'Compara costos por cargo en el mismo turno. Una cotización incompleta se incluye solo como estimación.',
- 'Jornales por franja':'Liquidación estimada por turno. El promedio combina ordinario y festivo según el peso configurado. Los turnos de 12 h son escenarios de revisión.',
- 'Plazas':'Identificadores de planeación, no empleados confirmados. Se distribuye el importe de cada cargo entre sus plazas, incluyendo reservas y relevos.',
+ 'Jornales por franja':'Guía para cotizar por horario. Un precio único se aplica completo sin adicionar horas extras ni recargos.',
+ 'Jornales por demanda':'Cada puesto por franja y día activo requiere un jornal. La persona puede variar. El costo incorpora el precio aplicado una vez.',
+ 'Control de jornales':'Conciliación de coberturas con la sábana. El costo de servicio en días inactivos y la diferencia deben ser cero.',
+ 'Precios documentados':'Importes de pagos comparables. En Turnos podés agregar la cantidad y el total pagado por servicio. Las ofertas vigentes tienen prioridad.',
+ 'Plazas':'Asigná nombres a las plazas estables. Los servicios por demanda se identifican por puesto y horario. El proveedor puede rotar el personal.',
  'Cotizaciones':'Actualizá el proveedor y el precio de P5 a P10. Podés ingresar el básico mensual por operador si el paquete lo incluye. Usá 0 para volver al cargo. El valor se aplica por frente, tipo de equipo y paquete. Las alternativas propias se editan en los parámetros del proyecto.',
  'Pruebas de cierre':'Se verifica el cierre al centavo de equipos, personal, costos, ingresos, fijos y variables. También se revisan los turnos de alzadores y guardavías. Cuadrar cifras no acredita la viabilidad operativa.',
  'Conciliación CRM':'Δ utilidad = Δ ingreso − Δ personal neto de liberaciones − Δ equipos − Δ materiales − Δ GG. La última columna debe dar cero.',
@@ -154,7 +157,7 @@ export function montar14(host:HTMLElement,plan:any,api:any={}){
  function campo(r:any[],col:number){
   if(grupo!=='Personal y equipos')return;
   let id=r[1],sect='',key='',tipo='text';
-  if(hoja==='Plazas'&&[9,10].includes(col)){sect='plazas';key=col===9?'documento':'nombre';}
+  if(hoja==='Plazas'&&r[6]!=='Por demanda'&&[9,10].includes(col)){sect='plazas';key=col===9?'documento':'nombre';}
   if(hoja==='Unidades'&&[5,6].includes(col)){sect='unidades';key=col===5?'serie':'tercero';}
   if(hoja==='Datos de campo'&&[4,5].includes(col)){sect='campo';id=r.slice(0,3).join(' · ');key=col===4?'valor':'soporte';tipo=col===4?'number':'text';}
   if(hoja==='Pedidos y mantenimiento'&&[13,14].includes(col)){sect='equipos';id=r.slice(0,2).join(' · ');key=col===13?'stock':'transito';tipo='number';}

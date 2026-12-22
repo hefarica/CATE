@@ -40,7 +40,7 @@ function modulo(nombre) {
 }
 // Congelar las claves de la sábana. Los valores de las celdas siguen siendo
 // numéricos a precisión completa. El formato muestra pesos con dos decimales.
-editar('const widths=[];let data=',`const staff=['Sábana de personal','Resumen de personal','Vínculos de apoyo','Jornales por franja','Detalle de planta','Operadores integrales','Detalle dentro del paquete','Del salario al jornal','Criterios de nómina','Personal del escenario'].includes(name);
+editar('const widths=[];let data=',`const staff=['Sábana de personal','Resumen de personal','Vínculos de apoyo','Jornales por franja','Detalle de planta','Operadores integrales','Detalle dentro del paquete','Del salario al jornal','Criterios de nómina','Jornales por demanda','Control de jornales','Precios documentados','Personal del escenario'].includes(name);
    const widths=[];let data=`);
 editar('(j===0?1:0)',"(j===0?1:staff&&t==='n'&&(/COP|^Tarifa$|^% |medias?|Margen|promedio|^HE medias/i.test(rows[0][k])||!Number.isInteger(v))?2:0)");
 editar('<cellXfs count="2">','<cellXfs count="3">');

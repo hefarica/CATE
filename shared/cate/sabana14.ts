@@ -40,23 +40,26 @@ export function personal14(f:any,extra:any={}){
   const cantidad=esTon?f.toneladas:servicio?p.jornales:cobro?equipo.horasMes:inc?null:n*pagados/30;
   const detalle=(k:string)=>externo?0:(p.detalle[k]??p.desgloseHoras?.[k]??0)/n;
   for(let i=0;i<n;i++){
-   const plaza=f.id+'-'+key+'-'+String(i+1).padStart(3,'0'),persona=extra.plazas?.[plaza]||{};
+   const fr=p.porDemanda?p.porTurno[Math.floor(i/p.puestos)]:null;
+   const plaza=f.id+'-'+key+'-'+(fr?'J'+fr.id+'-':'')+String(fr?i%p.puestos+1:i+1).padStart(3,'0');
+   const persona=fr?{}:extra.plazas?.[plaza]||{};
+   const valor=fr?fr.valor*dias:costo/n;
    const grupo=i<p.base?Math.floor(i/p.puestos)+1:null,puesto=i<p.base?i%p.puestos+1:null;
    const ref=puesto&&equipo?f.id+'-'+equipo.tipo+'-'+String(puesto).padStart(2,'0'):'';
    const activo=extra.unidades?.[ref]||{};
    lineas.push({frente:f.id,plaza,nombre:persona.nombre||'',documento:persona.documento||'',
     key,cargo:p.nombre,labor,tipo,cuenta,paquete,equipo:equipo?.tipo||'',ref,serie:activo.serie||'',
-    proveedor:externo?prov||activo.tercero||'':'',bloque,puesto,grupo,cobertura:grupo?'Base':i<p.base+p.reserva?'Reserva':'Relevo',
-    salario:incOp?.salario??base,hora:esTon?null:(incOp?.hora??p.horaBase),tarifa,unidad,origen,
-    fuenteBasico:incOp?.origen||(!externo?'Planta':esTon?'Por tonelada':'Estimación por cargo'),
+    proveedor:externo?prov||activo.tercero||'':'',bloque:fr?fr.turno:bloque,puesto,grupo:fr?null:grupo,cobertura:fr?'Por demanda':grupo?'Base':i<p.base+p.reserva?'Reserva':'Relevo',
+    salario:fr?p.baseServicio:incOp?.salario??base,hora:esTon?null:fr?p.baseServicio/p.horasMes:(incOp?.hora??p.horaBase),tarifa:fr?fr.valor:tarifa,unidad,origen:fr?fr.origen:origen,
+    fuenteBasico:fr?p.fuenteBase:incOp?.origen||(!externo?'Planta':esTon?'Por tonelada':'Estimación por cargo'),
     costoIncluido:incOp?.costoPersona??null,brutoIncluido:incOp?incOp.bruto/n:null,cantidad:cantidad===null?null:cantidad/n,
-    jornales:esTon?null:p.jornales/n,horas:esTon?null:p.horasCubiertas/n,he:esTon?null:(incOp?.extras??p.extraHorasPlan)/n,
+    jornales:esTon?null:p.jornales/n,horas:esTon?null:p.horasCubiertas/n,he:esTon||fr?null:(incOp?.extras??p.extraHorasPlan)/n,
     basico:detalle('basico'),auxilio:detalle('auxilio'),nocturno:detalle('nocturno'),festivo:detalle('festivo'),
     extraDia:detalle('extraDia'),extraNoche:detalle('extraNoche'),horasED:detalle('horasED'),horasEN:detalle('horasEN'),
     hNocturnasOrd:detalle('hNocturnasOrd'),hFestivas:detalle('hFestivas'),
     extras:detalle('extras'),aportes:detalle('aportes'),prestaciones:detalle('prestaciones'),vacaciones:detalle('vacaciones'),dotacion:detalle('dotacion'),
-    propia:externo?0:costo/n,contrato:externo?(costo-ret)/n:0,retenido:ret/n,total:costo/n,refPropio:esTon?null:p.costoPropio/n,
-    nota:inc?'Operador cubierto. El costo laboral calculado es informativo y ya está dentro del paquete.':esTon?'Puesto diario equivalente. Se paga la producción.':
+    propia:externo?0:costo/n,contrato:externo?valor-ret/n:0,retenido:ret/n,total:valor,refPropio:esTon||fr?null:p.costoPropio/n,
+    nota:fr?'Puesto por franja, puede cambiar la persona. '+(fr.soporte?'Soporte '+fr.soporte:'Se valoran los días activos.'):inc?'Operador cubierto. El costo laboral calculado es informativo y ya está dentro del paquete.':esTon?'Puesto diario equivalente. Se paga la producción.':
       externo?'Importe asignado al servicio. El proveedor liquida su nómina.':'Salario y cargas de planta. Promedio del cargo con relevos.'});
   }
  }
@@ -76,8 +79,8 @@ export function personal14(f:any,extra:any={}){
 
 export function configuracion14(e:any,id:string){
  const v=e.frentes?.[id]||{};
- const d={...e,...v,salarios:{...e.salarios,...v.salarios},margenJornal:{...e.margenJornal,...v.margenJornal},preciosJornal:{} as any};
- for(const k of ['C3','C16'])d.preciosJornal[k]={...e.preciosJornal?.[k],...v.preciosJornal?.[k]};
+ const d={...e,...v,frenteJornal:id,salarios:{...e.salarios,...v.salarios},margenJornal:{...e.margenJornal,...v.margenJornal},preciosJornal:{} as any};
+ for(const k of ['C1','C3','C16'])d.preciosJornal[k]={...e.preciosJornal?.[k],...v.preciosJornal?.[k]};
  return d;
 }
 export function sabana14(plan:any,extra:any={},escenario='Plan actual'){
@@ -95,12 +98,16 @@ export function sabana14(plan:any,extra:any={},escenario='Plan actual'){
  const integrales=hoja('Operadores integrales','Frente|Equipo|Paquete|Cargo|Proveedor|Plazas|Básico por persona COP/mes|Fuente del básico|Bruto por persona COP|Costo por persona COP|Costo operadores COP|Importe del paquete COP|Disponible para otros rubros COP|% de la tarifa en operadores|Unidad|Precio del paquete COP|Parte laboral por unidad COP|Resto por unidad COP|Tipo de precio|Control|Escenario|h máquina|h de cobertura|% tiempo de máquina|Nómina si se comparte COP|Saldo si se comparte COP');
  const incPlaza=hoja('Detalle dentro del paquete','Frente|Plaza|Cargo|Equipo|Paquete|Proveedor|Fuente del básico|Salario mensual COP|Hora base COP|Básico del periodo COP|Recargo noche COP|Extras día COP|Extras noche COP|Festivos COP|Bruto COP|Auxilio COP|Aportes COP|Prestaciones COP|Vacaciones COP|Dotación COP|Costo dentro de tarifa COP|Control COP|Escenario');
  const apoyos=hoja('Vínculos de apoyo','Frente|Cargo|Vínculo elegido|Proveedor|Puestos por turno|Turnos día|Días con caña|Jornales|Tarifa media COP|Fuente|Costo externo COP|Costo propio COP|Ahorro al tercerizar COP|Costo elegido COP|Escenario');
- const precios=hoja('Jornales por franja','Frente|Cargo|Turno|Base mensual COP|Hora base COP|Día civil|Ordinarias día h|Ordinarias noche h|HE día h|HE noche h|Festivas h|Base ordinaria COP|Noche COP|HE día COP|HE noche COP|Festivo COP|Devengado COP|Auxilio COP|Aportes COP|Prestaciones COP|Vacaciones COP|Dotación COP|Costo guía COP|Margen tercero %|Sugerido COP|Oferta COP|Promedio turno COP|Turnos del periodo|Servicio periodo COP|Escenario');
+ const precios=hoja('Jornales por franja','Frente|Cargo|Turno|Base mensual COP|Hora base COP|Día civil|Ordinarias día h|Ordinarias noche h|HE día h|HE noche h|Festivas h|Base ordinaria COP|Noche COP|HE día COP|HE noche COP|Festivo COP|Devengado COP|Auxilio COP|Aportes COP|Prestaciones COP|Vacaciones COP|Dotación COP|Costo guía COP|Margen tercero %|Sugerido COP|Precio externo COP|Promedio turno COP|Turnos del periodo|Servicio periodo COP|Escenario');
  const nom=hoja('Detalle de planta','Frente|Plaza|Nombre|Cargo|Base del periodo COP|h noche ordinaria|Recargo noche COP|h HE día|HE día COP|h HE noche|HE noche COP|h descanso o festivo|Recargo festivo COP|Devengado COP|Auxilio COP|Salud COP|Pensión COP|ARL COP|Caja COP|ICBF COP|SENA COP|Cesantías COP|Intereses COP|Prima COP|Vacaciones COP|Dotación COP|Costo empleador COP|Control COP|Escenario');
- const diario=hoja('Del salario al jornal','Frente|Cargo|Franja|Básico mes COP|Día salarial COP|Divisor mes h|Ord. día COP/h|Ord. noche COP/h|Extra día COP/h|Extra noche COP/h|Ord. día festivo COP/h|Ord. noche festivo COP/h|Extra día festivo COP/h|Extra noche festivo COP/h|Horas ordinarias|Horas extra|Bruto hábil COP|Bruto festivo desde 00 h COP|Bruto todo festivo COP|Cargas hábil COP|Costo empresa hábil COP|Adicional proveedor %|Sugerido hábil COP|Oferta hábil COP|Oferta festiva COP|Precio ponderado COP|Días activos|1 puesto en la franja COP|Esquema del frente|Límite diario de extras|Escenario');
+ const diario=hoja('Del salario al jornal','Frente|Cargo|Franja|Básico mes COP|Día salarial COP|Divisor mes h|Ord. día COP/h|Ord. noche COP/h|Extra día COP/h|Extra noche COP/h|Ord. día festivo COP/h|Ord. noche festivo COP/h|Extra día festivo COP/h|Extra noche festivo COP/h|Horas ordinarias|Horas extra|Bruto hábil COP|Bruto festivo desde 00 h COP|Bruto todo festivo COP|Cargas hábil COP|Costo empresa hábil COP|Adicional proveedor %|Sugerido hábil COP|Precio externo hábil COP|Precio externo festivo COP|Precio ponderado COP|Días activos|1 puesto en la franja COP|Esquema del frente|Límite diario de extras|Escenario');
+ const porTurno=hoja('Jornales por demanda','Frente|Cargo|Proveedor|Franja|Horas por jornal|Puestos simultáneos|Días activos|Jornales periodo|Horas cubiertas|COP por jornal|Costo día activo COP|Costo periodo COP|Días sin actividad|Costo inactivo COP|Origen del precio|Soporte|Básico de comparación COP|Fuente de la base|Escenario');
+ const pagos=hoja('Precios documentados','Frente|Cargo|Franja|Concepto o documento|Cantidad pagada|Valor pagado COP|COP por jornal|Escenario');
+ const conciliacion=hoja('Control de jornales','Frente|Servicio|Puestos por turno|Turnos por día|Jornales día|Días activos|Jornales totales|Cobertura por día h|Costo periodo COP|Costo en sábana COP|Control COP|Días inactivos|Importe inactivo COP|Escenario');
  const reglas=hoja('Criterios de nómina','Escenario|Parámetro|Valor|Unidad y alcance');
  const d=plan.entrada.dias,per=plan.per;
  const nota=(k:string,v:any,txt:string)=>reglas(escenario,k,v,txt);
+ for(const x of plan.entrada.soportesJornal||[])pagos(x.frente,CARGOS_BASE.find(c=>c.id===x.cargo)?.nombre,x.franja,x.soporte,x.cantidad,x.importe,x.importe/x.cantidad,escenario);
  nota('Proyecto',plan.entrada.nombre,'Presupuesto de personal antes de gastos generales');
  nota('Destino',plan.ingenio.nombre,plan.entrada.municipios.join(', '));
  nota('Escenario',plan.entrada.t,'t por día solicitadas. Cada escenario se analiza por separado.');
@@ -113,12 +120,18 @@ export function sabana14(plan:any,extra:any={},escenario='Plan actual'){
  nota('Extra nocturna',100*per.horaExtraNocturna,'% adicional. No se acumula el recargo nocturno ordinario.');
  nota('Descanso o festivo',100*per.dominicalFestivo,'% por hora civil sin duplicar coincidencias');
  nota('Peso proyectado',100*per.pctDominicalFestivo,'% de horas de descanso y festivos. Ajustar contra el calendario real.');
- nota('Turno de 12 h','Solo simulación','Con 7 u 8 h ordinarias, las 5 o 4 extras exceden el límite general de 2 h al día. Verificar también 12 h semanales.');
+ nota('Cobertura de 12 h','Presupuesto de servicio','Una franja cubierta puede involucrar relevos. En la programación individual se revisan por separado jornada y horas extra.');
  nota('Día salarial','Básico / 30','Cálculo del valor diario, no implica 30 días de trabajo. La hora base excluye el auxilio.');
  nota('Jornada de apoyo','42 h en seis días = 7 h','Se usa el pacto configurado para cada jornada. Las cifras de cada franja son alternativas, sumar solo las activas.');
  nota('Apoyos por turno','Costo del proveedor','El adicional se aplica solo si se indica. No se suma una segunda vez sobre el precio ofertado.');
  nota('Jornal por servicio','Estimación','Se pondera por turnos activos. La oferta del proveedor prevalece si se ingresa.');
- nota('Asignación','Costo medio','La sábana incluye las reservas y los relevos. La cuadrilla por t se expresa en puestos diarios.');
+ nota('Cobertura por demanda','Un jornal por puesto y franja','La persona puede cambiar cada día. No se presupuestan relevos, recargos ni nómina por fuera del precio integral del servicio. Los días sin actividad cuestan cero por este rubro.');
+ nota('Precios de servicio','Orden de aplicación','Oferta por horario, oferta única, importe histórico por jornal, estimación salarial. El histórico se pondera por cantidad para el mismo cargo, tramo horario y ámbito.');
+ if(plan.frentes.some((x:any)=>configuracion14(plan.entrada,x.id).baseJornal==='Transporte')){
+  nota('Modelo de Transporte 2026','ESCENARIO BASE · F72 y F73','Básico de guardavías y ayudantes de cosecha de 2.000.000 COP. El componente mixto E72:E73 y el costo empresa G72:G73 no se acumulan sobre recargos calculados.');
+  nota('Referencia de recogedores','Maestro CATE · 02_PERSONAL_COSTOS · F19','Homologación con ayudante de cosecha, pendiente de confirmar en oferta. Un básico ingresado prevalece.');
+ }
+ nota('Asignación','Costo medio','La planta incluye reservas y relevos. La cuadrilla por t se expresa en puestos diarios y el apoyo por demanda en puestos por turno.');
  nota('Incluidos','Sin doble cobro','El precio del paquete se informa como referencia. La nómina retenida se muestra aparte.');
  nota('Básico de tercero','Informado o estimado','Se toma el básico mensual que se ingresa para el paquete. Si falta se usa el del cargo. Las cargas y el reparto por plaza se proyectan con las reglas del frente.');
  nota('Dedicación','Dos supuestos alternativos','La base supone operadores dedicados. Si el proveedor los comparte, la comparación distribuye ese costo según horas de máquina sobre horas cubiertas, hasta 100 %. El salario no cambia.');
@@ -152,13 +165,24 @@ export function sabana14(plan:any,extra:any={},escenario='Plan actual'){
    if(Math.abs(delta)>.005)throw Error('Validá el desglose de nómina de '+r.plaza);
    nom(f.id,r.plaza,r.nombre,r.cargo,r.basico,r.hNocturnasOrd,r.nocturno,r.horasED,r.extraDia,r.horasEN,r.extraNoche,r.hFestivas,r.festivo,dev,r.auxilio,...ss,...ps,r.vacaciones,r.dotacion,r.total,Math.round(delta*100)/100,escenario);
   }
-  for(const p of f.personal.filter((x:any)=>x.cargoId==='C3'||x.cargoId==='C16')){
-   apoyos(f.id,p.nombre,p.externo?'Tercero':'Propio',p.proveedor,p.puestos,p.turnos,d,p.jornales,p.jornal,p.jornalCotizado?'Cotizado':'Estimado o parcial',p.costoTercero,p.costoPropio,p.ahorroTercero,p.costo,escenario);
+  for(const p of f.personal.filter((x:any)=>x.porDemanda)){
+   let total=0;
+   for(const fr of p.porTurno){
+    const cant=p.puestos*d;
+    porTurno(f.id,p.nombre,p.proveedor||'',fr.turno,p.hTurno,p.puestos,d,cant,cant*p.hTurno,fr.valor,fr.valor*p.puestos,fr.costo,p.diasSinLabor,0,fr.origen,fr.soporte,p.baseServicio,p.fuenteBase,escenario);
+    total+=fr.costo;
+   }
+   const fichas=a.lineas.filter(r=>r.key===p.cargoId),asignado=fichas.reduce((s,r)=>s+r.total,0);
+   if(Math.abs(asignado-total)>.005||Math.abs(p.costo-total)>.005||fichas.length!==p.activosDia)throw Error('Revisá los jornales de '+p.nombre);
+   conciliacion(f.id,p.nombre,p.puestos,p.turnos,p.activosDia,d,p.jornales,p.turnos*p.hTurno,total,asignado,Math.round((asignado-total)*100)/100,p.diasSinLabor,0,escenario);
+  }
+  for(const p of f.personal.filter((x:any)=>x.cargoId==='C3'||x.cargoId==='C16'||x.cargoId==='C1'&&x.vialPorFranja)){
+   apoyos(f.id,p.nombre,p.externo?'Tercero':'Propio',p.proveedor,p.puestos,p.turnos,d,p.jornales,p.jornal,p.fuenteServicio||(p.jornalCotizado?'Ingresado':'Estimado o parcial'),p.costoTercero,p.costoPropio,p.ahorroTercero,p.costo,escenario);
    for(const r of guia14(e,p.cargoId)){
     const activa=p.hTurno===r.horas,v0=r.normal;
     diario(f.id,p.nombre,r.nombre,v0.salario,v0.dia,per.horasOrdinariasMes,...v0.tarifaHora,...r.festivo.tarifaHora,
       v0.od+v0.on,v0.ed+v0.en,v0.devengado,r.soloFinal?.devengado,r.festivo.devengado,v0.costo-v0.devengado,v0.costo,r.margen*100,v0.sugerido,
-      r.ord||null,r.fest||null,r.efectivo,d,r.efectivo*d,activa?'Activo':'Comparativo',v0.ed+v0.en>2?'Excede 2 h. Solo simulación':'Hasta 2 h',escenario);
+      r.ord||null,r.fest||null,r.efectivo,d,r.efectivo*d,activa?'Activo':'Comparativo',p.porDemanda?'Cobertura por servicio':v0.ed+v0.en>2?'Revisar relevos':'Hasta 2 h',escenario);
     for(const [tipo,v,oferta] of [['Ordinario',r.normal,r.ord],['Festivo completo',r.festivo,r.fest],['Festivo hasta medianoche',r.soloInicio,null],['Festivo desde medianoche',r.soloFinal,null]] as const){
      if(!v)continue;
      const mostrar=activa&&tipo==='Ordinario';

@@ -77,3 +77,12 @@ En Nuevo proyecto, **Turnos, guardavías y personal de apoyo** permite presupues
 - El desglose es una proyección. Confirmá salarios, dedicación real, cotización, calendario, exoneraciones, clasificación de riesgo y jornada antes de contratar o liquidar nómina.
 
 Referencias del segundo semestre de 2026 en Colombia. [Circular 101 de 2025](https://normograma.mintic.gov.co/mintic/compilacion/docs/circular_mintra_0101_2025.htm), [Ley 2466 de 2025](https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=260676) y [Código Sustantivo del Trabajo](https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=199983).
+
+### Servicios por demanda
+
+En Turnos, guardavías y personal de apoyo, un jornal externo cubre un puesto durante una franja de un día activo. Para 24 horas se requieren dos turnos de 12 h o tres de 8 h. La rotación interna de quien presta el servicio no genera más facturación. Las plazas rotativas son coberturas sin titular permanente. Los controles de jornada de planta siguen en el módulo de programación.
+
+1. Para guardavías, ayudantes y recogedores elegí el vínculo. La planta usa su nómina durante el período pagado. El servicio externo se causa por turnos de días activos.
+2. Registrá ofertas completas por horario o un precio único por duración. En Pagos de referencia se pueden registrar el frente, el rol, el horario, la cantidad pagada, el importe y la referencia de una factura. El importe por unidad se calcula con la suma de importes dividida entre la suma de unidades. No contabiliza el pago dos veces. El precio específico de frente precede al general y el horario específico al de la misma duración. Los pagos no sustituyen una oferta explícita.
+3. A falta de un precio, los proyectos nuevos estiman desde Transporte 2026, escenario base F72 y F73, 2.000.000 COP al mes. Para el recogedor se usa provisionalmente el ayudante según Maestro CATE, 02_PERSONAL_COSTOS F19 y G19. No se suman las partidas mixtas de incentivos y extras. El básico editado tiene prioridad. Los proyectos anteriores conservan sus supuestos de cargo.
+4. La sábana, Jornales por demanda y Control de jornales concilian los cargos sin duplicar los costos laborales del tercero. Los precios comerciales son de referencia hasta confirmar la oferta y su alcance. Una tarifa de servicio completo y un salario a jornal son conceptos diferentes.

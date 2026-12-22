@@ -161,3 +161,74 @@ test('P5, P9 y P10 en la sábana. El básico declarado viaja con su oferta sin i
  assert.throws(()=>proy({equipos:{Alzadora:{salarioP5:100000}}}));
  const t=proy({ofertas:{Alzadora:{5:1}}});assert.ok(t.frentes[0].alertas.some(z=>z.includes('Alzadora · P5')));
 });
+
+const recibo=(franja,cantidad,importe,soporte,frente='Todos',cargo='C3')=>({franja,cantidad,importe,soporte,frente,cargo});
+const rotativo={baseJornal:'Transporte',turno:'12x24',pago:'Tercero',minimo:3,guardas:3,
+ ayudantes:3,vinculoAyu:'Tercero',vinculoRec:'Tercero',recogedores:2,fijas:{Alzadora:2}};
+test('Demanda de 24 h · se pagan los puestos y horarios cubiertos, no la rotación de personas',()=>{
+ for(const turno of ['12x24','2x12','3x8']){
+  const franjas=turno==='3x8'?3:2;
+  const x=proy({...rotativo,turno,jornal12:193000,jornal8:120000,ayu8:151000,ayu12:226000,rec12:293000,rec8:172000});
+  const f=x.frentes[0],g=f.guardia,m=personal14(f);
+  assert.equal(g.porDemanda,true);assert.equal(g.jornales,3*franjas*25);
+  assert.equal(g.plantilla,3*franjas);assert.equal(g.costo,franjas===2?28950000:27000000);
+  assert.equal(f.porDemanda.jornales,10*franjas*25);assert.equal(f.porDemanda.horas,6000);
+  assert.equal(m.lineas.filter(r=>r.cobertura==='Por demanda').length,10*franjas);
+  const b=sabana14(x);
+  assert.equal(b['Control de jornales'].length,4);
+  for(const r of b['Control de jornales'].slice(1)){
+   assert.equal(r[7],24);assert.equal(r[10],0);assert.equal(r[11],5);assert.equal(r[12],0);
+  }
+  igual(f.porDemanda.importe,b['Jornales por demanda'].slice(1).reduce((s,r)=>s+r[11],0));
+  const variante=proy({...x.entrada,reserva:.2,diasSemana:6,ord12Apoyo:8,ord8Apoyo:7,ajustes:{pctDominicalFestivo:.35}});
+  igual(variante.frentes[0].porDemanda.importe,f.porDemanda.importe);
+  const corto=proy({...x.entrada,dias:20});
+  igual(corto.frentes[0].porDemanda.importe,f.porDemanda.importe*20/25);
+ }
+});
+test('Pagos por franja · media por unidades, tarifas integrales sin duplicar cargas y plazas sin titular',()=>{
+ const h=[recibo('D12',2,400000,'FAC-1'),recibo('D12',1,230000,'FAC-2'),recibo('N12',1,300000,'FAC-3')];
+ const q=proy({...rotativo,soportesJornal:h,margenJornal:{C3:.4}});
+ const p=cargo(q,'C3'),f=q.frentes[0];
+ assert.deepEqual(p.porTurno.map(z=>z.valor),[210000,300000]);
+ assert.equal(p.costo,75*510000);
+ const b=sabana14(q), filas=b['Jornales por demanda'].filter(x=>x[1]===p.nombre);
+ assert.equal(filas.length,2);assert.equal(filas[0][14],'Histórico de pagos');assert.equal(filas[0][15],'FAC-1 · FAC-2');
+ assert.equal(b['Precios documentados'].length,4);
+ const lineas=personal14(f,{plazas:{'F1-C3-JD12-001':{nombre:'No debe quedar fijo'}}}).lineas.filter(r=>r.key==='C3');
+ assert.equal(lineas.length,6);assert.ok(lineas.every(r=>r.grupo===null&&r.he===null&&!r.nombre&&!r.documento&&r.propia===0));
+ assert.deepEqual(lineas.map(r=>r.total),[5250000,5250000,5250000,7500000,7500000,7500000]);
+ igual(proy(JSON.parse(JSON.stringify(q.entrada))).costo,q.costo);
+ const ajuste=proy({...q.entrada,ayu12:224000,preciosJornal:{C3:{N12:268000,N12F:268000}}});
+ assert.deepEqual(cargo(ajuste,'C3').porTurno.map(z=>z.valor),[224000,268000]);
+ igual(ajuste.costo-q.costo,(224000+268000-510000)*75*(1+q.per.ggPct));
+});
+test('Un frente prioriza su propio histórico y respeta el cargo y la duración del turno',()=>{
+ const h=[recibo('U12',2,640000,'A'),recibo('D12',1,275000,'B'),recibo('U12',1,310000,'C','F2'),
+  recibo('U8',40,4600000,'D'),recibo('D12',1,211000,'E','F1','C1')];
+ const q=proy({...rotativo,numero:2,t:800,soportesJornal:h,preciosJornal:{C1:{N12:315000,N12F:315000}}});
+ const horarios=f=>f.personal.find(p=>p.cargoId==='C3').porTurno.map(r=>r.valor);
+ assert.deepEqual(horarios(q.frentes[0]),[275000,320000]);assert.deepEqual(horarios(q.frentes[1]),[310000,310000]);
+ assert.deepEqual(q.frentes[0].guardia.porTurno.map(r=>r.valor),[211000,315000]);
+ const x=sabana14(q);
+ assert.equal(x['Jornales por demanda'].filter(r=>r[9]===315000).length,2);
+ assert.equal(x['Del salario al jornal'].filter(r=>r.includes(315000)).length,2);
+ for(const err of [[h[0],{...h[0],soporte:' a '}],[{...h[0],cantidad:0}],[{...h[0],cantidad:1.5}],[{...h[0],soporte:''}],[{...h[0],importe:-2}],[h[2]]])
+  assert.throws(()=>proy({...rotativo,soportesJornal:err}),/Pago de jornales/);
+});
+test('Transporte 2026 usa solo el básico y conserva por separado el salario de planta',()=>{
+ const q=proy(rotativo);
+ for(const key of ['C1','C3','C16']){
+  const p=cargo(q,key);assert.equal(p.baseServicio,2000000);
+  assert.equal(p.fuenteServicio,'Estimación por básico');
+  assert.equal(p.salario,cargo(proy({...rotativo,baseJornal:'Cargo'}),key).salario);
+  const [d,n]=guia14(q.entrada,key);
+  igual(d.normal.hora,2000000/210); igual(d.normal.dia,2000000/30);
+  assert.ok(d.efectivo<n.efectivo);igual(p.costo,(d.efectivo+n.efectivo)*p.puestos*25);
+ }
+ assert.match(cargo(q,'C16').fuenteBase,/homologado/);
+ const planta=proy({...rotativo,vinculoAyu:'Propio',vinculoRec:'Propio',pago:'Propio'});
+ assert.equal(planta.frentes[0].porDemanda.importe,0);
+ assert.equal(cargo(planta,'C3').pagados,30);
+ assert.equal(cargo(planta,'C3').costo,cargo(q,'C3').costoPropio);
+});

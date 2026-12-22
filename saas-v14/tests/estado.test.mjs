@@ -153,3 +153,31 @@ test('Presupuesto por persona y alquiler P9 con operador · ida y vuelta sin dup
   assert.equal((await (await api(d,'B')).json()).estado,null);
  }
 })
+
+test('Jornales rotativos · pagos por frente, SQL, recálculo y presupuesto del simulador',async()=>{
+ const d=bd(),s=estado();
+ const simular=Function('cate13',js.slice(js.indexOf('const packs='),js.indexOf('const SEED='))+'\nreturn simulate')({...motor.flota13,...motor.fletes14});
+ const cfg={t:400,meta:.08,modo:'Manual',turno:'12x24',minimo:3,guardas:3,pago:'Tercero',dias:25,pagados:30,
+  ayudantes:3,vinculoAyu:'Tercero',vinculoRec:'Tercero',recogedores:2,fijas:{Alzadora:2},baseJornal:'Transporte',
+  corteManual:motor.corte14.referenciaCorte14(),soportesJornal:[
+    {frente:'Todos',cargo:'C1',franja:'U12',cantidad:10,importe:1930000,soporte:'Prueba A'},
+    {frente:'F1',cargo:'C3',franja:'D12',cantidad:4,importe:980000,soporte:'Prueba B'},
+    {frente:'F1',cargo:'C3',franja:'N12',cantidad:3,importe:990000,soporte:'Prueba C'}]};
+ const plan=motor.diseno13.calcular13(cfg);
+ s.spaces[0].z=motor.puente13.aLocal13(plan,vacio());
+ assert.equal((await api(d,'A',s,0)).status,200);
+ const z=(await (await api(d)).json()).estado.spaces[0].z;
+ assert.deepEqual(z.proyecto13.entrada.soportesJornal,cfg.soportesJornal);
+ const rec=motor.diseno13.calcular13(z.proyecto13.entrada),b=motor.sabana14.sabana14(rec);
+ assert.equal(rec.costo,plan.costo);
+ const f=rec.frentes[0];
+ assert.equal(f.guardia.costo,28950000);
+ assert.equal(f.porDemanda.jornales,500);
+ assert.equal(b['Jornales por demanda'].length,7);
+ assert.equal(b['Precios documentados'].length,4);
+ assert.equal(b['Control de jornales'].slice(1).reduce((s,v)=>s+Math.abs(v[10])+v[12],0),0);
+ const a=simular(z,z.Frentes[0]);
+ for(const [k,l] of [['cost','costo'],['fixed','fijo'],['variable','variable'],['profit','utilidad']])
+  assert.equal(Math.round(a[k]),Math.round(f[l]),k);
+ d.close?.();
+});
