@@ -206,7 +206,7 @@ test('Personal de apoyo · el vínculo, la base mensual y las excepciones vuelve
  const simular=Function('cate13',js.slice(js.indexOf('const packs='),js.indexOf('const SEED='))+'\nreturn simulate')({...motor.flota13,...motor.fletes14});
  let rev=0;
  try{
-  for(const tipo of ['Propio','Tercero'])for(const baseJornal of ['Minimo','Manual']){
+  for(const tipo of ['Propio','Tercero','Tercerizado'])for(const baseJornal of ['Minimo','Manual']){
    const cfg=motor.jornal14.elegirVinculo14({t:400,meta:.08,modo:'Manual',dias:25,pagados:30,turno:'12x24',paquete:5,mesJornal:'2026-12',jornadaDetallada:1,utilidadJornal:.1,
     minimo:3,guardas:3,ayudantes:2,recogedores:2,despachadores:1,baseJornal,salarioJornal:1950000,basePorApoyo:{C3:'Manual'},salarios:{C3:2100000},
     corteManual:motor.corte14.referenciaCorte14()},tipo);
@@ -222,6 +222,17 @@ test('Personal de apoyo · el vínculo, la base mensual y las excepciones vuelve
    const f=rec.frentes[0],a=simular(z,z.Frentes[0]);
    const apoyo=f.personal.find(r=>r.cargoId==='C3');
    assert.equal(tipo==='Propio'?apoyo.salario:apoyo.baseServicio,2100000);
+   if(tipo!=='Propio'){
+    const factura=motor.sabana14.sabana14(rec)['Facturación de apoyos'].slice(1);
+    assert.equal(factura.length,4);
+    for(const r of factura) {
+     assert.equal(r[7],tipo==='Tercerizado'?30:25);
+     assert.equal(r[9],r[3]*2*r[7]);
+     assert.equal(r[8],r[3]*2*25);
+     assert.equal(r[10],r[9]-r[8]);
+     assert.equal(Math.round(r[11]*r[9]),Math.round(r[13]));
+    }
+   }
    for(const [k,l] of [['cost','costo'],['fixed','fijo'],['variable','variable'],['profit','utilidad']])
     assert.equal(Math.round(a[k]),Math.round(f[l]),k+' '+tipo+' '+baseJornal);
   }

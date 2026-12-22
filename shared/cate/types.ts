@@ -96,7 +96,7 @@ export interface Frente {
   corteContratadoT?: number;
   /** Puestos simultáneos. Cada puesto cubre 24 h por día de actividad.
    * El frente determina dos turnos de 12 h o tres de 8 h, sin fracciones. */
-  guardaviasPorDemanda?: { puestos: number; jornal: number };
+  guardaviasPorDemanda?: { puestos: number; jornal: number; facturaNomina?: boolean };
   guardaviasPropios?: { puestos: number; diasSemana: number; reserva: number };
 }
 
@@ -132,6 +132,7 @@ export interface Cargo {
   esGuardavia?: boolean;
   /** Ayudante C3 y recogedor C16 externos. Precio por persona y turno efectivamente cubierto. */
   jornalCuadrilla?: number;
+  facturaNomina?: boolean; // Servicio por turno contratado durante los días pagados.
   jornalRecogedor?: number;
   horasJornalRecogedor?: 8 | 12;
 }

@@ -95,10 +95,10 @@ export const clavesApoyo14:Record<string,string>={C1:'pago',C3:'vinculoAyu',C16:
 export const basesApoyo14=['Minimo','Manual','Transporte','Cargo'];
 export function vinculoApoyo14(e:any){
  const valores=Object.values(clavesApoyo14).map(k=>e[k]);
- return valores.every(v=>v==='Propio')?'Propio':valores.every(v=>v==='Tercero')?'Tercero':'PorCargo';
+ return valores.every(v=>v==='Propio')?'Propio':valores.every(v=>v==='Tercero')?'Tercero':valores.every(v=>v==='Tercerizado')?'Tercerizado':'PorCargo';
 }
 export function elegirVinculo14(e:any,modo:string){
- if(!['Propio','Tercero'].includes(modo))throw Error('Elegí personal propio o contratista.');
+ if(!['Propio','Tercero','Tercerizado'].includes(modo))throw Error('Elegí personal propio o contratista.');
  return {...e,porFranjaApoyo:1,...Object.fromEntries(Object.values(clavesApoyo14).map(k=>[k,modo]))};
 }
 export function baseApoyo14(e:any,id:string,planta=false){
@@ -106,7 +106,9 @@ export function baseApoyo14(e:any,id:string,planta=false){
  if(!cargo)throw Error('Cargo de apoyo desconocido.');
  const esApoyo=Object.hasOwn(clavesApoyo14,id);
  const local=esApoyo&&e.basePorApoyo?.[id];
- const modo=esApoyo?local||e.baseJornal||'Cargo':'Cargo';
+ const elegido=esApoyo?local||e.baseJornal||'Cargo':'Cargo';
+ // La tarifa fija estimada parte del mínimo, salvo una base manual expresa.
+ const modo=esApoyo&&!planta&&e[clavesApoyo14[id]]==='Tercerizado'&&elegido!=='Manual'?'Minimo':elegido;
  const piso=e.ajustes?.smmlv??PERIODO_BASE.smmlv;
  const editado=e.salarios?.[id];
  if(modo==='Minimo')return {salario:piso,fuente:'Salario mínimo del período'};
@@ -185,17 +187,22 @@ export function vincular14(e:any,key:'C1'|'C3'|'C16'|'C10',op:any,filas:ReturnTy
  const jornal=avg('efectivo'), jornalMinimo=Math.ceil(avg('minimo'));
  const jornalCotizado=fr.every(r=>r.ofertado);
  const jornalApto=jornal>=jornalMinimo&&fr.every(r=>r.cubre);
- const costoTercero=op.jornales*jornal;
  const eleccion=e[clavesApoyo14[key]];
+ const tercerizado=eleccion==='Tercerizado';
+ // La cobertura física siempre sigue la agenda. La factura mensual amplía
+ // la cantidad a la tarifa media por franja, sin crear horas trabajadas.
+ const diasFacturados=tercerizado?op.pagados:op.dias;
+ const jornalesFacturados=op.activosDia*diasFacturados;
+ const costoTercero=jornalesFacturados*jornal;
  const oferta=jornalCotizado&&jornalApto;
- const externo=eleccion==='Tercero'||(eleccion==='Auto'&&oferta&&costoTercero<op.costoPropio);
- return {...op,jornal,jornalMinimo,jornalCotizado,jornalApto,jornalSugerido:avg('estimado'),costoTercero,
+ const externo=tercerizado||eleccion==='Tercero'||(eleccion==='Auto'&&oferta&&costoTercero<op.costoPropio);
+ return {...op,tercerizado,jornalTope:jornalesFacturados?op.costoPropio/jornalesFacturados:0,diasFacturados,jornalesFacturados,jornal,jornalMinimo,jornalCotizado,jornalApto,jornalSugerido:avg('estimado'),costoTercero,
   ahorroTercero:op.costoPropio-costoTercero,externo,costo:externo?costoTercero:op.costoPropio,
   admisible:!externo||oferta,aprobable:externo?oferta:op.aprobable,
   baseServicio:fr[0].normal.salario,fuenteBase:fr[0].baseOrigen,
   proveedor:externo?e.proveedoresApoyo?.[key]||'':'',eleccion,
   porTurno:fr.map(r=>({id:r.id,turno:r.nombre,ord:r.ord||r.normal.sugerido,fest:r.fest||r.festivo.sugerido,
-    valor:r.efectivo,origen:r.origen,soporte:r.historial?.fuente||'',ofertado:r.ofertado,costo:op.puestos*op.dias*r.efectivo}))};
+    valor:r.efectivo,origen:r.origen,soporte:r.historial?.fuente||'',ofertado:r.ofertado,costo:op.puestos*diasFacturados*r.efectivo}))};
 }
 
 // La semana de un empleado del proveedor no se infiere de la jornada cubierta.
@@ -209,7 +216,12 @@ export function servicioRotativo14(p:any) {
  }));
  const total=periodos.reduce((s:number,z:any)=>s+z.costo,0);
  if(periodos.length!==p.turnos||Math.abs(total-p.costoTercero)>.005||p.jornales!==p.activosDia*p.dias)throw Error('No concilia el servicio de '+p.nombre+'.');
- return {...p,porDemanda:true,plantillaPropia:p.plantilla,plantilla:p.activosDia,porTurno:periodos,
+ const diasFacturados=p.tercerizado?p.pagados:p.dias;
+ const jornalesFacturados=p.activosDia*diasFacturados;
+ if(Math.abs(jornalesFacturados*p.jornal-total)>.005)throw Error('Revisá la base de facturación de '+p.nombre+'.');
+ const sinActividad=Math.max(0,jornalesFacturados-p.jornales);
+ return {...p,porServicio:true,porDemanda:!p.tercerizado,diasFacturados,jornalesFacturados,
+  jornalesSinActividad:sinActividad,costoSinActividad:sinActividad*p.jornal,plantillaPropia:p.plantilla,plantilla:p.activosDia,porTurno:periodos,
   alertas:p.jornalApto?[]:['Verificá el alcance del precio cotizado frente a la referencia.'],
   aprobable:p.admisible,fuenteServicio:[...new Set(periodos.map((z:any)=>z.origen))].join(' · '),
   baseServicio:p.baseServicio??p.salario,fuenteBase:p.fuenteBase??'Cargo del proyecto'};

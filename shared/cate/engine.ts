@@ -46,7 +46,7 @@ export function costoCargo(cargo: Cargo, p: Periodo): CostoCargo {
   const jornalExterno = cargo.id.split("-")[0] === 'C16' ? cargo.jornalRecogedor : cargo.jornalCuadrilla;
   if (cargo.propietario === 'Tercero' && jornalExterno && jornalExterno > 0) {
     const dia = jornalExterno;
-    const totalMes = dia * Math.max(0, p.diasConCaña ?? p.diasOperacion);
+    const totalMes = dia * Math.max(0, cargo.facturaNomina ? p.diasPagados : p.diasConCaña ?? p.diasOperacion);
     const hora = dia / Math.max(1, cargo.horasJornalRecogedor ?? p.horasPorDia);
     return { cargo, base: 0, auxilio: 0, prestaciones: 0, seguridadSocial: 0, dotacion: 0,
       totalMes, quincena: totalMes / p.quincenasMes, semana: totalMes / p.semanasMes, dia, hora,
@@ -432,12 +432,12 @@ function evaluarFrente(f: Frente, input: ModeloInput, cc: Record<string, CostoCa
     ? ["Corte mecanico", "Cadeneo", "Transporte"]
     : ["Corte manual", "Cadeneo", "Alce", "Transporte"];
 
-  // Cada puesto tercerizado se factura por turno activo y por día de servicio.
+  // El contrato fija los días facturables. La programación de la planta conserva los días activos.
   // En 12/24 hay dos turnos cubiertos aunque la rotación tenga tres grupos.
   const vial = f.guardaviasPorDemanda;
   const turnosActivos = f.turno === '3x8' ? 3 : 2;
   const diasActivos = Math.max(0, p.diasConCaña ?? p.diasOperacion);
-  const jornales = vial ? Math.ceil(Math.max(3, vial.puestos)) * turnosActivos * diasActivos : 0;
+  const jornales = vial ? Math.ceil(Math.max(3, vial.puestos)) * turnosActivos * (vial.facturaNomina ? p.diasPagados : diasActivos) : 0;
   const propios = !vial ? f.guardaviasPropios : undefined;
   const turnosSemana = Math.max(1, Math.min(6, Math.floor(p.jornadaMaxSemanal / (24 / turnosActivos))));
   const puestos = propios ? Math.ceil(Math.max(3, propios.puestos)) : 0;
@@ -495,7 +495,7 @@ function evaluarFrente(f: Frente, input: ModeloInput, cc: Record<string, CostoCa
       });
       if (jornada.plantilla) costo = jornada.costoPropio * n / jornada.plantilla;
     }
-    if (c.propietario === "Tercero" && ((id === "C16" && c.jornalRecogedor)||((id === "C3"||id === "C10") && c.jornalCuadrilla))) valorApoyosExternos += costo;
+    if (c.propietario === "Tercero" && ((id === "C16" && c.jornalRecogedor)||((id === "C3"||id === "C10") && c.jornalCuadrilla))) { if (!c.facturaNomina) valorApoyosExternos += costo; }
     else personas += n;
     costoPersonal += costo;
     const labor = puesto && id === 'C12' && c.labor === 'Todas' ? laboresList[0] : c.labor;
@@ -611,7 +611,7 @@ function evaluarFrente(f: Frente, input: ModeloInput, cc: Record<string, CostoCa
     labores,
     personas,
     costoPersonal,
-    ...(plantilla ? {variable13: servicioCorte + valorVial + valorApoyosExternos +
+    ...(plantilla ? {variable13: servicioCorte + (vial?.facturaNomina ? 0 : valorVial) + valorApoyosExternos +
       sum(eqsF, e => e.variable13 ?? e.totalMes)} : {}),
     ...(corteContratado ? { servicioCorte } : {}),
     ...(vial ? { servicioGuardavias: { jornales, valor: valorVial } } : {}),

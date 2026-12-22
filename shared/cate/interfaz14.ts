@@ -52,6 +52,7 @@ const explicacion:Record<string,string>={
  'Resumen de personal':'El personal cubierto por paquete se cuenta una sola vez. Los corteros externos son puestos diarios equivalentes. La diferencia contra el costo total de cada frente debe ser cero.',
  'Vínculos de apoyo':'Compara costos por cargo en el mismo turno. Una cotización incompleta se incluye solo como estimación.',
  'Jornales por franja':'Guía para cotizar por horario. Un precio único se aplica completo sin adicionar horas extras ni recargos.',
+ 'Facturación de apoyos':'Turnos activos y jornales a pagar. Por jornal se factura el servicio programado. Tercerizado usa los días pagados del período, con la disponibilidad incluida una sola vez.',
  'Jornales por demanda':'Cada puesto por franja y día activo requiere un jornal. La persona puede variar. El costo incorpora el precio aplicado una vez.',
  'Calendario de turnos':'El día de operación inicia a las 06 h. El recargo después de las 00 h corresponde a la fecha siguiente.',
  'Jornadas 12 h':'Dos turnos. Cada fila valora una franja de un solo puesto y separa los cambios de día civil.',

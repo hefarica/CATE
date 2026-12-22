@@ -37,7 +37,7 @@ export function normalizar13(x:any){
  require13(seria(e.meta,0.000001,.999999),'Ingresá una meta de margen sobre ventas superior a 0 % e inferior a 100 %.');
  require13(seria(e.t,.01,100000),'La demanda debe ser positiva y estar dentro de la escala operativa.');
  require13(['Mecanizado','Manual'].includes(e.modo)&&['Auto',...turnos13].includes(e.turno),'Revisá el tipo de corte y el turno.');
- require13(['Auto','Tercero','Propio'].includes(e.pago)&&['Rentable','Referencia','Ingresar'].includes(e.tarifas),'Revisá el pago y las tarifas.');
+ require13(['Auto','Tercero','Propio','Tercerizado'].includes(e.pago)&&['Rentable','Referencia','Ingresar'].includes(e.tarifas),'Revisá el pago y las tarifas.');
  require13(INGENIOS_UBICACIONES.some(i=>i.id===e.ingenio),'Seleccioná el ingenio.');
  require13(Array.isArray(e.municipios)&&e.municipios.length,'Elegí uno o más municipios.');
  const ids=Array.from(new Set<string>(e.municipios)).sort();
@@ -57,9 +57,9 @@ export function normalizar13(x:any){
  calendario14(e);
  require13(seria(e.utilidadJornal,0,1),'La utilidad sobre costo debe estar entre 0 y 100 %.');
  require13(['Contrato','Jornal'].includes(e.tarifaOperador)&&['Contrato','Demanda'].includes(e.tarifaTaller)&&['Dia','Ciclo'].includes(e.turnoTaller),'Revisá el método de valoración de equipos y taller.');
- require13(['Auto','Propio','Tercero'].includes(e.vinculoDes),'Verificá el vínculo de los despachadores.');
- require13(['Auto','Propio','Tercero'].includes(e.vinculoRec),'Verificá el vínculo de los recogedores.');
- require13(['Auto','Propio','Tercero'].includes(e.vinculoAyu),'Verificá el vínculo de los ayudantes.');
+ require13(['Auto','Propio','Tercero','Tercerizado'].includes(e.vinculoDes),'Verificá el vínculo de los despachadores.');
+ require13(['Auto','Propio','Tercero','Tercerizado'].includes(e.vinculoRec),'Verificá el vínculo de los recogedores.');
+ require13(['Auto','Propio','Tercero','Tercerizado'].includes(e.vinculoAyu),'Verificá el vínculo de los ayudantes.');
  require13([7,8].includes(e.ord12Apoyo)&&[7,8].includes(e.ord8Apoyo),'Elegí 7 u 8 horas ordinarias para ayudantes y recogedores.');
  require13(basesApoyo14.includes(e.baseJornal),'Revisá la base salarial de los jornales.');
  validarMapa(e.basePorApoyo,Object.keys(clavesApoyo14),'base salarial por cargo');
@@ -286,7 +286,7 @@ function dimension13(e:any,id:string,per:any,ingenio:any,baseReal:boolean){
   const piso=costoT/(1-e.meta);
   const propuesta=Math.ceil(piso*100-1e-7)/100;
   const referencia=refs[k],venta=tm*referencia,ingresoMeta=tm*propuesta;
-  const variable=(servicio+suma13(asignados.filter((x:any)=>x.cargoId==='C10'&&x.externo),'costo')+activos.reduce((s:number,x:any)=>s+x.paq.variable,0)+(activa?((guardia.externo?guardia.costo:0)+(ayudante?.externo?ayudante.costo:0))/laborActiva:0)+(k===2&&recogedor?.externo?recogedor.costo:0))*(1+per.ggPct);
+  const variable=(servicio+suma13(asignados.filter((x:any)=>x.cargoId==='C10'&&x.porDemanda),'costo')+activos.reduce((s:number,x:any)=>s+x.paq.variable,0)+(activa?((guardia.porDemanda?guardia.costo:0)+(ayudante?.porDemanda?ayudante.costo:0))/laborActiva:0)+(k===2&&recogedor?.porDemanda?recogedor.costo:0))*(1+per.ggPct);
   const ligado=activos.reduce((s:number,x:any)=>s+x.paq.operador+x.paq.nominaRetenida,0);
   return {labor,activa,referencia,costoT,propuesta,piso,brecha:propuesta-referencia,tarifaComercial:Math.max(referencia,propuesta),costo,personal:mo,servicio,equipo,ligado,taller,gg,fijo:costo-variable,variable,ingreso:venta,ingresoMeta,utilidad:venta-costo,utilidadMeta:ingresoMeta-costo};
  });
@@ -352,13 +352,15 @@ function dimension13(e:any,id:string,per:any,ingenio:any,baseReal:boolean){
  require13(guardia.turnos*guardia.hTurno===24&&guardia.activosDia===guardia.puestos*guardia.turnos&&guardia.jornales*guardia.hTurno===guardia.puestos*24*d,'Falta cobertura de 24 h en guardavías.');
  if(!best.valida&&(guardia.admisible||best.cobertura<e.cobertura||best.ps.some((x:any)=>!x.valido)))alertas.push('La configuración fijada incumple cobertura o tarifas válidas. Se presenta solo para análisis.');
  if(turno!=='3x8'&&personal.some(p=>!p.externo&&p.hTurno===12))alertas.push('Verificá la jornada del personal propio y sus relevos antes de programar. Los jornales externos se valoran por cobertura.');
- const demanda=personal.filter(p=>p.porDemanda);
+ const demanda=personal.filter(p=>p.porDemanda),mensual=personal.filter(p=>p.tercerizado);
+ const tercerizados={puestosDia:suma13(mensual,'activosDia'),dias:e.pagados,jornales:suma13(mensual,'jornalesFacturados'),
+   jornalesActivos:suma13(mensual,'jornales'),importe:suma13(mensual,'costo'),sinActividad:suma13(mensual,'jornalesSinActividad'),importeSinActividad:suma13(mensual,'costoSinActividad')};
  const porDemanda={puestosDia:suma13(demanda,'activosDia'),jornales:suma13(demanda,'jornales'),importe:suma13(demanda,'costo'),
    horas:suma13(demanda,'horasCubiertas'),dias:d,inactivos:per.calCATE?per.calCATE.lim-d:e.pagados-d};
  // El precio pagado puede estar por debajo de la guía salarial teórica.
  // Se conserva en la proyección sin convalidar una decisión de contratación.
  const presupuestoPosible=flota.factible&&tm>0&&best.cobertura>=e.cobertura&&best.ps.every((x:any)=>x.valido)&&guardia.puestos>=e.minimo&&(!manual||dotacion>=e.minimoRecogedores);
- if(demanda.some(p=>p.fuenteServicio.includes('Histórico')))alertas.push('Se proyectan jornales con pagos históricos. Confirmá la vigencia del precio con el proveedor.');
+ if([...demanda,...mensual].some(p=>p.fuenteServicio.includes('Histórico')))alertas.push('Se proyectan jornales con pagos históricos. Confirmá la vigencia del precio con el proveedor.');
  if(best.ps.some((p:any)=>p.numero!==1))alertas.push('El alcance y el precio de los servicios externos son supuestos del modelo. Pedí cotización antes de contratar.');
  if(!tm)alertas.push('Sin toneladas realizables no hay una tarifa calculable. Revisá el equipo limitado o la ventana de transporte.');
  if(tm&&ingreso<costo/(1-e.meta))alertas.push('La referencia no cubre la meta. La columna de propuesta calcula la tarifa necesaria con el volumen realizable.');
@@ -371,7 +373,7 @@ function dimension13(e:any,id:string,per:any,ingenio:any,baseReal:boolean){
    alternativas:todos.flatMap(x=>[resumen(x.best),...x.comparativo.map(resumen)]),comparacionTurnos:todos.map(x=>resumen(x.best)),comparacionGuardas:todos.flatMap(x=>x.guardias),
    fijo,variable,pe,peMeta,aporte,guardas:guardia.puestos,pago:guardia.pago,guardia,tarifaComercial:suma13(labores,'tarifaComercial'),
    personal,equipos,labores,recomendacion,dotacion,capital:costo*e.plazo/e.pagados,brechaCaja:Math.max(0,costo*e.plazo/e.pagados-e.capital/e.numero),movilidad:best.w.movilidad,
-   porDemanda,presupuestoPosible,plazasTotales:suma13(personal,'plantilla')+(corteManual?flota.corteros:0),puestos:suma13(personal,'base'),plantilla:suma13(personal,'plantilla'),probados,alertas:[...new Set(alertas)],apta:best.apta&&(!manual||dotacion>=e.minimoRecogedores)&&tm>0&&personal.every(x=>x.aprobable),directoEquipo};
+   porDemanda,tercerizados,presupuestoPosible,plazasTotales:suma13(personal,'plantilla')+(corteManual?flota.corteros:0),puestos:suma13(personal,'base'),plantilla:suma13(personal,'plantilla'),probados,alertas:[...new Set(alertas)],apta:best.apta&&(!manual||dotacion>=e.minimoRecogedores)&&tm>0&&personal.every(x=>x.aprobable),directoEquipo};
 }
 
 export function calcular13(datos:any):any{

@@ -40,7 +40,7 @@ function modulo(nombre) {
 }
 // Congelar las claves de la sábana. Los valores de las celdas siguen siendo
 // numéricos a precisión completa. El formato muestra pesos con dos decimales.
-editar('const widths=[];let data=',`const staff=['Sábana de personal','Resumen de personal','Vínculos de apoyo','Jornales por franja','Detalle de planta','Operadores integrales','Detalle dentro del paquete','Del salario al jornal','Criterios de nómina','Guardavías 8 y 12 h','Rubros guardavías','Jornales del mes','Costo por franja','Decisión de apoyos','Opciones de apoyo','Rubros de apoyo','Jornales por demanda','Control de jornales','Precios documentados','Un puesto por turno','Calendario de turnos','Jornadas 12 h','Jornadas 8 h','Horas valorizadas','Demanda mensual','Equipos y operadores','Taller por oficio','Personal de taller','Personal del escenario'].includes(name);
+editar('const widths=[];let data=',`const staff=['Facturación de apoyos','Sábana de personal','Resumen de personal','Vínculos de apoyo','Jornales por franja','Detalle de planta','Operadores integrales','Detalle dentro del paquete','Del salario al jornal','Criterios de nómina','Guardavías 8 y 12 h','Rubros guardavías','Jornales del mes','Costo por franja','Decisión de apoyos','Opciones de apoyo','Rubros de apoyo','Jornales por demanda','Control de jornales','Precios documentados','Un puesto por turno','Calendario de turnos','Jornadas 12 h','Jornadas 8 h','Horas valorizadas','Demanda mensual','Equipos y operadores','Taller por oficio','Personal de taller','Personal del escenario'].includes(name);
    const widths=[];let data=`);
 editar('(j===0?1:0)',"(j===0?1:staff&&t==='n'&&(/COP|^Tarifa$|^% |medias?|Margen|promedio|^HE medias/i.test(rows[0][k])||!Number.isInteger(v))?2:0)");
 editar('<cellXfs count="2">','<cellXfs count="3">');
@@ -97,18 +97,21 @@ editar('const base=fix?spots:spots*ts;', 'const base=fix?spots:spots*(guard?ts:g
 editar('const leave=[2,4,5,8,10].includes(n)', 'const leave=(n===9&&e.operadorEnCanon===1)||[2,4,5,8,10].includes(n)');
 editar('if(cover[n]<p.cobertura)', 'if((n===9&&e.operadorEnCanon===1?3:cover[n])<p.cobertura)');
 editar('cov:cover[n]','cov:n===9&&e.operadorEnCanon===1?3:cover[n]');
+editar("externo:a.externo}));","externo:a.externo,facturaNomina:!!a.tercerizado}));");
 editar("const cargo=perfil?.cargos?.find(c=>c.nombre===a.cargo);", "");
 editar("const monthly=guard?0:count*",`const cargo=perfil?.cargos?.find(c=>c.nombre===a.cargo);
  const porJornal=cargo?.externo&&['C3','C16','C10'].includes(cargo.id)&&a.jornal>0;
- const monthly=guard?0:porJornal?count*days*a.jornal:count*`);
-editar("guard||cargo?.id==='C16'&&cargo.externo","guard||['C3','C16','C10'].includes(cargo?.id)&&cargo.externo");
-editar('const shifts=guard?base*a.diasJornal:0;', 'const shifts=guard?base*days:0;');
+ const monthly=guard?0:porJornal?count*diasServicio*a.jornal:count*`);
+editar("guard||cargo?.id==='C16'&&cargo.externo","!facturaNomina&&(guard||['C3','C16','C10'].includes(cargo?.id)&&cargo.externo)");
+editar('const shifts=guard?base*a.diasJornal:0;', `const facturaNomina=perfil?.cargos?.find(c=>c.nombre===a.cargo)?.facturaNomina??a.facturaNomina;
+ const diasServicio=facturaNomina?p.pagados:days;
+ const shifts=guard?base*diasServicio:0;`);
 editar('!a.puestos||!a.diasJornal||a.diasJornal>days||a.jornal<','!a.puestos||!Number.isInteger(a.puestos)||!days||a.jornal<');
-editar('Guardavías usa jornales por demanda.', 'Guardavías por jornal cubre 24 horas en los días con caña. El cálculo usa dos turnos de 12 horas o tres turnos de 8 horas por puesto. La rotación 12/24 emplea tres grupos para dos turnos diarios.');
+editar('Guardavías usa jornales por demanda.', 'Guardavías por jornal se factura por días activos. Tercerizado se factura por días de nómina. La cobertura diaria es de 24 h. El cálculo usa dos turnos de 12 horas o tres turnos de 8 horas por puesto. La rotación 12/24 emplea tres grupos para dos turnos diarios.');
 editar("const value=data()[k][i][j],ty=kind(k,j),atts=",`
- if(k==='Apoyos'&&j==='diasJornal')return data()[k][i].base==='Guardavías'?int(data().Periodo[0].dias):'—';
+ if(k==='Apoyos'&&j==='diasJornal')return data()[k][i].facturaNomina?int(data().Periodo[0].pagados)+' · nómina':data()[k][i].base==='Guardavías'||data()[k][i].jornal>0?int(data().Periodo[0].dias)+' · activos':'—';
  const value=data()[k][i][j],ty=kind(k,j),atts=`);
-editar("diasJornal:'Días de cruce'","diasJornal:'Días con caña · auto'");
+editar("diasJornal:'Días de cruce'","diasJornal:'Días facturados · auto'");
 editar('function plantilla(data){',`function plantilla(data){
  data=clone(data);ajustarJornales13(data);`);
 editar("if(z.origen)out.origen=String(z.origen);",`if(z.origen)out.origen=String(z.origen);
@@ -143,7 +146,12 @@ const cate13=(()=>{
  return Object.freeze({xlsx:modulos.excel14,espacios:modulos.espacio14,fletes14:modulos.fletes14.fletes14,transporteDiario13:modulos.flota13.transporteDiario13,base:modulos.seed.modeloBase,montar13:modulos.panel13.montar13,aLocal13:modulos.puente13.aLocal13,calcular13:modulos.diseno13.calcular13,tablas13:modulos.export13.tablas13});
 })();
 function ajustarJornales13(z) {
- for(const a of z.Apoyos)a.diasJornal=a.base==='Guardavías'?z.Periodo[0].dias:0;
+ for(const a of z.Apoyos){
+   const puesto=z.proyecto13?.frentes?.find(f=>f.id===a.frente)?.personal?.find(p=>p.nombre===a.cargo);
+   if(puesto?.tercerizado)a.facturaNomina=true;
+   else if(puesto)delete a.facturaNomina;
+   a.diasJornal=a.facturaNomina?z.Periodo[0].pagados:(a.base==='Guardavías'||a.jornal>0?z.Periodo[0].dias:0);
+ }
  return z;
 }
 function abrir13(reabrir=false,verCentro=false) {

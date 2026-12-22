@@ -53,7 +53,7 @@ export function especialistas14(f:any,per:any){
 // Se calcula al solicitar la vista para que los proyectos no almacenen fichas duplicadas.
 export function demandaPuesto14(e:any,f:any,p:any) {
  const eq=f.equipos.find((x:any)=>x.personaId===p.cargoId);
- const jornadas=!!p.porDemanda;
+ const jornadas=!!(p.porServicio||p.porDemanda);
  const horario=p.hTurno,grupos=p.turnos;
  const parcial=!!eq&&p.externo;
  const horas=parcial?eq.horasMes:p.horasCubiertas;
@@ -69,7 +69,7 @@ export function demandaPuesto14(e:any,f:any,p:any) {
   const costoAdicional=jornadas||parcial&&!p.integral?unit*qty:0;
   return {id:p.cargoId,nombre:p.nombre,franja:x.nombre,horario,clase:z.clase,veces:z.veces,fechas:z.fechas,qty,puestos:p.puestos,
    referencia,bruto:z.v.devengado,empresa:z.v.costo,utilidad:z.v.utilidad,sugerido:z.v.sugerido,unit,
-   costoAdicional,v:z.v,base:!!p.integral?'Incluido en equipo':jornadas?'Por demanda':parcial?'Operador por hora':'Planta',
+   costoAdicional,v:z.v,base:!!p.integral?'Incluido en equipo':p.tercerizado?'Tercerizado':jornadas?'Por demanda':parcial?'Operador por hora':'Planta',
    origen:jornadas?turno.origen:p.integral?p.integral.origen:parcial?eq.origenHora:'Comparación por jornada'};
  }));
  return {filas,referencia,horas,parcial,modelo};

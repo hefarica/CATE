@@ -175,20 +175,20 @@ export function tablas13(plan:any,extra:any=plan.datos14?.extra??{}):Record<stri
     for(const p of f.personal){
       const j=p.jornada??p, c=j.detalle??{};
       ventana(id,'Cargo',p.nombre,p.costo,j.horasCubiertas,ts);
-      if(p.porDemanda){
-        pers(id,p.cargoId,p.nombre,true,j.esquema??f.turno,p.puestos,j.turnos,j.hTurno,null,j.activosDia,null,null,null,j.activosDia,null,null,null,p.baseServicio,p.costo,'Por demanda · '+p.fuenteServicio);
+      if(p.porDemanda||p.tercerizado){
+        pers(id,p.cargoId,p.nombre,true,j.esquema??f.turno,p.puestos,j.turnos,j.hTurno,null,j.activosDia,null,null,null,j.activosDia,null,null,null,p.baseServicio,p.costo,(p.tercerizado?'Tercerizado · nómina · ':'Por demanda · ')+p.fuenteServicio);
       }else pers(id,p.cargoId,p.nombre,p.externo,j.esquema??f.turno,p.puestos,j.turnos,j.hTurno,j.grupos,j.activosDia,j.base,j.reserva,j.relevos,j.plantilla,j.horasSemana,j.extraSemana,j.horasConRelevo,p.salario,p.costo,j.rotacion);
-      if(!p.porDemanda&&ok(c.total))nomina(id,p.nombre,j.pagados,c.basico,c.auxilio,c.nocturno,c.festivo,c.extras,c.aportes,c.prestaciones,c.vacaciones,c.dotacion,c.total,j.costoSinRelevo,j.extraHoras,j.extraHorasPlan);
-      if(!p.porDemanda&&ok(j.grupos)&&ok(j.puestos)&&ok(j.base))check(id,p.nombre+' · base',j.base,j.grupos*j.puestos);
+      if(!(p.porDemanda||p.tercerizado)&&ok(c.total))nomina(id,p.nombre,j.pagados,c.basico,c.auxilio,c.nocturno,c.festivo,c.extras,c.aportes,c.prestaciones,c.vacaciones,c.dotacion,c.total,j.costoSinRelevo,j.extraHoras,j.extraHorasPlan);
+      if(!(p.porDemanda||p.tercerizado)&&ok(j.grupos)&&ok(j.puestos)&&ok(j.base))check(id,p.nombre+' · base',j.base,j.grupos*j.puestos);
       if(p.cargoId==='C1'||/guardav/i.test(p.nombre)){
-        guard(id,f.pago,p.puestos,j.turnos,j.hTurno,j.dias,j.pagados,j.jornales,j.jornalCotizado,j.jornalMinimo,j.jornalSugerido,j.jornalTope,j.jornal,j.costoPropio,j.costoTercero,diff(j.costoPropio,j.costoTercero),p.costo);
+        guard(id,f.pago,p.puestos,j.turnos,j.hTurno,j.dias,j.pagados,j.jornalesFacturados??j.jornales,j.jornalCotizado,j.jornalMinimo,j.jornalSugerido,j.jornalTope,j.jornal,j.costoPropio,j.costoTercero,diff(j.costoPropio,j.costoTercero),p.costo);
         if(ok(j.dias)&&ok(j.activosDia))check(id,'Jornales',j.jornales,j.dias*j.activosDia);
       }
       warn(id+' · '+p.nombre,j.alertas);
     }
     for(const j of f.comparacionGuardas??[]){
       const selected=j.esquema===f.turno&&j.puestos===f.guardas&&j.pago===f.pago;
-      cruce(id,j.esquema,j.pago,j.puestos,j.turnos,j.porDemanda?null:j.grupos,j.hTurno,j.porDemanda?null:j.base,j.porDemanda?null:j.reserva,j.porDemanda?null:j.relevos,j.porDemanda?null:j.plantilla,j.dias,j.porDemanda?null:j.pagados,j.jornales,j.horasCubiertas,j.jornal,j.costoPropio,j.costoTercero,j.costo,j.admisible,!j.aprobable,selected);
+      cruce(id,j.esquema,j.pago,j.puestos,j.turnos,(j.porDemanda||j.tercerizado)?null:j.grupos,j.hTurno,(j.porDemanda||j.tercerizado)?null:j.base,(j.porDemanda||j.tercerizado)?null:j.reserva,(j.porDemanda||j.tercerizado)?null:j.relevos,(j.porDemanda||j.tercerizado)?null:j.plantilla,j.dias,j.porDemanda?null:j.pagados,j.jornalesFacturados??j.jornales,j.horasCubiertas,j.jornal,j.costoPropio,j.costoTercero,j.costo,j.admisible,!j.aprobable,selected);
     }
     for(const a of f.alternativas??[])alt(id,a.turno,code(a.paquete),a.guardas,a.pago,a.costo,a.tarifa,pct(a.margen),a.apta,a.permitida,a.cobertura,a.mezcla);
   }
