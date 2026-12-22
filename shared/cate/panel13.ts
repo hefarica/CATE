@@ -8,6 +8,7 @@ import { MUNICIPIOS, INGENIOS_UBICACIONES, distanciaKm } from './ubicacion';
 import { CARGOS_BASE, PERIODO_BASE, INGENIOS_BASE } from './seed';
 import { calcularCorte14, referenciaCorte14 } from './corte14';
 import { bandas14, fletes14, ruta14 } from './fletes14';
+import { estiloVial14, vistaVial14 } from './vistaVial14';
 import { tablas13 } from './export13';
 export const estilo13=`
 :host{display:block;color:#17392d;font:14px/1.5 "IBM Plex Sans",Segoe UI,system-ui,sans-serif;--ink:#123d2d;--edge:#d6ded2;--soft:#edf3ea;--paper:#fffef9;--gold:#e9a23e;--sub:#637269}
@@ -345,7 +346,7 @@ export function montar13(host:HTMLElement, api:any={}){
    '<details class="quotes"><summary>Ingresar tarifas por horario · '+cargo.toLowerCase()+'</summary><div>'+
    ayuda('Un precio por franja tiene prioridad sobre el jornal único. Luego se consideran pagos anteriores y finalmente la estimación por salario. La tarifa cotizada ya incluye el servicio completo.')+
    '<div class="scroller"><table><thead><tr><th>Jornada</th><th>Ordinaria · COP</th><th>Festiva · COP</th></tr></thead><tbody>'+filas+'</tbody></table></div></div></details>';
-  return '<div class="servicio apoyo"><div class="row split"><h3>'+cargo+'</h3><span class="badge">'+(propio?'Propio · Nómina mensual':vinculo==='Tercero'?'Contratista · Por jornal':'Comparar alternativas')+'</span></div>'+
+  return '<div class="servicio apoyo destino-apoyo"'+(fr?'':' id="persona-'+id+'" tabindex="-1"')+'><div class="row split"><h3>'+cargo+'</h3><span class="badge">'+(propio?'Propio · Nómina mensual':vinculo==='Tercero'?'Contratista · Por jornal':'Comparar alternativas')+'</span></div>'+
    ayuda(id==='C1'?'Cobertura de 24 horas en cada día activo.':des?'Un despacho por puesto y turno, asignado a transporte.':ay?'Se distribuyen una sola vez entre las labores activas.':'Recogen caña detrás de la alzadora. El operador se presupuesta aparte, incluso con cero recogedores.')+
    grid((fr&&id==='C1'?'':sel(prefijo+clavesApoyo14[id],label+'Vínculo de '+cargo.toLowerCase(),fr?[['','Heredar'],...pago]:pago))+cantidad+base+monto)+
    (propio?'<details class="quotes"><summary>Precios para comparar con contratista</summary><div>'+tarifa+'</div></details>':tarifa)+
@@ -413,10 +414,26 @@ export function montar13(host:HTMLElement, api:any={}){
      }).join('')+'</div>';
    }).join('');
  }
+ let frenteVial='F1';
+ function actualizarVial(abrir=false){
+  const destino=$('vialComparar');if(!destino)return;
+  const prev=Array.from(destino.querySelectorAll<HTMLDetailsElement>('details[open]')).map(x=>x.dataset.via);
+  const lista=idsFrentes();
+  if(!lista.includes(frenteVial))frenteVial=lista[0];
+  const opciones=$('vialOpciones'),multiple=lista.length>1;
+  if(opciones&&opciones.dataset.total!==String(lista.length)){
+   opciones.dataset.total=String(lista.length);
+   opciones.innerHTML=multiple?'<label>Frente que querés comparar<select id="vialFrente">'+lista.map(id=>'<option'+(id===frenteVial?' selected':'')+'>'+id+'</option>').join('')+'</select></label>':'';
+  }
+  try{
+   destino.innerHTML=vistaVial14(configuracion14(e,frenteVial),abrir);
+   for(const d of destino.querySelectorAll<HTMLDetailsElement>('details'))if(prev.includes(d.dataset.via))d.open=true;
+  }catch(err:any){destino.innerHTML='<div class="badbox">'+esc(err.message)+'</div>';}
+ }
  function verGuias(){
   (e.soportesJornal||[]).forEach((r:any,i:number)=>{const el=$('unitJ-'+i);if(el)el.textContent=r.cantidad>0&&r.importe>0?cop(r.importe/r.cantidad,2)+' por jornal':'Completá cantidad e importe.';});
   if($('hallado'))$('hallado').innerHTML='';
-  estadoApoyo();fechasJ();
+  estadoApoyo();fechasJ();actualizarVial();
   for(const fid of ['',...idsFrentes()]){
    const conf=fid?configuracion14(e,fid):e.numero===1?{...e,frenteJornal:'F1'}:e;
    for(const id of ['C1','C3','C16','C10']){
@@ -549,7 +566,9 @@ export function montar13(host:HTMLElement, api:any={}){
     titulo('Configuración por frente')+ayuda('Se reparten las toneladas entre los frentes según su peso. Las condiciones locales prevalecen sobre las generales.')+'<div id="frentes">'+frentes()+'</div>','r')+
     col('Turnos, guardavías y personal de apoyo',
      '<div class="row split" id="resumenApoyo"></div>'+
+     '<div class="row saltar-apoyo">'+Object.keys(clavesApoyo14).map(id=>btn('cargoApoyo:'+id,nombresApoyo[id])).join('')+'</div>'+
      grid(campoTurno()+inp('minimo','Mínimo de puestos viales')+inp('guardas','Puestos fijados · 0 auto')+inp('semana','Horas por semana')+inp('reserva','Reserva de personal %',5,100))+
+     '<div id="vialOpciones"></div><div id="vialComparar"></div>'+
      nota('Los puestos viales se cubren de 06:00 a 06:00 cada día con caña. En 12/24 hay tres grupos y dos turnos activos. La jornada y los descansos se revisan antes de programar.')+
      grid(sel('minimoRecogedores','Mínimo de recogedores por alzadora',[[2,'2 recogedores'],[3,'3 recogedores'],[1,'1 recogedor'],[0,'Evaluar sin recogedores']])+inp('fijas.Cortador manual','Corteros por día','Automático')+fields([['supervisores','Supervisores'],['monitores','Monitores']]))+
      ayuda('Cada alzadora lleva un alzador por turno. Solo el corte manual activa recogedores. En comparación automática se elige un tercero si su oferta cubre todas las franjas y es más económica que la planta.')+
@@ -713,6 +732,7 @@ export function montar13(host:HTMLElement, api:any={}){
  }
  function input(event:Event){
    const target=event.target as HTMLInputElement;
+   if(target.id==='vialFrente'){frenteVial=target.value;actualizarVial();return;}
    if(target.id==='buscarPlaza'){buscar=target.value;pagina=0;$('listaPlazas').innerHTML=grilla(q.frentes[ix]);return;}
    if(target.id==='search'){
     const norm=(s:string)=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
@@ -750,7 +770,7 @@ export function montar13(host:HTMLElement, api:any={}){
     e.jornadaDetallada=1;
     const regla=root.querySelector<HTMLSelectElement>('[data-key="jornadaDetallada"]');if(regla)regla.value='1';
    }
-   if(key==='dias'&&!e.dias){invalidate();return;}
+   if(key==='dias'&&!e.dias){actualizarVial();invalidate();return;}
    verGuias();
    if(key==='numero'){
     for(const k of Object.keys(e.frentes))if(+k.slice(1)>Number(v||1))delete e.frentes[k];
@@ -770,6 +790,21 @@ export function montar13(host:HTMLElement, api:any={}){
   const b=(event.target as HTMLElement).closest<HTMLButtonElement>('button[data-do]');if(!b||busy)return;
   const [a,v]=(b.dataset.do||'').split(':');
   try{
+   // El formulario se puede consultar aun cuando editar un dato haya invalidado q.
+   if(a==='configNomina'){
+    const seccion=$('dt') as HTMLDetailsElement;
+    seccion.open=true;
+    actualizarVial(true);
+    seccion.querySelector('summary')?.focus({preventScroll:true});
+    seccion.scrollIntoView({block:'start',behavior:'instant' as ScrollBehavior});
+    return;
+   }
+   if(a==='cargoApoyo'&&Object.hasOwn(clavesApoyo14,v)){
+    const area=$('persona-'+v);
+    area.focus({preventScroll:true});
+    area.scrollIntoView({block:'start',behavior:'instant' as ScrollBehavior});
+    return;
+   }
    if(a==='volverApoyo'){$('apoyoInicio').scrollIntoView({block:'center'});return;}
    if(a==='apoyos'){
     if(v==='PorCargo')editarVinculos=!editarVinculos;
@@ -819,7 +854,6 @@ export function montar13(host:HTMLElement, api:any={}){
    }
    if(a==='calcular'){if(e.t==null)throw Error('Ingresá las toneladas del proyecto.');calcular(true);return;}
    if(!q)return;
-   if(a==='configNomina'){($('dt') as HTMLDetailsElement).open=true;$('dt').scrollIntoView({block:'start'});return;}
    if(a==='plazas'){centro('Personal y equipos');return;}
    if(a==='pag'){pagina+=+v;$('listaPlazas').innerHTML=grilla(q.frentes[ix]);return;}
    if(a==='filtro'){tipo=v;pagina=0;render();return;}
@@ -849,7 +883,7 @@ export function montar13(host:HTMLElement, api:any={}){
    calcular13(candidate);editarVinculos=false;extra=obj.extra||{};guardados=obj.guardados||obj.operacion?.guardados||[];e=candidate;form();calcular(true);
   }catch(err){error(err);}finally{file.value='';}
  }
- root.innerHTML='<style>'+estilo13+'.pick{border:1px solid var(--edge);padding:15px;border-radius:9px}.roles{margin-bottom:18px;padding:14px;background:#f1f6ed;border:1px solid #ceddc8;border-radius:9px}.roles .scroller{background:white}.grid>*,.two>*{min-width:0}.rowtab{scrollbar-width:thin}.scroller{max-height:510px}th{position:sticky;top:0;z-index:2}th:first-child{z-index:3}#result[hidden],#original[hidden],#centro[hidden]{display:none!important}.hint{overflow-wrap:anywhere}#result{scroll-margin-top:14px}.maininputs>.field{display:block}.maininputs .segments{margin-top:5px}@media(max-width:560px){.grid.maininputs{grid-template-columns:1fr}}@media print{.scroller{max-height:none}}</style>'+
+ root.innerHTML='<style>'+estilo13+estiloVial14+'#dt,.destino-apoyo{scroll-margin-top:20px}.destino-apoyo:focus-visible,#dt>summary:focus-visible{outline:2px solid #b86e12;outline-offset:3px}.saltar-apoyo{margin:12px 0;flex-wrap:wrap}.saltar-apoyo button{font-size:13px}'+'.pick{border:1px solid var(--edge);padding:15px;border-radius:9px}.roles{margin-bottom:18px;padding:14px;background:#f1f6ed;border:1px solid #ceddc8;border-radius:9px}.roles .scroller{background:white}.grid>*,.two>*{min-width:0}.rowtab{scrollbar-width:thin}.scroller{max-height:510px}th{position:sticky;top:0;z-index:2}th:first-child{z-index:3}#result[hidden],#original[hidden],#centro[hidden]{display:none!important}.hint{overflow-wrap:anywhere}#result{scroll-margin-top:14px}.maininputs>.field{display:block}.maininputs .segments{margin-top:5px}@media(max-width:560px){.grid.maininputs{grid-template-columns:1fr}}@media print{.scroller{max-height:none}}</style>'+
  '<div id="centro" hidden></div><div class="wrap" id="original"><div class="top row split"><div><span class="ey">CATE / 14 &nbsp; · &nbsp; Nuevo proyecto</span><h1>Planeá un frente de cosecha</h1><p>Definí el volumen y el margen. Compará la flota, el personal y la tarifa de cada labor.</p></div><div class="action">'+btn('centro','Simulaciones y datos',false,'main')+btn('abrir','Abrir diseño')+'<input id="file" type="file" hidden style="display:none" accept=".json"></div></div>'+
  '<div class="box form" id="form"></div><div class="row split form" style="margin-bottom:14px"><span class="help">Cargar un ejemplo en el formulario</span><div class="action">'+btn('ejemplo','Alce · $10.000/t')+btn('ej24','Guardavías · 24 h')+'</div></div><div id="alerta" role="alert"></div><div class="box result" id="result" aria-live="polite"></div></div>';
  root.addEventListener('toggle',(event:Event)=>{const d=event.target as HTMLDetailsElement;if(d.open&&/^dap\d+$/.test(d.id))verGuias();},true);

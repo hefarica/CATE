@@ -6,6 +6,7 @@ import { MUNICIPIOS, INGENIOS_UBICACIONES, distanciaKm } from './ubicacion';
 import { clavesApoyo14, basesApoyo14, baseApoyo14, clavesJornal14, guia14, vincular14, validarSoportes14, servicioRotativo14 } from './jornal14';
 import { periodoCivil14, calendario14 } from './calendario14';
 import { puestos14, especialidades14, referenciaHora14, demandaTecnica14 } from './demanda14';
+import { opcionesViales14, detalleVial14 } from './guardavias14';
 import { jornadas13 } from './jornadas13';
 import { paquete13 } from './paquete13';
 import { seleccion13 } from './seleccion13';
@@ -134,24 +135,14 @@ function dimension13(e:any,id:string,per:any,ingenio:any,baseReal:boolean){
  };
  const operativo={...e,frenteJornal:id};
  const guias={C1:guia14(operativo,'C1'),C3:guia14(operativo,'C3'),C16:guia14(operativo,'C16'),C10:guia14(operativo,'C10')};
- const vialPorFranja=e.porFranjaApoyo||e.jornadaDetallada||!!e.mesJornal||e.utilidadJornal>0||e.baseJornal!=='Cargo'||!!e.basePorApoyo.C1||Object.values(e.preciosJornal.C1||{}).some(Boolean)||
-   e.margenJornal.C1!=null||guias.C1.some(x=>x.historial);
+ const vialPorFranja=detalleVial14(e,guias.C1);
  const apoyoTurno=(key:'C3'|'C16'|'C10',n:number,turno:string)=>servicioRotativo14(vincular14(e,key,cargar(key,n,turno,{horasOrdinariasDia:turno==='3x8'?e.ord8Apoyo:e.ord12Apoyo}),guias[key]));
  const recoger=(n:number,turno:string)=>apoyoTurno('C16',n,turno);
  const todos:any[]=[];let probados=0;
  for(const turno of turnos13){
   const guardias:any[]=[];
-  const maxT=turno==='3x8'?3:2;
-  const gt=maxT;
   for(const puestos of [...new Set([3,5,e.minimo,e.guardas||e.minimo])].sort((a,b)=>a-b)){
-   const j=cargar('C1',puestos,turno,{dias:d,turnosCubiertos:maxT,jornal8:e.jornal8,jornal12:e.jornal12,recargoTercero:CARGOS_BASE[0].recargoTercero});
-   for(const pago of ['Propio','Tercero']){
-    const ext=pago==='Tercero';
-    const g=vialPorFranja?vincular14({...e,pago},'C1',j,guias.C1):j;
-    const admisible=puestos>=e.minimo&&(!ext||g.jornalApto)&&gt<=maxT;
-    guardias.push(servicioRotativo14({...g,pago,externo:ext,costo:ext?g.costoTercero:g.costoPropio,admisible,
-     proveedor:ext?e.proveedoresApoyo?.C1||'':'',vialPorFranja}));
-   }
+   guardias.push(...opcionesViales14(e,per,puestos,turno,guias.C1,vialPorFranja));
   }
   const posibles=guardias.filter(j=>(!e.guardas||j.puestos===e.guardas)&&(e.pago==='Auto'||j.pago===e.pago));
   posibles.sort((a,b)=>Number(b.admisible)-Number(a.admisible)||a.costo-b.costo||a.puestos-b.puestos);

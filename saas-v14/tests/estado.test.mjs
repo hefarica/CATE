@@ -227,3 +227,24 @@ test('Personal de apoyo · el vínculo, la base mensual y las excepciones vuelve
   }
  }finally{d.close?.()}
 });
+
+test('Guardavías · 8 y 12 horas vuelven de SQL con un único costo en el plan y en el libro',async()=>{
+ const d=bd(),s=estado();
+ try{
+  let revision=0;
+  for(const turno of ['3x8','2x12'])for(const pago of ['Propio','Tercero']){
+   const cfg={t:400,meta:.08,modo:'Mecanizado',turno,pago,minimo:3,guardas:3,basePorApoyo:{C1:'Manual'},salarios:{C1:1950000},jornadaDetallada:1,dias:25,pagados:30,diasSemana:7};
+   const plan=motor.diseno13.calcular13(cfg);
+   s.spaces[0].z=motor.puente13.aLocal13(plan,vacio());
+   assert.equal((await api(d,'A',s,revision++)).status,200);
+   const z=(await (await api(d)).json()).estado.spaces[0].z;
+   const p=motor.diseno13.calcular13(z.proyecto13.entrada);
+   const sal=motor.sabana14.sabana14(p)['Guardavías 8 y 12 h'].slice(1);
+   assert.equal(sal.length,4);assert.ok(sal.every(r=>r[7]===1800&&r[8]===1950000));
+   const actual=sal.filter(r=>r[16]==='Presupuestado');
+   assert.equal(actual.length,1);assert.equal(actual[0][9],p.frentes[0].guardia.costo);
+   assert.equal(plan.costo,p.costo);
+   assert.deepEqual(sal.map(r=>Math.round(r[9])),[52429530,37098565,69738409,39328886]);
+  }
+ }finally{d.close?.()}
+});

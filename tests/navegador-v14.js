@@ -8,7 +8,14 @@
  const go=k=>hit(gen(),'[data-do="'+k+'"]');
  const view=()=>gen().getElementById('centro').shadowRoot;
  const pause=()=>new Promise(r=>setTimeout(r,55));
- add(!!gen()?.querySelector('.dark'),'inicio');go('ejemplo');go('centro');
+ add(!!gen()?.querySelector('.dark'),'inicio');
+ go('apoyos:Tercero');
+ add(gen().getElementById('result').hidden,'editar deja el proyecto sin resultados');
+ go('configNomina');
+ add(gen().getElementById('dt').open&&gen().getElementById('vialComparar').querySelector('details[open]'),'ver costos antes de generar');
+ go('cargoApoyo:C1');
+ add(gen().activeElement.id==='persona-C1','ir directamente a guardavías');
+ go('ejemplo');go('centro');
  let d=view();
  add(d.querySelector('#caso').options.length===100,'99 manual');
  d.querySelector('#caso').value='T400-3x8-P5';d.querySelector('#caso').onchange();act(d,'dT400-3x8-P5');act(d,'h3');

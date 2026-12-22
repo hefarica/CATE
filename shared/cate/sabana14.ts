@@ -1,6 +1,7 @@
 import { CARGOS_BASE } from './seed';
 import { baseApoyo14, clavesApoyo14, guia14 } from './jornal14';
 import { resumenFranja14, tituloCargo14, demandaPuesto14, especialistas14, especialidades14 } from './demanda14';
+import { compararGuardavias14 } from './guardavias14';
 import { ops13 } from './diseno13';
 
 // La dotación es una proyección de cobertura. Al no existir aún un rol nominal se
@@ -119,9 +120,12 @@ export function sabana14(plan:any,extra:any={},escenario='Plan actual'){
  const porTurno=hoja('Jornales por demanda','Frente|Cargo|Proveedor|Franja|Horas por jornal|Puestos simultáneos|Días activos|Jornales periodo|Horas cubiertas|COP por jornal|Costo día activo COP|Costo periodo COP|Días sin actividad|Costo inactivo COP|Origen del precio|Soporte|Básico de comparación COP|Fuente de la base|Escenario');
  const pagos=hoja('Precios documentados','Frente|Cargo|Franja|Concepto o documento|Cantidad pagada|Valor pagado COP|COP por jornal|Escenario');
  const conciliacion=hoja('Control de jornales','Frente|Servicio|Puestos por turno|Turnos por día|Jornales día|Días activos|Jornales totales|Cobertura por día h|Costo periodo COP|Costo en sábana COP|Control COP|Días inactivos|Importe inactivo COP|Escenario');
+ const vias=hoja('Guardavías 8 y 12 h','Frente|Vínculo|Turno h|Puestos|Personas en planta|Turnos por día|Turnos cubiertos|Horas de cobertura|Básico mensual COP|Costo directo COP|Generales COP|Total COP|COP por hora|COP por día activo|COP por puesto|COP por turno|Uso|Escenario');
+ const costosVia=hoja('Rubros guardavías','Frente|Concepto|Propio 8 h COP|Contratista 8 h COP|Propio 12 h COP|Contratista 12 h COP|Escenario');
  const reglas=hoja('Criterios de nómina','Escenario|Parámetro|Valor|Unidad y alcance');
  const nota=(k:string,v:any,txt:string)=>reglas(escenario,k,v,txt);
  for(const x of plan.entrada.soportesJornal||[])pagos(x.frente,CARGOS_BASE.find(c=>c.id===x.cargo)?.nombre,x.franja,x.soporte,x.cantidad,x.importe,x.importe/x.cantidad,escenario);
+ nota('Guardavías 8 y 12 h','Comparativo','Solo una alternativa por frente entra en el plan. Rubros guardavías suma el costo directo. Si hay cotización, el ajuste al precio aplicado reemplaza el cálculo guía del servicio. Las 12 h son una simulación de costos y requieren revisión de relevos.');
  nota('Proyecto',plan.entrada.nombre,'Presupuesto de personal antes de gastos generales');
  nota('Destino',plan.ingenio.nombre,plan.entrada.municipios.join(', '));
  nota('Escenario',plan.entrada.t,'t por día solicitadas. Cada escenario se analiza por separado.');
@@ -164,6 +168,15 @@ export function sabana14(plan:any,extra:any={},escenario='Plan actual'){
  nota('Cálculo de jornada','CST arts. 160, 161, 168 y 179','https://normograma.mintic.gov.co/mintic/compilacion/docs/codigo_sustantivo_trabajo.htm');
  for(const f of plan.frentes){
   const a=personal14(f,extra),e=configuracion14(plan.entrada,f.id);
+  // Las alternativas se comparan para la cantidad de puestos del frente elegido.
+  const cmp=compararGuardavias14({...e,guardas:f.guardia.puestos,turno:f.turno});
+  for(const alt of cmp.alternativas){
+   const g=alt.g,activo=f.guardia.hTurno===g.hTurno&&f.guardia.externo===g.externo;
+   vias(f.id,g.externo?'Contratista':'Propio',g.hTurno,cmp.puestos,g.externo?null:g.plantilla,g.turnos,g.jornales,cmp.horas,
+    g.externo?cmp.baseServicio:cmp.basePlanta,alt.costo,alt.gg,alt.total,alt.hora,alt.porDia,alt.porPuesto,alt.jornal,
+    activo?'Presupuestado':'Solo comparar',escenario);
+  }
+  for(const campo of Object.keys(cmp.alternativas[0].desglose))costosVia(f.id,campo,...cmp.alternativas.map(v=>v.desglose[campo]),escenario);
   const resto=especialidades14.filter(id=>!f.personal.some((p:any)=>p.cargoId===id)).map(cargoId=>({cargoId,nombre:tituloCargo14(cargoId),soloGuia:true}));
   for(const p of [...f.personal,...resto]){
    if(clavesApoyo14[p.cargoId]){
