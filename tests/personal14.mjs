@@ -335,3 +335,69 @@ test('Sin horas demandadas el taller externo no suma mantenimiento',()=>{
  const a=x.frentes[0].equipos.find(t=>t.tipo==='Alzadora');
  igual(a.tecnica.total,0);igual(a.paq.preventivo,0);assert.ok(a.paq.valido);
 });
+
+const {elegirVinculo14,vinculoApoyo14,baseApoyo14}=await import('../shared/cate/jornal14.ts');
+const puestosApoyo=['C1','C3','C10','C16'];
+test('Selección inicial · propio conserva nómina y contratista activa el jornal para los cuatro apoyos',()=>{
+ for(const turno of ['12x24','3x8']){
+  const anterior={...dic,turno,baseJornal:'Manual',salarioJornal:1950000,salarios:{C1:2300000}};
+  const planta=elegirVinculo14(anterior,'Propio');
+  const contrato=elegirVinculo14(planta,'Tercero');
+  assert.equal(vinculoApoyo14(planta),'Propio');assert.equal(vinculoApoyo14(contrato),'Tercero');
+  assert.equal(vinculoApoyo14({...contrato,vinculoDes:'Propio'}),'PorCargo');
+  assert.equal(anterior.pago,'Tercero');
+  const x=proy(planta),y=proy(contrato);
+  for(const id of puestosApoyo){
+    const a=cargo(x,id),b=cargo(y,id);
+    assert.equal(a.salario,1950000);assert.equal(a.externo,false);assert.equal(a.pagados,30);igual(a.costo,a.costoPropio);
+    assert.equal(b.baseServicio,1950000);assert.equal(b.externo,true);
+    assert.equal(b.jornales,b.puestos*25*(turno==='3x8'?3:2));
+    igual(b.costo,b.jornales*b.jornal);igual(b.costo,b.porTurno.reduce((s,r)=>s+r.costo,0));
+  }
+  for(const p of [x,y]){
+   igual(personal14(p.frentes[0]).diferencia,0);
+   igual(evaluarModelo(aCRM13(p)).total.costo,p.costo);
+   const criterios=sabana14(p)['Criterios de nómina'].filter(r=>String(r[3]).includes('Base manual de apoyo'));
+   assert.equal(criterios.length,4);
+   assert.ok(criterios.every(r=>r[2]===(p===x?'Propio · Nómina mensual':'Contratista · Por jornal')));
+   igual(calcular13(JSON.parse(JSON.stringify(p.entrada))).costo,p.costo);
+  }
+  assert.deepEqual(x.frentes[0].equipos.map(q=>q.paq.operador),y.frentes[0].equipos.map(q=>q.paq.operador));
+ }
+});
+test('Mínimo del período e importe manual cambian la estimación sin alterar la cotización',()=>{
+ const antiguo={...dic,baseJornal:'Minimo',ajustes:{smmlv:1800000},salarioJornal:2200000,salarios:{C1:2700000}};
+ const ref=proy(antiguo),manual=proy({...antiguo,baseJornal:'Manual'});
+ for(const id of puestosApoyo){
+  assert.equal(cargo(ref,id).baseServicio,1800000);
+  assert.equal(cargo(manual,id).baseServicio,2200000);
+  assert.ok(cargo(ref,id).costo<cargo(manual,id).costo);
+ }
+ for(const baseJornal of ['Manual','Minimo']){
+  const q=proy({...antiguo,baseJornal,jornal12:310000});
+  igual(cargo(q,'C1').costo,150*310000);
+  assert.equal(optimizarBase14({...q.entrada},'C1',12,300000).maximo,optimizarBase14({...q.entrada,baseJornal:'Cargo'},'C1',12,300000).maximo);
+ }
+ for(const salarioJornal of [null,0,1799999,NaN])assert.throws(()=>proy({...antiguo,baseJornal:'Manual',salarioJornal}),/base|mensual/i);
+ assert.throws(()=>proy({...antiguo,baseJornal:'desconocida'}),/base salarial/);
+});
+test('Excepciones por cargo y por frente prevalecen sin contaminar el siguiente frente',()=>{
+ const cfg=elegirVinculo14({...dic,numero:2,baseJornal:'Manual',salarioJornal:2200000,basePorApoyo:{C3:'Minimo'},frentes:{
+   F2:{pago:'Propio',baseJornal:'Minimo',basePorApoyo:{C16:'Manual'},salarios:{C16:2345678}}
+ }},'Tercero');
+ const p=proy(cfg);
+ const buscar=(i,id)=>p.frentes[i].personal.find(x=>x.cargoId===id);
+ assert.equal(buscar(0,'C1').baseServicio,2200000);assert.equal(buscar(1,'C1').externo,false);
+ assert.equal(buscar(1,'C1').salario,PERIODO_BASE.smmlv);
+ assert.equal(buscar(1,'C16').baseServicio,2345678);assert.equal(buscar(0,'C16').baseServicio,2200000);
+ for(const i of [0,1])assert.equal(buscar(i,'C3').baseServicio,PERIODO_BASE.smmlv);
+ assert.equal(baseApoyo14(cfg,'C2').salario,baseApoyo14({},'C2').salario);
+ igual(evaluarModelo(aCRM13(p)).total.costo,p.costo);
+});
+test('Archivo anterior · se conserva el presupuesto hasta elegir el nuevo esquema',()=>{
+ const cfg={pago:'Tercero',jornadaDetallada:0,baseJornal:'Cargo'};
+ const x=proy(cfg),y=proy(elegirVinculo14(cfg,'Tercero'));
+ assert.ok(!cargo(x,'C1').vialPorFranja);assert.ok(cargo(y,'C1').vialPorFranja);
+ assert.equal(y.entrada.jornadaDetallada,0);
+ igual(calcular13(x.entrada).costo,x.costo);
+});

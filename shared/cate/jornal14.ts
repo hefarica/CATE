@@ -89,12 +89,44 @@ function precioPagado14(e:any,cargo:string,b:typeof franjas14[number]){
  }
  return null;
 }
-export function guia14(e:any,id:string){
+// Estos cuatro cargos cubren puestos por turno. Operadores, taller y corte
+// mantienen la decisión de su paquete, rutina o tarifa por tonelada.
+export const clavesApoyo14:Record<string,string>={C1:'pago',C3:'vinculoAyu',C16:'vinculoRec',C10:'vinculoDes'};
+export const basesApoyo14=['Minimo','Manual','Transporte','Cargo'];
+export function vinculoApoyo14(e:any){
+ const valores=Object.values(clavesApoyo14).map(k=>e[k]);
+ return valores.every(v=>v==='Propio')?'Propio':valores.every(v=>v==='Tercero')?'Tercero':'PorCargo';
+}
+export function elegirVinculo14(e:any,modo:string){
+ if(!['Propio','Tercero'].includes(modo))throw Error('Elegí personal propio o contratista.');
+ return {...e,porFranjaApoyo:1,...Object.fromEntries(Object.values(clavesApoyo14).map(k=>[k,modo]))};
+}
+export function baseApoyo14(e:any,id:string,planta=false){
+ const cargo=CARGOS_BASE.find(c=>c.id===id);
+ if(!cargo)throw Error('Cargo de apoyo desconocido.');
+ const esApoyo=Object.hasOwn(clavesApoyo14,id);
+ const local=esApoyo&&e.basePorApoyo?.[id];
+ const modo=esApoyo?local||e.baseJornal||'Cargo':'Cargo';
+ const piso=e.ajustes?.smmlv??PERIODO_BASE.smmlv;
+ const editado=e.salarios?.[id];
+ if(modo==='Minimo')return {salario:piso,fuente:'Salario mínimo del período'};
+ if(modo==='Manual'){
+  const salario=local?editado:e.salarioJornal;
+  const contexto=local?' de '+cargo.nombre:' del personal de apoyo';
+  if(!Number.isFinite(salario)||salario<=0||salario>1e12)throw Error('Ingresá el salario base mensual'+contexto+' en COP.');
+  if(salario<piso)throw Error('La base manual'+contexto+' debe ser como mínimo $'+piso.toLocaleString('es-CO')+' al mes.');
+  return {salario,fuente:local?'Base manual del cargo':'Base manual de apoyo'};
+ }
+ // En los diseños anteriores los básicos individuales tenían prioridad.
+ const transporte=!planta&&modo==='Transporte'&&['C1','C3','C16'].includes(id);
+ const salario=editado??(transporte?2000000:cargo.salarioBase);
+ const fuente=editado!=null?'Básico indicado':!transporte?'Cargo del proyecto':id==='C16'?'Ayudante homologado · revisar':'Transporte 2026 · '+(id==='C1'?'F72':'F73');
+ return {salario,fuente};
+}
+export function guia14(e:any,id:string,simulado?:number){
  const per=periodoCivil14(e,PERIODO_BASE), c=CARGOS_BASE.find(x=>x.id===id)!;
- const transporte=e.baseJornal==='Transporte'&&['C1','C3','C16'].includes(id);
- const editado=e.salarios?.[id], dias=e.dias??25;
- const s=editado??(transporte?2000000:c.salarioBase), pct=per.pctDominicalFestivo;
- const baseOrigen=editado!=null?'Básico indicado':!transporte?'Cargo del proyecto':id==='C16'?'Ayudante homologado · revisar':'Transporte 2026 · '+(id==='C1'?'F72':'F73');
+ const {salario:s,fuente:baseOrigen}=simulado==null?baseApoyo14(e,id):{salario:simulado,fuente:'Básico simulado'};
+ const dias=e.dias??25,pct=per.pctDominicalFestivo;
  const tarifa=e.preciosJornal?.[id]??{}, margen=e.margenJornal?.[id]??e.utilidadJornal??0;
  const pref=({C1:'jornal',C3:'ayu',C16:'rec',C10:'des'} as Record<string,string>)[id];
  return franjas14.map(x=>{
@@ -138,7 +170,7 @@ export function guia14(e:any,id:string){
 export function optimizarBase14(e:any,id:string,h:number,tope:number){
  const piso=Math.ceil(e.ajustes?.smmlv??PERIODO_BASE.smmlv);
  if(!(tope>0&&Number.isFinite(tope)&&tope<=1e10)||![8,12].includes(h))throw Error('Indicá un tope de precio por jornal de 8 o 12 horas.');
- const medir=(s:number)=>guia14({...e,salarios:{...e.salarios,[id]:s}},id)
+ const medir=(s:number)=>guia14(e,id,s)
    .filter(r=>r.horas===h).reduce((a,r)=>a+r.estimado*h/24,0);
  let maximo=0;
  for(const [ini,fin] of [[piso,2*piso],[2*piso+1,Math.max(2*piso+1,Math.ceil(tope*100))]]){
@@ -154,7 +186,7 @@ export function vincular14(e:any,key:'C1'|'C3'|'C16'|'C10',op:any,filas:ReturnTy
  const jornalCotizado=fr.every(r=>r.ofertado);
  const jornalApto=jornal>=jornalMinimo&&fr.every(r=>r.cubre);
  const costoTercero=op.jornales*jornal;
- const eleccion=key==='C1'?e.pago:key==='C3'?e.vinculoAyu:key==='C10'?e.vinculoDes:e.vinculoRec;
+ const eleccion=e[clavesApoyo14[key]];
  const oferta=jornalCotizado&&jornalApto;
  const externo=eleccion==='Tercero'||(eleccion==='Auto'&&oferta&&costoTercero<op.costoPropio);
  return {...op,jornal,jornalMinimo,jornalCotizado,jornalApto,jornalSugerido:avg('estimado'),costoTercero,

@@ -1,5 +1,5 @@
 import { CARGOS_BASE } from './seed';
-import { guia14 } from './jornal14';
+import { baseApoyo14, clavesApoyo14, guia14 } from './jornal14';
 import { resumenFranja14, tituloCargo14, demandaPuesto14, especialistas14, especialidades14 } from './demanda14';
 import { ops13 } from './diseno13';
 
@@ -52,7 +52,7 @@ export function personal14(f:any,extra:any={}){
     key,cargo:p.nombre,labor,tipo,cuenta,paquete,equipo:equipo?.tipo||'',ref,serie:activo.serie||'',
     proveedor:externo?prov||activo.tercero||'':'',bloque:fr?fr.turno:bloque,puesto,grupo:fr?null:grupo,cobertura:fr?'Por demanda':grupo?'Base':i<p.base+p.reserva?'Reserva':'Relevo',
     salario:fr?p.baseServicio:incOp?.salario??base,hora:esTon?null:fr?p.baseServicio/p.horasMes:(incOp?.hora??p.horaBase),tarifa:fr?fr.valor:tarifa,unidad,origen:fr?fr.origen:origen,
-    fuenteBasico:fr?p.fuenteBase:incOp?.origen||(!externo?'Planta':esTon?'Por tonelada':'Estimación por cargo'),
+    fuenteBasico:fr?p.fuenteBase:incOp?.origen||(!externo?p.origenPlanta||'Planta':esTon?'Por tonelada':'Estimación por cargo'),
     costoIncluido:incOp?.costoPersona??null,brutoIncluido:incOp?incOp.bruto/n:null,cantidad:cantidad===null?null:cantidad/n,
     jornales:esTon?null:p.jornales/n,horas:esTon?null:p.horasCubiertas/n,he:esTon||fr?null:(incOp?.extras??p.extraHorasPlan)/n,
     basico:detalle('basico'),auxilio:detalle('auxilio'),nocturno:detalle('nocturno'),festivo:detalle('festivo'),
@@ -80,7 +80,7 @@ export function personal14(f:any,extra:any={}){
 
 export function configuracion14(e:any,id:string){
  const v=e.frentes?.[id]||{};
- const d={...e,...v,frenteJornal:id,salarios:{...e.salarios,...v.salarios},margenJornal:{...e.margenJornal,...v.margenJornal},preciosJornal:{} as any};
+ const d={...e,...v,frenteJornal:id,basePorApoyo:{...e.basePorApoyo,...v.basePorApoyo},salarios:{...e.salarios,...v.salarios},margenJornal:{...e.margenJornal,...v.margenJornal},preciosJornal:{} as any};
  for(const k of ['C1','C3','C16','C10'])d.preciosJornal[k]={...e.preciosJornal?.[k],...v.preciosJornal?.[k]};
  return d;
 }
@@ -166,6 +166,10 @@ export function sabana14(plan:any,extra:any={},escenario='Plan actual'){
   const a=personal14(f,extra),e=configuracion14(plan.entrada,f.id);
   const resto=especialidades14.filter(id=>!f.personal.some((p:any)=>p.cargoId===id)).map(cargoId=>({cargoId,nombre:tituloCargo14(cargoId),soloGuia:true}));
   for(const p of [...f.personal,...resto]){
+   if(clavesApoyo14[p.cargoId]){
+    const base=baseApoyo14(e,p.cargoId,!p.externo);
+    nota(f.id+' · '+p.nombre,p.externo?'Contratista · Por jornal':'Propio · Nómina mensual',base.fuente+' · '+(p.externo?p.baseServicio??base.salario:p.salario).toLocaleString('es-CO')+' COP/mes. '+(p.externo?'Precio aplicado según '+(p.fuenteServicio||'servicio')+'.':'La estimación por jornal solo sirve para comparar.'));
+   }
    const w=p.soloGuia?{filas:[] as any[],modelo:e}:demandaPuesto14(e,f,p);
    const guia=guia14(w.modelo,p.cargoId);
    for(const r of resumenFranja14(guia)){

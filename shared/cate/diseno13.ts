@@ -3,7 +3,7 @@
  */
 import { PERIODO_BASE, INGENIOS_BASE, CARGOS_BASE, EQUIPOS_BASE, MIX_BASE } from './seed';
 import { MUNICIPIOS, INGENIOS_UBICACIONES, distanciaKm } from './ubicacion';
-import { clavesJornal14, guia14, vincular14, validarSoportes14, servicioRotativo14 } from './jornal14';
+import { clavesApoyo14, basesApoyo14, baseApoyo14, clavesJornal14, guia14, vincular14, validarSoportes14, servicioRotativo14 } from './jornal14';
 import { periodoCivil14, calendario14 } from './calendario14';
 import { puestos14, especialidades14, referenciaHora14, demandaTecnica14 } from './demanda14';
 import { jornadas13 } from './jornadas13';
@@ -30,7 +30,7 @@ export function normalizar13(x:any){
  const e:any={nombre:'Proyecto de cosecha',modo:'Mecanizado',t:400,ingenio:'INCAUCA',municipios:['cauca-miranda'],tarifas:'Rentable',
  dias:25,pagados:30,horas:24,semana:42,diasSemana:7,reserva:.05,turno:'Auto',pago:'Auto',paquete:0,guardas:0,minimo:5,
  cobertura:1,jornal8:0,jornal12:0,turnosGuardas:0,diasGuardas:null,numero:1,tHa:115,vagones:1,cortePersona:3.5,ayudantes:3,
- supervisores:1,despachadores:1,monitores:0,recogedores:-1,minimoRecogedores:2,vinculoRec:"Auto",rec8:0,rec12:0,vinculoAyu:"Auto",ayu8:0,ayu12:0,baseJornal:'Cargo',soportesJornal:[],vinculoDes:'Propio',des8:0,des12:0,utilidadJornal:0,mesJornal:'',descansoJornal:0,tarifaOperador:'Contrato',tarifaTaller:'Contrato',turnoTaller:'Dia',jornadaDetallada:0,ord12Apoyo:7,ord8Apoyo:8,preciosJornal:{},margenJornal:{},proveedoresApoyo:{},plazo:30,capital:0,retenido:0,tenencia:0,
+ supervisores:1,despachadores:1,monitores:0,recogedores:-1,minimoRecogedores:2,vinculoRec:"Auto",rec8:0,rec12:0,vinculoAyu:"Auto",ayu8:0,ayu12:0,baseJornal:'Cargo',basePorApoyo:{},soportesJornal:[],vinculoDes:'Propio',des8:0,des12:0,utilidadJornal:0,mesJornal:'',descansoJornal:0,tarifaOperador:'Contrato',tarifaTaller:'Contrato',turnoTaller:'Dia',jornadaDetallada:0,ord12Apoyo:7,ord8Apoyo:8,preciosJornal:{},margenJornal:{},proveedoresApoyo:{},plazo:30,capital:0,retenido:0,tenencia:0,
  fleteCalculo:'Lineal',fleteTabla:'Integral',km:{},pesos:{},precios:{},ofertas:{},salarios:{},equipos:{},fijas:{},ajustes:{},paquetes:{},frentes:{},...structuredClone(x)};
  e.nombre=String(e.nombre||'').trim()||'Proyecto de cosecha';
  require13(seria(e.meta,0.000001,.999999),'Ingresá una meta de margen sobre ventas superior a 0 % e inferior a 100 %.');
@@ -60,7 +60,13 @@ export function normalizar13(x:any){
  require13(['Auto','Propio','Tercero'].includes(e.vinculoRec),'Verificá el vínculo de los recogedores.');
  require13(['Auto','Propio','Tercero'].includes(e.vinculoAyu),'Verificá el vínculo de los ayudantes.');
  require13([7,8].includes(e.ord12Apoyo)&&[7,8].includes(e.ord8Apoyo),'Elegí 7 u 8 horas ordinarias para ayudantes y recogedores.');
- require13(['Cargo','Transporte'].includes(e.baseJornal),'Revisá la referencia de jornales.');
+ require13(basesApoyo14.includes(e.baseJornal),'Revisá la base salarial de los jornales.');
+ validarMapa(e.basePorApoyo,Object.keys(clavesApoyo14),'base salarial por cargo');
+ for(const v of Object.values(e.basePorApoyo))require13(basesApoyo14.includes(String(v)),'Revisá la base salarial por cargo.');
+ if(e.porFranjaApoyo!=null)require13([0,1].includes(e.porFranjaApoyo),'Revisá el cálculo de apoyo por franja.');
+ if(e.baseJornal==='Manual')baseApoyo14({...e,basePorApoyo:{}},'C1');
+ if(e.salarioJornal!=null)require13(seria(e.salarioJornal),'Revisá la base mensual en COP.');
+ for(const id of Object.keys(clavesApoyo14))baseApoyo14(e,id);
  validarSoportes14(e.soportesJornal,e.numero);
  for(const k of ['preciosJornal','margenJornal','proveedoresApoyo'])validarMapa(e[k],k==='margenJornal'?puestos14:['C1','C3','C16','C10'],k);
  for(const [id,d] of Object.entries(e.preciosJornal)){
@@ -120,15 +126,15 @@ function dimension13(e:any,id:string,per:any,ingenio:any,baseReal:boolean){
  const flete=fletes14(e,flota.rutas,cot.fleteFijo??ingenio.fleteFijo,cot.fleteKm??ingenio.fleteKm);
  const refs=[cot.corte??(manual?ingenio.corteManual:ingenio.corteMecanico),cot.cadeneo??(manual?ingenio.cadeneoManual:ingenio.cadeneoMecanico),manual?(cot.alce??e.precios.alce??ingenio.alce):0,flete.activa];
  const tarifaRef=refs.reduce((a,b)=>a+b,0), ingreso=tm*tarifaRef;
- const salario=(key:string)=>e.salarios[key]??CARGOS_BASE.find(a=>a.id===key)!.salarioBase;
+ const salario=(key:string)=>baseApoyo14(e,key,true).salario;
  const cargar=(key:string,puestos:number,turno:string,extras:any={})=>{
   const cargo=CARGOS_BASE.find(c=>c.id===key)!;
   const j=jornadas13({puestos,esquema:turno,per,semana:e.semana,dias:d,pagados:e.pagados,diasSemana:e.diasSemana,reserva:e.reserva,salario:salario(key),auxilio:cargo.auxilio,...(e.jornadaDetallada?{horasOrdinariasDia:turno==='3x8'?e.ord8Apoyo:e.ord12Apoyo}:{}),...extras});
-  return {...j, cargoId:key,nombre:({C16:'Recogedores manuales detrás de la alzadora',C2:'Alzador · operador de la alzadora'} as Record<string,string>)[key]||cargo.nombre,salarioSolicitado:extras.salario??salario(key),salario:j.salario,externo:false,costo:j.costoPropio};
+  return {...j, cargoId:key,origenPlanta:clavesApoyo14[key]?baseApoyo14(e,key,true).fuente:undefined,nombre:({C16:'Recogedores manuales detrás de la alzadora',C2:'Alzador · operador de la alzadora'} as Record<string,string>)[key]||cargo.nombre,salarioSolicitado:extras.salario??salario(key),salario:j.salario,externo:false,costo:j.costoPropio};
  };
  const operativo={...e,frenteJornal:id};
  const guias={C1:guia14(operativo,'C1'),C3:guia14(operativo,'C3'),C16:guia14(operativo,'C16'),C10:guia14(operativo,'C10')};
- const vialPorFranja=e.jornadaDetallada||!!e.mesJornal||e.utilidadJornal>0||e.baseJornal==='Transporte'||Object.values(e.preciosJornal.C1||{}).some(Boolean)||
+ const vialPorFranja=e.porFranjaApoyo||e.jornadaDetallada||!!e.mesJornal||e.utilidadJornal>0||e.baseJornal!=='Cargo'||!!e.basePorApoyo.C1||Object.values(e.preciosJornal.C1||{}).some(Boolean)||
    e.margenJornal.C1!=null||guias.C1.some(x=>x.historial);
  const apoyoTurno=(key:'C3'|'C16'|'C10',n:number,turno:string)=>servicioRotativo14(vincular14(e,key,cargar(key,n,turno,{horasOrdinariasDia:turno==='3x8'?e.ord8Apoyo:e.ord12Apoyo}),guias[key]));
  const recoger=(n:number,turno:string)=>apoyoTurno('C16',n,turno);
@@ -391,9 +397,9 @@ export function calcular13(datos:any):any{
  require13(pesos.every(q=>seria(q,.0001)),'Cada frente debe tener una participación positiva.');
  const frentes=ids.map((id,j)=>{
   const overrides=e.frentes[id]||{};
-  validarMapa(overrides,['peso','modo','municipios','fijas','turno','pago','baseJornal','vinculoDes','despachadores','des8','des12','utilidadJornal','guardas','minimo','paquete','horas','paquetes','equipos','tHa','jornal8','jornal12','recogedores','minimoRecogedores','ofertas','rec8','rec12','vinculoRec','ayudantes','vinculoAyu','ayu8','ayu12','ord8Apoyo','ord12Apoyo','preciosJornal','proveedoresApoyo','margenJornal','salarios','corteManual','fleteTabla','fleteCalculo'],'frente');
+  validarMapa(overrides,['peso','modo','municipios','fijas','turno','pago','porFranjaApoyo','baseJornal','salarioJornal','basePorApoyo','vinculoDes','despachadores','des8','des12','utilidadJornal','guardas','minimo','paquete','horas','paquetes','equipos','tHa','jornal8','jornal12','recogedores','minimoRecogedores','ofertas','rec8','rec12','vinculoRec','ayudantes','vinculoAyu','ayu8','ayu12','ord8Apoyo','ord12Apoyo','preciosJornal','proveedoresApoyo','margenJornal','salarios','corteManual','fleteTabla','fleteCalculo'],'frente');
   const det={...e,...overrides,t:e.t*pesos[j]/pesos.reduce((s,x)=>s+x,0),fijas:{...e.fijas,...overrides.fijas},paquetes:{...e.paquetes,...overrides.paquetes}};
-  for(const k of ['proveedoresApoyo','margenJornal','salarios'])det[k]={...e[k],...overrides[k]};
+  for(const k of ['proveedoresApoyo','margenJornal','salarios','basePorApoyo'])det[k]={...e[k],...overrides[k]};
   for(const k of ['equipos','ofertas','preciosJornal'])det[k]=Object.fromEntries([...new Set([...Object.keys(e[k]),...Object.keys(overrides[k]||{})])].map(key=>[key,{...e[k][key],...overrides[k]?.[key]}]));
   const mist=det.municipios;
   if(overrides.municipios)require13(mist.every((key:string)=>e.municipios.includes(key)),'Las rutas del frente deben pertenecer a los municipios del proyecto.');

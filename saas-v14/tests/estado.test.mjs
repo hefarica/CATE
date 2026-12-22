@@ -200,3 +200,30 @@ test('Calendario de jornales, despachadores y horas de taller · diez paquetes l
  }
  d.close?.();
 });
+
+test('Personal de apoyo · el vínculo, la base mensual y las excepciones vuelven de SQL y concilian al peso',async()=>{
+ const d=bd(),s=estado();
+ const simular=Function('cate13',js.slice(js.indexOf('const packs='),js.indexOf('const SEED='))+'\nreturn simulate')({...motor.flota13,...motor.fletes14});
+ let rev=0;
+ try{
+  for(const tipo of ['Propio','Tercero'])for(const baseJornal of ['Minimo','Manual']){
+   const cfg=motor.jornal14.elegirVinculo14({t:400,meta:.08,modo:'Manual',dias:25,pagados:30,turno:'12x24',paquete:5,mesJornal:'2026-12',jornadaDetallada:1,utilidadJornal:.1,
+    minimo:3,guardas:3,ayudantes:2,recogedores:2,despachadores:1,baseJornal,salarioJornal:1950000,basePorApoyo:{C3:'Manual'},salarios:{C3:2100000},
+    corteManual:motor.corte14.referenciaCorte14()},tipo);
+   const plan=motor.diseno13.calcular13(cfg);
+   s.spaces[0].z=motor.puente13.aLocal13(plan,vacio());
+   assert.equal((await api(d,'A',s,rev++)).status,200);
+   const z=(await (await api(d)).json()).estado.spaces[0].z;
+   const ent=z.proyecto13.entrada;
+   assert.equal(motor.jornal14.vinculoApoyo14(ent),tipo);assert.equal(ent.baseJornal,baseJornal);
+   assert.equal(ent.salarioJornal,1950000);assert.deepEqual(ent.basePorApoyo,cfg.basePorApoyo);
+   const rec=motor.diseno13.calcular13(ent);
+   assert.equal(rec.costo,plan.costo);
+   const f=rec.frentes[0],a=simular(z,z.Frentes[0]);
+   const apoyo=f.personal.find(r=>r.cargoId==='C3');
+   assert.equal(tipo==='Propio'?apoyo.salario:apoyo.baseServicio,2100000);
+   for(const [k,l] of [['cost','costo'],['fixed','fijo'],['variable','variable'],['profit','utilidad']])
+    assert.equal(Math.round(a[k]),Math.round(f[l]),k+' '+tipo+' '+baseJornal);
+  }
+ }finally{d.close?.()}
+});
