@@ -170,7 +170,7 @@ export function demandaLabor(frente: Frente, labor: Labor, equipos: Equipo[]): n
  * El operador se valora una vez en el equipo y se clasifica al consolidar. */
 type Contrato13 = {
   cargo: string; idCargo?: string; salario: number; retenido: number; tenencia: number;
-  diasSemana: number; reserva: number; horas: number; hTransporte: number;
+  diasSemana: number; reserva: number; horas: number; ordinarias?:number; hTransporte: number;
   paquetes: Record<number, number>; seleccionado: number; alquilerBase: number;
 };
 const contrato13 = (eq: Equipo) => (eq as Equipo & { operacion13?: Contrato13 }).operacion13;
@@ -203,7 +203,7 @@ export function costoEquipo(eq: Equipo, mix: MixEquipo | undefined, paqueteId: s
     const plantilla = jornadas13({puestos:acuerdo.cargo ? unidades : 0,
       esquema:frente.turno === "12/24" ? "12x24" : frente.turno,per:p,
       semana:p.jornadaMaxSemanal,dias:p.diasConCaña ?? p.diasOperacion,pagados:p.diasPagados,
-      diasSemana:acuerdo.diasSemana,reserva:acuerdo.reserva,
+      diasSemana:acuerdo.diasSemana,reserva:acuerdo.reserva,horasOrdinariasDia:acuerdo.ordinarias,
       salario:operador ? operador.salarioBase : acuerdo.salario,auxilio:operador ? operador.auxilio : undefined});
     const precio = numero === acuerdo.seleccionado || acuerdo.seleccionado < 5 || acuerdo.seleccionado > 8
       ? eq.alquilerH : acuerdo.alquilerBase;
@@ -495,7 +495,7 @@ function evaluarFrente(f: Frente, input: ModeloInput, cc: Record<string, CostoCa
       });
       if (jornada.plantilla) costo = jornada.costoPropio * n / jornada.plantilla;
     }
-    if (c.propietario === "Tercero" && ((id === "C16" && c.jornalRecogedor)||(id === "C3" && c.jornalCuadrilla))) valorApoyosExternos += costo;
+    if (c.propietario === "Tercero" && ((id === "C16" && c.jornalRecogedor)||((id === "C3"||id === "C10") && c.jornalCuadrilla))) valorApoyosExternos += costo;
     else personas += n;
     costoPersonal += costo;
     const labor = puesto && id === 'C12' && c.labor === 'Todas' ? laboresList[0] : c.labor;
@@ -541,7 +541,8 @@ function evaluarFrente(f: Frente, input: ModeloInput, cc: Record<string, CostoCa
   if (plantilla) {
     // Cada cuadrilla de cuatro técnicos requiere una movilidad. El taller es
     // un costo único, prorrateado por horas técnicas, nunca por horas de motor.
-    const cuadrillas = horasEqF > 0 ? Math.ceil(horasEqF / (4 * p.horasOrdinariasMes)) : 0;
+    const tecnicos = sum(plantilla.filter(x => ["C13","C14","C15"].includes(x.cargoId)), x => x.puestos);
+    const cuadrillas = horasEqF > 0 ? Math.max(Math.ceil(tecnicos/4), Math.ceil(horasEqF / (4 * p.horasOrdinariasMes))) : 0;
     moTaller += cuadrillas * p.camionetaTallerMes;
     eqTotal += moTaller;
   }

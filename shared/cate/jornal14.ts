@@ -1,6 +1,7 @@
 import { CARGOS_BASE, PERIODO_BASE } from './seed';
 
-// Régimen ordinario. Ley 2466/2025, arts. 10 a 14, CST art. 168 y Circular 101/2025.
+import { periodoCivil14, distribuir14 } from './calendario14';
+// Régimen ordinario. Ley 2466/2025, arts. 10 a 14 y CST arts. 160, 161, 168 y 179.
 // Horas civiles desde las 06. Un festivo al pasar medianoche cambia solo su tramo.
 export const franjas14 = [
  {id:'D12',inicio:6,horas:12,nombre:'06–18 · día'},
@@ -20,12 +21,30 @@ export function horas14(inicio:number,horas:number,ordinarias=horas===12?7:8){
  }
  return {od,on,ed,en,manana};
 }
-export function precioJornal14(per:any,sueldo:number,inicio:number,horas:number,hFestivo:number,conAux=true,comision=0,ordinarias=horas===12?7:8){
+export function precioJornal14(per:any,sueldo:number,inicio:number,horas:number,hFestivo:number,conAux=true,comision=0,ordinarias=horas===12?7:8,civil?:any){
  const b=horas14(inicio,horas,ordinarias);
  const salario=Math.max(per.smmlv,sueldo), hora=salario/per.horasOrdinariasMes;
- const basico=(b.od+b.on)*hora,noche=b.on*hora*per.recargoNocturno;
- const extraDia=b.ed*hora*(1+per.horaExtraDiurna),extraNoche=b.en*hora*(1+per.horaExtraNocturna);
- const festivo=hFestivo*hora*per.dominicalFestivo,devengado=basico+noche+extraDia+extraNoche+festivo;
+ const tramos:any[]=[];
+ let basico=0,noche=0,extraDia=0,extraNoche=0,festivo=0;
+ for(let i=0;i<horas;i++){
+  const h=(inicio+i)%24, esNoche=h>=19||h<6,extra=i>=ordinarias;
+  const segundo=inicio+i>=24;
+  const fecha=civil?(segundo?civil.b:civil.a):null;
+  const fest=fecha?fecha.f:hFestivo===horas||hFestivo>0&&(hFestivo===b.manana?segundo:!segundo);
+  const base=salario/(fecha?.divisor??per.horasOrdinariasMes);
+  const plus=extra?(esNoche?per.horaExtraNocturna:per.horaExtraDiurna):esNoche?per.recargoNocturno:0;
+  const desc=fest?(fecha?.recargo??per.dominicalFestivo):0,unit=base*(1+plus+desc);
+  const tipo=(extra?'Extra ':'Ordinaria ')+(esNoche?'nocturna':'diurna')+(fest?' festiva':'');
+  const reloj=(n:number)=>String(n%24).padStart(2,'0')+':00';
+  const ultimo=tramos.at(-1);
+  if(ultimo&&ultimo.tipo===tipo&&ultimo.unit===unit&&h!==0){
+   ultimo.hasta=reloj(h+1);ultimo.cantidad++;ultimo.importe+=unit;
+  }else tramos.push({tipo,fest,extra,nocturna:esNoche,desde:reloj(h),hasta:reloj(h+1),cantidad:1,base,plus,desc,unit,importe:unit});
+  if(extra){if(esNoche)extraNoche+=base*(1+plus);else extraDia+=base*(1+plus);}
+  else {basico+=base;noche+=base*plus;}
+  festivo+=base*desc;
+ }
+ const devengado=basico+noche+extraDia+extraNoche+festivo;
  // Un día salarial equivale a 1/30. Una extra no causa otro auxilio ni otra dotación.
  const proporcion=1/30, bajo=salario<=2*per.smmlv;
  const auxilio=conAux&&bajo?per.auxilioTransporte*proporcion:0;
@@ -36,8 +55,9 @@ export function precioJornal14(per:any,sueldo:number,inicio:number,horas:number,
  const costo=devengado+auxilio+dotacion+aportes+prestaciones+vacaciones;
  const tarifaHora=[1,1+per.recargoNocturno,1+per.horaExtraDiurna,1+per.horaExtraNocturna]
    .map(f=>hora*(f+(hFestivo===horas?per.dominicalFestivo:0)));
+ const utilidad=costo*comision;
  return {...b,horas,hFestivo,salario,hora,dia:salario/30,tarifaHora,basico,noche,extraDia,extraNoche,festivo,devengado,
-  auxilio,dotacion,aportes,prestaciones,vacaciones,costo,sugerido:Math.ceil(costo*(1+comision))};
+  auxilio,dotacion,aportes,prestaciones,vacaciones,costo,utilidad,sugerido:Math.ceil(costo+utilidad-1e-8),tramos};
 }
 // Presupuesto de cobertura. Una línea por concepto de factura o de pago.
 // Se pondera por cantidad comparable, sin usar la identidad de los trabajadores.
@@ -47,7 +67,7 @@ export function validarSoportes14(rows:any,numero:number){
  const vistos=new Set<string>();
  for(const [i,x] of rows.entries()){
   const msg='Pago de jornales · fila '+(i+1)+'. ';
-  if(!x||!['C1','C3','C16'].includes(x.cargo)||!turnosServicio14.includes(x.franja)||
+  if(!x||!['C1','C3','C16','C10'].includes(x.cargo)||!turnosServicio14.includes(x.franja)||
     !(x.frente==='Todos'||(/^F[1-9][0-9]*$/.test(x.frente)&&Number(x.frente.slice(1))<=numero)))throw Error(msg+'Revisá el frente, el cargo y la franja.');
   if(!Number.isSafeInteger(x.cantidad)||x.cantidad<=0||!Number.isFinite(x.importe)||x.importe<=0||x.importe>1e12||
     typeof x.soporte!=='string'||!x.soporte.trim()||x.soporte.length>120)throw Error(msg+'Ingresá referencia, cantidad de jornales completos y valor total pagado.');
@@ -70,43 +90,71 @@ function precioPagado14(e:any,cargo:string,b:typeof franjas14[number]){
  return null;
 }
 export function guia14(e:any,id:string){
- const per={...PERIODO_BASE,...e.ajustes}, c=CARGOS_BASE.find(x=>x.id===id)!;
- // Modelo de transporte 2026, ESCENARIO BASE F72:F73. No repetir los
- // 1,2 MM mixtos de E72:E73 (extras e incentivos), ni volver a cargar G.
- const transporte=e.baseJornal==='Transporte';
- const editado=e.salarios?.[id];
+ const per=periodoCivil14(e,PERIODO_BASE), c=CARGOS_BASE.find(x=>x.id===id)!;
+ const transporte=e.baseJornal==='Transporte'&&['C1','C3','C16'].includes(id);
+ const editado=e.salarios?.[id], dias=e.dias??25;
  const s=editado??(transporte?2000000:c.salarioBase), pct=per.pctDominicalFestivo;
  const baseOrigen=editado!=null?'Básico indicado':!transporte?'Cargo del proyecto':id==='C16'?'Ayudante homologado · revisar':'Transporte 2026 · '+(id==='C1'?'F72':'F73');
- const tarifa=e.preciosJornal?.[id]??{}, margen=e.margenJornal?.[id]??0;
+ const tarifa=e.preciosJornal?.[id]??{}, margen=e.margenJornal?.[id]??e.utilidadJornal??0;
+ const pref=({C1:'jornal',C3:'ayu',C16:'rec',C10:'des'} as Record<string,string>)[id];
  return franjas14.map(x=>{
   const ordDia=x.horas===12?(e.ord12Apoyo??7):(e.ord8Apoyo??8);
-  const con=(hf:number,sal=s,rec=margen)=>precioJornal14(per,sal,x.inicio,x.horas,hf,c.auxilio,rec,ordDia);
+  const con=(hf:number,sal=s,rec=margen,civil?:any)=>precioJornal14(per,sal,x.inicio,x.horas,hf,c.auxilio,rec,ordDia,civil);
   const normal=con(0),festivo=con(x.horas);
-  const historial=precioPagado14(e,id,x);
-  const precio=e[(id==='C1'?'jornal':id==='C3'?'ayu':'rec')+x.horas]||0;
+  const historial=pref?precioPagado14(e,id,x):null;
+  const precio=pref?e[pref+x.horas]||0:0;
   const ord=tarifa[x.id]||precio||historial?.precio||0,fest=tarifa[x.id+'F']||precio||historial?.precio||0;
   const fuente=(f:string)=>tarifa[f]?'Oferta por horario':precio?'Oferta única':historial?'Histórico de pagos':'Estimación por básico';
   const fo=fuente(x.id),ff=fuente(x.id+'F');
-  const origen=pct===0||fo===ff?fo:pct===1?ff:fo+' / '+ff;
-  const ofertado=(pct===1||!!ord)&&(pct===0||!!fest);
-  const cotOrd=ord||normal.sugerido,cotFest=fest||festivo.sugerido;
-  const efectivo=cotOrd===cotFest?cotOrd:cotOrd*(1-pct)+cotFest*pct,estimado=normal.sugerido*(1-pct)+festivo.sugerido*pct;
-  const minimo=con(0,per.smmlv,0).costo*(1-pct)+con(x.horas,per.smmlv,0).costo*pct;
+  const mix=(izq:boolean)=>({a:{f:izq},b:{f:!izq}});
+  const soloInicio=normal.manana?con(x.horas-normal.manana,s,margen,mix(true)):null;
+  const soloFinal=normal.manana?con(normal.manana,s,margen,mix(false)):null;
+  const grupos:any[]=per.calCATE?distribuir14(per.calCATE,x,pct):[
+   {clase:'Hábil',veces:dias*(1-pct),fechas:[]},{clase:'Festivo completo',veces:dias*pct,fechas:[]}];
+  const escenarios=grupos.filter(a=>a.veces>0).map(a=>{
+    const hf=a.a?(a.a.f?x.horas-normal.manana:0)+(a.b.f?normal.manana:0):a.clase==='Hábil'?0:x.horas;
+    const v=a.a?con(hf,s,margen,a):hf?festivo:normal;
+    const minimo=con(hf,per.smmlv,0,a.a?a:undefined).costo;
+    const factor=hf/x.horas;
+    const origen=hf===0||fo===ff?fo:hf===x.horas?ff:fo+' / '+ff;
+    // Con dos precios completos el contrato se prorratea por horas civiles.
+    // Sin ofertas se valorizan los tramos reales antes del único redondeo.
+    const aplicado=(!ord&&!fest)?v.sugerido:ord&&ord===fest?ord:(ord||normal.sugerido)*(1-factor)+(fest||festivo.sugerido)*factor;
+    return {clase:a.clase,veces:a.veces,fechas:a.fechas,v,minimo,aplicado,origen,hf,
+      cotizado:(!hf||!!fest)&&(hf===x.horas||!!ord)};
+  });
+  const prom=(fn:(t:any)=>number)=>escenarios.reduce((n,r)=>n+fn(r)*r.veces,0)/dias;
+  const efectivo=escenarios.every(z=>z.aplicado===escenarios[0]?.aplicado)?(escenarios[0]?.aplicado??0):prom(r=>r.aplicado);
+  const estimado=prom(r=>r.v.sugerido),minimo=prom(r=>r.minimo);
+  const origen=[...new Set(escenarios.map(z=>z.origen))].join(' / ');
   const individual=!!(tarifa[x.id]||tarifa[x.id+'F']);
-  const cubre=(!tarifa[x.id]||pct===1||ord>=con(0,per.smmlv,0).costo)&&
-              (!tarifa[x.id+'F']||pct===0||fest>=con(x.horas,per.smmlv,0).costo);
-  return {...x,normal,festivo,margen,ord,fest,estimado,efectivo,ofertado,cubre,individual,minimo,origen,baseOrigen,historial:origen.includes('Histórico')?historial:null,
-   soloInicio:normal.manana?con(x.horas-normal.manana):null,soloFinal:normal.manana?con(normal.manana):null};
+  const cubre=!individual||escenarios.every(z=>z.aplicado+.005>=z.minimo);
+  return {...x,normal,festivo,margen,ord,fest,estimado,efectivo,ofertado:escenarios.every(z=>z.cotizado),cubre,individual,minimo,origen,baseOrigen,
+   historial:origen.includes('Histórico')?historial:null,soloInicio,soloFinal,escenarios,brutoMedio:prom(z=>z.v.devengado),empresaMedia:prom(z=>z.v.costo)};
  });
 }
-export function vincular14(e:any,key:'C1'|'C3'|'C16',op:any,filas:ReturnType<typeof guia14>){
+// Mayor básico entero que cabe en el presupuesto de cobertura, sin modificar
+// el básico acordado. Se revisan ambos tramos de la regla del auxilio.
+export function optimizarBase14(e:any,id:string,h:number,tope:number){
+ const piso=Math.ceil(e.ajustes?.smmlv??PERIODO_BASE.smmlv);
+ if(!(tope>0&&Number.isFinite(tope)&&tope<=1e10)||![8,12].includes(h))throw Error('Indicá un tope de precio por jornal de 8 o 12 horas.');
+ const medir=(s:number)=>guia14({...e,salarios:{...e.salarios,[id]:s}},id)
+   .filter(r=>r.horas===h).reduce((a,r)=>a+r.estimado*h/24,0);
+ let maximo=0;
+ for(const [ini,fin] of [[piso,2*piso],[2*piso+1,Math.max(2*piso+1,Math.ceil(tope*100))]]){
+  let a=ini,b=fin;
+  while(a<=b){const m=Math.floor((a+b)/2);if(medir(m)<=tope){maximo=Math.max(maximo,m);a=m+1;}else b=m-1;}
+ }
+ return {maximo,precio:medir(maximo||piso),piso};
+}
+export function vincular14(e:any,key:'C1'|'C3'|'C16'|'C10',op:any,filas:ReturnType<typeof guia14>){
  const fr=filas.filter(x=>x.horas===op.hTurno);
  const avg=(campo:'efectivo'|'estimado'|'minimo')=>fr.reduce((n,r)=>n+r[campo],0)/fr.length;
  const jornal=avg('efectivo'), jornalMinimo=Math.ceil(avg('minimo'));
  const jornalCotizado=fr.every(r=>r.ofertado);
  const jornalApto=jornal>=jornalMinimo&&fr.every(r=>r.cubre);
  const costoTercero=op.jornales*jornal;
- const eleccion=key==='C1'?e.pago:key==='C3'?e.vinculoAyu:e.vinculoRec;
+ const eleccion=key==='C1'?e.pago:key==='C3'?e.vinculoAyu:key==='C10'?e.vinculoDes:e.vinculoRec;
  const oferta=jornalCotizado&&jornalApto;
  const externo=eleccion==='Tercero'||(eleccion==='Auto'&&oferta&&costoTercero<op.costoPropio);
  return {...op,jornal,jornalMinimo,jornalCotizado,jornalApto,jornalSugerido:avg('estimado'),costoTercero,

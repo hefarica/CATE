@@ -6,6 +6,7 @@
  * https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=166506 art. 3
  * https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=199983 art. 168
  */
+import { factores14 } from './calendario14';
 export function jornadas13(p:any) {
   const per = p.per || {};
   const num = (v: unknown, def = 0) => typeof v === 'number' && Number.isFinite(v) ? v : def;
@@ -40,7 +41,8 @@ export function jornadas13(p:any) {
   const horasConRelevo=division(activosDia*diasSemana*hTurno,plantilla);
   const picoConRelevo=Math.ceil(horasConRelevo/hTurno)*hTurno;
   const jornales=dias*activosDia, horasCubiertas=hTurno*jornales;
-  const diasSinLabor=Math.max(0,pagados-dias);
+  const diasSinLabor=Math.max(0,(per.calCATE?.lim??pagados)-dias);
+  const mesCompleto=pagados===30&&per.calCATE?.lim===31;
   const rotacionBase = esquema==='12x24' ? [['A','B'],['C','A'],['B','C']] : [hTurno===8?['A','B','C']:['A','B']];
   const secuencia = rotacionBase.map(d=>d.slice(0,turnos));
   const rotacion = secuencia.map(d=>d.join(' / ')).join('  →  ');
@@ -62,7 +64,10 @@ export function jornadas13(p:any) {
   const horasMes = Math.max(1,num(per.horasOrdinariasMes,210));
   const horaBase=salario/horasMes;
   const refNoche=rate(per.recargoNocturno,.35);
-  const refFestivo=ratio(per.pctDominicalFestivo)*rate(per.dominicalFestivo,.90);
+  const civil=per.calCATE?factores14(per.calCATE,inicio,hTurno,turnos,horasOrdinariasDia,horasMes):null;
+  const refFestivo=civil?.fest??ratio(per.pctDominicalFestivo)*rate(per.dominicalFestivo,.90);
+  const ajusteDia=civil&&extraDiaDia?civil.ed/extraDiaDia:1;
+  const ajusteNoche=civil&&extraNocheDia?civil.en/extraNocheDia:1;
   const refExtraDia=1+rate(per.horaExtraDiurna,.25),refExtraNoche=1+rate(per.horaExtraNocturna,.75);
   const aux = (s:number) => p.auxilio!==false && s<=salarioMin*2 ? rate(per.auxilioTransporte) : 0;
   // Partida única de dotación. Se usa el monto presupuestado y, en su ausencia, el porcentaje.
@@ -74,9 +79,9 @@ export function jornadas13(p:any) {
   const costo = (personas:number, heDia:number, heNoche:number) => {
     const meses=personas*pagados/30;
     const basico=salario*meses, auxilio=aux(salario)*meses;
-    const nocturno=(noches-heNoche)*horaBase*refNoche;
+    const nocturno=((civil?civil.n*puestos*dias+extraNocheDia*puestos*dias:noches)-heNoche)*horaBase*refNoche;
     const festivo=horasCubiertas*horaBase*refFestivo;
-    const extras=(heDia*refExtraDia+heNoche*refExtraNoche)*horaBase;
+    const extras=(heDia*refExtraDia*ajusteDia+heNoche*refExtraNoche*ajusteNoche)*horaBase;
     const ibc=basico+nocturno+festivo+extras;
     const aportes=ibc*factorAportes;
     const prestaciones=(ibc+auxilio)*factorPrest;
@@ -88,8 +93,8 @@ export function jornadas13(p:any) {
   const extraDia=extraDiaDia*puestos*dias, extraNoche=extraNocheDia*puestos*dias;
   const detalle=costo(plantilla,extraDia,extraNoche);
   // El desglose horario se informa aparte de los rubros contables aditivos.
-  const desgloseHoras={horasED:extraDia,horasEN:extraNoche,extraDia:extraDia*horaBase*refExtraDia,
-    extraNoche:extraNoche*horaBase*refExtraNoche,hNocturnasOrd:noches-extraNoche,hFestivas:horasCubiertas*ratio(per.pctDominicalFestivo)};
+  const desgloseHoras={horasED:extraDia,horasEN:extraNoche,extraDia:extraDia*horaBase*refExtraDia*ajusteDia,
+    extraNoche:extraNoche*horaBase*refExtraNoche*ajusteNoche,hNocturnasOrd:noches-extraNoche,hFestivas:civil?civil.hf*puestos*dias:horasCubiertas*ratio(per.pctDominicalFestivo)};
   const costoPropio=detalle.total;
   // Comparación contrafactual con solo la base. Los excesos semanal y diario se intersectan.
   const excesoGlobal=Math.max(0,horasCubiertas-base*semana*dias/diasSemana);
@@ -123,10 +128,10 @@ export function jornadas13(p:any) {
   const excedeDia=extraTurno>rate(per.maxHorasExtraDia,2);
   const excedeSem=Math.max(picoSemana-semana,Math.ceil(picoSemana/hTurno)*extraTurno)>rate(per.maxHorasExtraSemana,12);
   const salarioApto=salarioMin>0 && num(p.salario,salarioMin)>=salarioMin;
-  const aprobable=puestos===0 || (salarioApto&&pagados>=dias&&semana>=hTurno&&hTurno===8&&picoConRelevo<=semana&&dias>0);
+  const aprobable=puestos===0 || (salarioApto&&(pagados>=dias||mesCompleto)&&semana>=hTurno&&hTurno===8&&picoConRelevo<=semana&&dias>0);
   if(puestos>0){
     if(!salarioApto) alertas.push('Verificá salario y mínimo. El costo usa como piso el mínimo configurado.');
-    if(pagados<dias) alertas.push('Hay menos días pagados que activos.');
+    if(pagados<dias&&!mesCompleto) alertas.push('Hay menos días pagados que activos.');
     if(excedeDia || hTurno>8) alertas.push('Turno de 12 h sujeto a revisión. El cálculo simula '+extraTurno+' horas extras por turno.');
     if(excedeSem) alertas.push('Sin relevos se supera el límite semanal de extras presupuestado.');
     if(picoConRelevo>semana) alertas.push('La duración de un turno excede las horas semanales permitidas.');

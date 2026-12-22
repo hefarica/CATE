@@ -62,7 +62,7 @@ export function paquete13(p: any) {
   const galones = motriz ? horas * num(e.diarioGalH ?? (integral ? 0 : undefined), "galones por hora") : 0;
   const acpm = !integral && galones > 0 ? galones * positivo(e.precioGal, "precio de diésel") : 0;
   const combustible = administra ? 0 : acpm;
-  const taller = (tallerHora || administra) && unidades ? horas * positivo(e.mttoTerceroH, "taller externo por hora") : 0;
+  const taller = (tallerHora || administra) && unidades ? horas * (e.horasTecnicasCalculadas===0?num(e.mttoTerceroH,"taller sin demanda"):positivo(e.mttoTerceroH, "taller externo por hora")) : 0;
   const preventivo = tallerHora ? taller : contrataTaller || !unidades ? 0 : horas * num(e.pmH, "preventivo por hora");
   const correctivo = contrataTaller || !unidades ? 0 : horas * num(e.correctivoH, "correctivo por hora");
   // P4 es un único pago de administración, aparte de la posesión y las llantas del activo.
@@ -85,6 +85,7 @@ export function paquete13(p: any) {
     ? Math.floor((lectura + horasUnidad) / intervalo + 1e-10) - Math.floor(lectura / intervalo + 1e-10) : 0;
   const eventos = eventosUnidad * unidades;
   const horasTecnico = contrataTaller || !unidades ? 0
+    : e.horasTecnicasCalculadas!=null?num(e.horasTecnicasCalculadas,"demanda del taller")
     : (eventos * intervalo * num(per.horasTecnicoPM ?? 8, "horas de PM por mil horas")
       + horas * num(per.horasCorrectivo ?? 10, "horas de correctivo por mil horas")) / 1000;
   return {

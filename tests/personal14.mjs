@@ -232,3 +232,106 @@ test('Transporte 2026 usa solo el básico y conserva por separado el salario de 
  assert.equal(cargo(planta,'C3').pagados,30);
  assert.equal(cargo(planta,'C3').costo,cargo(q,'C3').costoPropio);
 });
+const { calendario14,festivos14 }=await import('../shared/cate/calendario14.ts');
+const { demandaPuesto14,especialistas14 }=await import('../shared/cate/demanda14.ts');
+const { optimizarBase14 }=await import('../shared/cate/jornal14.ts');
+const dic={mesJornal:'2026-12',dias:25,baseJornal:'Transporte',turno:'12x24',jornadaDetallada:1,utilidadJornal:.10,
+ minimo:3,guardas:3,pago:'Tercero',ayudantes:3,vinculoAyu:'Tercero',recogedores:2,vinculoRec:'Tercero',despachadores:1,vinculoDes:'Tercero',
+ tarifaOperador:'Jornal',tarifaTaller:'Demanda',fijas:{Alzadora:2}};
+test('12 h · bruto y costo desde $2 MM, utilidades y descanso por hora civil',()=>{
+ const [d,n,m,t,v]=guia14(dic,'C1'),h=2e6/210;
+ igual(d.normal.hora,h);igual(d.normal.dia,2e6/30);igual(d.normal.devengado,h*(7+1.25*5));
+ igual(d.festivo.devengado,h*(7*1.9+5*2.15));
+ igual(n.normal.devengado,h*(1+6*1.35+5*1.75));
+ igual(n.festivo.devengado,h*(1.9+6*2.25+5*2.65));
+ igual(n.soloFinal.devengado,n.normal.devengado+h*6*.9);
+ igual(m.normal.devengado,8*h);igual(t.normal.devengado,h*(5+3*1.35));igual(v.normal.devengado,h*8*1.35);
+ assert.deepEqual(d.escenarios.map(x=>x.veces),[20,5]);
+ assert.deepEqual(n.escenarios.map(x=>x.veces),[15,5,5]);
+ for(const g of [d,n,m,t,v])for(const s of g.escenarios){
+  const u=s.v;igual(u.devengado,u.tramos.reduce((a,q)=>a+q.importe,0));
+  igual(u.utilidad,u.costo*.1);assert.equal(u.sugerido,Math.ceil(u.costo+u.utilidad));
+  igual(u.tramos.reduce((a,q)=>a+q.cantidad,0),g.horas);
+ }
+});
+test('Calendario nacional, cambio de mes, divisor, día de descanso y solapamientos',()=>{
+ for(const fecha of ['2026-01-12','2026-04-02','2026-04-03','2026-05-18','2026-06-08','2026-06-15','2026-10-12'])assert.ok(festivos14(2026).has(fecha),fecha);
+ const aa={...dic,dias:1,diasJornal:[31]};
+ const fin=guia14(aa,'C1')[1].escenarios[0];assert.equal(fin.hf,6);assert.equal(fin.clase,'Festivo desde 00 h');
+ const fest=guia14({...aa,diasJornal:[25],descansoJornal:5},'C1')[0].escenarios[0];
+ igual(fest.v.festivo,2e6/210*12*.9);
+ const jul=guia14({...aa,mesJornal:'2026-07',diasJornal:[14]},'C1')[1].escenarios[0];
+ igual(jul.v.tramos[0].base,2e6/220);igual(jul.v.tramos.at(-1).base,2e6/210);
+ assert.throws(()=>calendario14({...aa,mesJornal:'2026-02'}));
+ assert.throws(()=>calendario14({...aa,dias:2,diasJornal:[2,2]}));
+ assert.equal(calendario14({...dic,dias:31}).activos.length,31);
+});
+test('Básico máximo compatible mantiene mínimo y recalcula con utilidad por cargo',()=>{
+ for(const horas of [8,12]){
+  const e={...dic,margenJornal:{C1:.21}},tope=370000;
+  const x=optimizarBase14(e,'C1',horas,tope);
+  assert.ok(x.maximo>PERIODO_BASE.smmlv&&x.precio<=tope);
+  const r=guia14({...e,salarios:{C1:x.maximo+1}},'C1').filter(z=>z.horas===horas);
+  assert.ok(r.reduce((a,z)=>a+z.estimado,0)*horas/24>tope);
+  assert.ok(!optimizarBase14(e,'C1',horas,1).maximo);
+ }
+});
+test('12 y 8 h · costo por fecha, dotación, planta y libro concilian en todos los paquetes',()=>{
+ for(const turno of ['12x24','2x12','3x8'])for(let paquete=1;paquete<=10;paquete++){
+  const x=proy({...dic,turno,paquete}),f=x.frentes[0],b=sabana14(x);
+  assert.equal(b['Calendario de turnos'].length,32);
+  for(const p of f.personal){
+   const w=demandaPuesto14(x.entrada,f,p);
+   igual(w.horas,w.filas.reduce((a,r)=>a+r.qty*r.horario,0));
+   const eq=f.equipos.find(r=>r.personaId===p.cargoId)?.paq;
+   const gasto=w.filas.reduce((a,r)=>a+r.costoAdicional,0);
+   if(p.porDemanda)igual(gasto,p.costo);
+   else if(eq&&p.externo)igual(gasto,eq.operador+eq.detalleAdministracion.operador);
+   else igual(gasto,0);
+  }
+  for(const c of ['C1','C3','C10','C16'])assert.ok(cargo(x,c).porDemanda);
+  igual(f.porDemanda.horas,6600);
+  for(const t of f.equipos){
+   const rr=especialistas14(f,x.per).filter(z=>z.tipo===t.tipo);
+   const ex=rr.reduce((a,z)=>a+z.adicional,0);
+   igual(ex,[3,4,7].includes(paquete)?t.tecnica.total:0);
+   if([5,8,10].includes(paquete))assert.ok(rr.every(z=>!z.fijoEquipo&&!z.adicional));
+  }
+  igual(personal14(f).diferencia,0);igual(evaluarModelo(aCRM13(x)).total.costo,x.costo);
+ }
+});
+test('Rutinario por horómetro, correctivo por 1.000 h y contrato incluido',()=>{
+ const equipos={Alzadora:{intervalo:200,horometro:199,pmC13:4,pmC14:0,pmC15:1.5,corrC13:10,corrC14:1,corrC15:0,horaC13:75000}};
+ const x=proy({...dic,equipos,paquete:3});
+ const a=x.frentes[0].equipos.find(t=>t.tipo==='Alzadora'),r=a.tecnica;
+ igual(r.n,2*Math.floor((199+a.horasMes/2)/200));
+ igual(r.filas[0].importe,(r.n*4+a.horasMes*.01)*75000);
+ igual(r.filas[1].hPM,0);igual(r.filas[2].hCorr,0);igual(a.paq.preventivo,r.total);
+});
+
+test('Un puesto de 24 h suma las franjas una vez y el Excel aplica ambas jornadas por frente',()=>{
+ const x=proy({...dic,numero:2,t:800,fijas:{},frentes:{F1:{fijas:{Alzadora:2}},F2:{modo:'Mecanizado',turno:'3x8',paquetes:{Cosechadora:9},equipos:{Cosechadora:{operadorEnCanon:1}}}}});
+ const b=sabana14(x);
+ const filas=b['Un puesto por turno'].filter(v=>v[0]==='F1'&&v[1].includes('Guardavía')&&v[3]==='Cobertura 24 h');
+ assert.equal(filas.length,2);
+ for(const [i,r] of filas.entries()){
+  igual(r[12],600);igual(r[11],i===0?50:75);igual(r[13],i===0?8433333.33:7659523.81);
+  igual(r[19]*3,x.frentes[i].guardia.costo);igual(r[19],i===0?14859930:14013130);
+ }
+ igual(evaluarModelo(aCRM13(x)).total.costo,x.costo);
+ assert.equal(b['Equipos y operadores'].find(r=>r[0]==='F2'&&r[1]==='Cosechadora')[12],0);
+});
+test('El taller refuerza solo el oficio faltante y cobra una vez la movilidad',()=>{
+ const x=proy({...dic,paquete:1,equipos:{Alzadora:{corrC15:600}}}),f=x.frentes[0];
+ const t=especialistas14(f,x.per).filter(z=>z.id==='C15');
+ assert.ok(t[0].plaza>1);assert.ok(t[0].capacidad>=t[0].demandaInterna);
+ igual(t.reduce((s,z)=>s+z.fijoEquipo,0),cargo(x,'C15').costo);
+ igual(cargo(x,'C13').puestos,2);igual(cargo(x,'C14').puestos,1);
+ igual(evaluarModelo(aCRM13(x)).total.costo,x.costo);
+});
+test('Sin horas demandadas el taller externo no suma mantenimiento',()=>{
+ const e=Object.fromEntries(['pmC13','pmC14','pmC15','corrC13','corrC14','corrC15'].map(k=>[k,0]));
+ const x=proy({...dic,paquete:3,equipos:{Alzadora:e}});
+ const a=x.frentes[0].equipos.find(t=>t.tipo==='Alzadora');
+ igual(a.tecnica.total,0);igual(a.paq.preventivo,0);assert.ok(a.paq.valido);
+});

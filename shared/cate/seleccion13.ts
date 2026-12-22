@@ -51,7 +51,7 @@ export function seleccion13(f: any, meta: number, gg: number) {
       const ajuste = alce ? alce.costoRec - recBase : 0;
       const hh = lista.reduce((s, a) => s + a.p.horasTecnico, 0);
       const totalHH = hhOtras + hh;
-      const taller = f.candidatosTaller(totalHH).total;
+      const taller = f.candidatosTaller(totalHH, [...otras.map((v:any)=>v.paq),...lista.map(v=>v.p)]).total;
       const tallerLabor = totalHH ? taller * hh / totalHH : 0;
       const equipos = lista.reduce((s, a) => s + a.p.total, 0);
       const costoLabor = (l.personal + (l.servicio ?? 0) + ajuste + equipos + tallerLabor) * (1 + gg);

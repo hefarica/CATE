@@ -4,6 +4,8 @@
 import { PERIODO_BASE, INGENIOS_BASE, CARGOS_BASE, EQUIPOS_BASE, MIX_BASE } from './seed';
 import { MUNICIPIOS, INGENIOS_UBICACIONES, distanciaKm } from './ubicacion';
 import { clavesJornal14, guia14, vincular14, validarSoportes14, servicioRotativo14 } from './jornal14';
+import { periodoCivil14, calendario14 } from './calendario14';
+import { puestos14, especialidades14, referenciaHora14, demandaTecnica14 } from './demanda14';
 import { jornadas13 } from './jornadas13';
 import { paquete13 } from './paquete13';
 import { seleccion13 } from './seleccion13';
@@ -16,7 +18,7 @@ export const labs13=['Corte','Cadeneo','Alce','Transporte'];
 export const ops13:Record<string,string>={'Cosechadora':'C6','Alzadora':'C2','Tractor cadeneo':'C7','Tractomula':'C9'};
 export function ficha13(tipo:string) {
  const eq=EQUIPOS_BASE.find(x=>x.tipo===tipo)!;
- return {...eq,operadorEnCanon:0,...(ops13[tipo]?{salarioP5:0,salarioP9:0,salarioP10:0}:{}),horaExterna:MIX_BASE.find(x=>x.equipoId===eq.id)?.operadorTerceroH??0,intervalo:250,horometro:0};
+ return {...eq,...Object.fromEntries(especialidades14.flatMap(id=>[['pm'+id,null],['corr'+id,null],['hora'+id,0]])),modeloMtto:0,calcularOperador:0,operadorEnCanon:0,...(ops13[tipo]?{salarioP5:0,salarioP9:0,salarioP10:0}:{}),horaExterna:MIX_BASE.find(x=>x.equipoId===eq.id)?.operadorTerceroH??0,intervalo:250,horometro:0};
 }
 function require13(ok:any,msg:string){if(!ok)throw new Error(msg);}
 function suma13(lista:any[],campo:string){return lista.reduce((a,x)=>a+x[campo],0);}
@@ -28,7 +30,7 @@ export function normalizar13(x:any){
  const e:any={nombre:'Proyecto de cosecha',modo:'Mecanizado',t:400,ingenio:'INCAUCA',municipios:['cauca-miranda'],tarifas:'Rentable',
  dias:25,pagados:30,horas:24,semana:42,diasSemana:7,reserva:.05,turno:'Auto',pago:'Auto',paquete:0,guardas:0,minimo:5,
  cobertura:1,jornal8:0,jornal12:0,turnosGuardas:0,diasGuardas:null,numero:1,tHa:115,vagones:1,cortePersona:3.5,ayudantes:3,
- supervisores:1,despachadores:1,monitores:0,recogedores:-1,minimoRecogedores:2,vinculoRec:"Auto",rec8:0,rec12:0,vinculoAyu:"Auto",ayu8:0,ayu12:0,baseJornal:'Cargo',soportesJornal:[],ord12Apoyo:7,ord8Apoyo:8,preciosJornal:{},margenJornal:{},proveedoresApoyo:{},plazo:30,capital:0,retenido:0,tenencia:0,
+ supervisores:1,despachadores:1,monitores:0,recogedores:-1,minimoRecogedores:2,vinculoRec:"Auto",rec8:0,rec12:0,vinculoAyu:"Auto",ayu8:0,ayu12:0,baseJornal:'Cargo',soportesJornal:[],vinculoDes:'Propio',des8:0,des12:0,utilidadJornal:0,mesJornal:'',descansoJornal:0,tarifaOperador:'Contrato',tarifaTaller:'Contrato',turnoTaller:'Dia',jornadaDetallada:0,ord12Apoyo:7,ord8Apoyo:8,preciosJornal:{},margenJornal:{},proveedoresApoyo:{},plazo:30,capital:0,retenido:0,tenencia:0,
  fleteCalculo:'Lineal',fleteTabla:'Integral',km:{},pesos:{},precios:{},ofertas:{},salarios:{},equipos:{},fijas:{},ajustes:{},paquetes:{},frentes:{},...structuredClone(x)};
  e.nombre=String(e.nombre||'').trim()||'Proyecto de cosecha';
  require13(seria(e.meta,0.000001,.999999),'Ingresá una meta de margen sobre ventas superior a 0 % e inferior a 100 %.');
@@ -40,30 +42,35 @@ export function normalizar13(x:any){
  const ids=Array.from(new Set<string>(e.municipios)).sort();
  require13(ids.every(id=>MUNICIPIOS.some(m=>m.id===id)),'Hay un municipio sin identificar.');
  e.municipios=ids;
- for(const [key,l,h] of [['dias',1,30],['pagados',1,30],['numero',1,32],['semana',8,42],['diasSemana',1,7],['minimo',3,1000],['guardas',0,1000],['turnosGuardas',0,3],['paquete',0,10],['cobertura',1,5],['vagones',1,100],['recogedores',-1,20],['minimoRecogedores',0,3],['supervisores',0,100],['ayudantes',0,999],['despachadores',0,100],['monitores',0,100],['plazo',0,730]] as const)
+ for(const [key,l,h] of [['dias',1,e.mesJornal?31:30],['pagados',1,30],['numero',1,32],['semana',8,42],['diasSemana',1,7],['minimo',3,1000],['guardas',0,1000],['turnosGuardas',0,3],['paquete',0,10],['cobertura',1,5],['vagones',1,100],['recogedores',-1,20],['minimoRecogedores',0,3],['supervisores',0,100],['ayudantes',0,999],['despachadores',0,100],['monitores',0,100],['plazo',0,730]] as const)
   require13(seria(e[key],l,h)&&Number.isInteger(e[key]),'Revisá '+key+'. Rango entero de '+l+' a '+h+'.');
- require13(e.dias<=e.pagados,'Los días pagados deben cubrir los días de operación.');
+ require13(e.dias<=e.pagados||(e.mesJornal&&e.dias===31&&e.pagados===30),'Los días pagados deben cubrir los días de operación.');
  require13(e.diasGuardas==null||e.diasGuardas===e.dias,'La cobertura de 24 h exige guardavías todos los días operativos.');
  require13(!e.guardas||e.guardas>=e.minimo,'La cantidad de puestos debe cubrir el mínimo configurado.');
  require13(e.turnoGuardavias==null&&e.turnosGuardavias==null,'La cobertura de 24 h se deriva del esquema del frente.');
  require13(!e.turnosGuardas||(e.turno!=='Auto'&&e.turnosGuardas===(e.turno==='3x8'?3:2)),'La cobertura de guardavías es de 24 h. Se requieren dos turnos de 12 h o tres de 8 h.');
  e.turnosGuardas=0;e.diasGuardas=null;
+ require13([0,1].includes(e.jornadaDetallada),'Revisá el esquema de horas del personal.');
   require13(seria(e.horas,.01,24)&&seria(e.tHa,.01)&&seria(e.cortePersona,.01),'Las horas de flota y rendimientos deben ser positivos.');
  for(const k of ['reserva','retenido','tenencia'])require13(seria(e[k],0,1),'Revisá el porcentaje de '+k+'.');
+ calendario14(e);
+ require13(seria(e.utilidadJornal,0,1),'La utilidad sobre costo debe estar entre 0 y 100 %.');
+ require13(['Contrato','Jornal'].includes(e.tarifaOperador)&&['Contrato','Demanda'].includes(e.tarifaTaller)&&['Dia','Ciclo'].includes(e.turnoTaller),'Revisá el método de valoración de equipos y taller.');
+ require13(['Auto','Propio','Tercero'].includes(e.vinculoDes),'Verificá el vínculo de los despachadores.');
  require13(['Auto','Propio','Tercero'].includes(e.vinculoRec),'Verificá el vínculo de los recogedores.');
  require13(['Auto','Propio','Tercero'].includes(e.vinculoAyu),'Verificá el vínculo de los ayudantes.');
  require13([7,8].includes(e.ord12Apoyo)&&[7,8].includes(e.ord8Apoyo),'Elegí 7 u 8 horas ordinarias para ayudantes y recogedores.');
  require13(['Cargo','Transporte'].includes(e.baseJornal),'Revisá la referencia de jornales.');
  validarSoportes14(e.soportesJornal,e.numero);
- for(const k of ['preciosJornal','margenJornal','proveedoresApoyo'])validarMapa(e[k],['C1','C3','C16'],k);
+ for(const k of ['preciosJornal','margenJornal','proveedoresApoyo'])validarMapa(e[k],k==='margenJornal'?puestos14:['C1','C3','C16','C10'],k);
  for(const [id,d] of Object.entries(e.preciosJornal)){
   validarMapa(d,clavesJornal14,'franja de '+id);
   for(const v of Object.values(d as any))require13(seria(v),'Revisá el valor por jornada de '+id+'.');
  }
  for(const v of Object.values(e.margenJornal))require13(seria(v,0,1),'El margen del proveedor debe estar entre 0 y 100 %.');
  for(const v of Object.values(e.proveedoresApoyo))require13(typeof v==='string'&&v.length<=120,'Revisá el nombre del proveedor.');
- for(const k of ['pctDominicalFestivo','recargoNocturno','horaExtraDiurna','horaExtraNocturna','dominicalFestivo'])require13(seria(e.ajustes[k]??(PERIODO_BASE as any)[k],0,1),'Revisá el porcentaje de '+k+'.');
- for(const k of ['jornal8','jornal12','rec8','rec12','ayu8','ayu12','capital'])require13(seria(e[k]),'Revisá '+k+'.');
+ for(const k of ['saludPct','pensionPct','arlPct','cajaPct','icbfPct','senaPct','cesantiasPct','interesesCesantiasPct','primaPct','vacacionesPct','pctDominicalFestivo','recargoNocturno','horaExtraDiurna','horaExtraNocturna','dominicalFestivo'])require13(seria(e.ajustes[k]??(PERIODO_BASE as any)[k],0,1),'Revisá el porcentaje de '+k+'.');
+ for(const k of ['jornal8','jornal12','rec8','rec12','ayu8','ayu12','des8','des12','capital'])require13(seria(e[k]),'Revisá '+k+'.');
  for(const d of ['km','pesos','precios','salarios','fijas','ajustes','paquetes']){
   for(const k of Object.keys(e[d]))require13(seria(e[d][k]),'Revisá '+d+' · '+k+'.');
  }
@@ -78,6 +85,9 @@ export function normalizar13(x:any){
  validarMapa(e.fijas,[...clases13,'Cortador manual'],'cantidades');
  validarMapa(e.salarios,CARGOS_BASE.map(x=>x.id),'cargos');
  for(const key of Object.keys(e.equipos)){
+  require13([0,1,2].includes(e.equipos[key].modeloMtto??0)&&[0,1,2].includes(e.equipos[key].calcularOperador??0),'Verificá el método de costos en '+key);
+  require13((e.equipos[key].intervalo??250)>0,'El intervalo de PM debe ser positivo.');
+  for(const metodo of ['modeloMtto','calcularOperador'])require13([0,1,2].includes(e.equipos[key][metodo]??0),'Revisá la fuente de la tarifa de '+key+'.');
   require13([0,1].includes(e.equipos[key].operadorEnCanon??0),'Revisá la inclusión del operador en el canon.');
   validarMapa(e.equipos[key],Object.keys(ficha13(key)).filter(k=>!['tipo','id','labor','frenteId','unidades'].includes(k)),key);
   for(const i of [5,9,10]){
@@ -113,14 +123,14 @@ function dimension13(e:any,id:string,per:any,ingenio:any,baseReal:boolean){
  const salario=(key:string)=>e.salarios[key]??CARGOS_BASE.find(a=>a.id===key)!.salarioBase;
  const cargar=(key:string,puestos:number,turno:string,extras:any={})=>{
   const cargo=CARGOS_BASE.find(c=>c.id===key)!;
-  const j=jornadas13({puestos,esquema:turno,per,semana:e.semana,dias:d,pagados:e.pagados,diasSemana:e.diasSemana,reserva:e.reserva,salario:salario(key),auxilio:cargo.auxilio,...extras});
+  const j=jornadas13({puestos,esquema:turno,per,semana:e.semana,dias:d,pagados:e.pagados,diasSemana:e.diasSemana,reserva:e.reserva,salario:salario(key),auxilio:cargo.auxilio,...(e.jornadaDetallada?{horasOrdinariasDia:turno==='3x8'?e.ord8Apoyo:e.ord12Apoyo}:{}),...extras});
   return {...j, cargoId:key,nombre:({C16:'Recogedores manuales detrás de la alzadora',C2:'Alzador · operador de la alzadora'} as Record<string,string>)[key]||cargo.nombre,salarioSolicitado:extras.salario??salario(key),salario:j.salario,externo:false,costo:j.costoPropio};
  };
  const operativo={...e,frenteJornal:id};
- const guias={C1:guia14(operativo,'C1'),C3:guia14(operativo,'C3'),C16:guia14(operativo,'C16')};
- const vialPorFranja=e.baseJornal==='Transporte'||Object.values(e.preciosJornal.C1||{}).some(Boolean)||
+ const guias={C1:guia14(operativo,'C1'),C3:guia14(operativo,'C3'),C16:guia14(operativo,'C16'),C10:guia14(operativo,'C10')};
+ const vialPorFranja=e.jornadaDetallada||!!e.mesJornal||e.utilidadJornal>0||e.baseJornal==='Transporte'||Object.values(e.preciosJornal.C1||{}).some(Boolean)||
    e.margenJornal.C1!=null||guias.C1.some(x=>x.historial);
- const apoyoTurno=(key:'C3'|'C16',n:number,turno:string)=>servicioRotativo14(vincular14(e,key,cargar(key,n,turno,{horasOrdinariasDia:turno==='3x8'?e.ord8Apoyo:e.ord12Apoyo}),guias[key]));
+ const apoyoTurno=(key:'C3'|'C16'|'C10',n:number,turno:string)=>servicioRotativo14(vincular14(e,key,cargar(key,n,turno,{horasOrdinariasDia:turno==='3x8'?e.ord8Apoyo:e.ord12Apoyo}),guias[key]));
  const recoger=(n:number,turno:string)=>apoyoTurno('C16',n,turno);
  const todos:any[]=[];let probados=0;
  for(const turno of turnos13){
@@ -143,39 +153,64 @@ function dimension13(e:any,id:string,per:any,ingenio:any,baseReal:boolean){
   const comunes:any[]=[guardia];
   const agregar=(key:string,z:number,extras:any={})=>{if(z)comunes.push(cargar(key,z,turno,extras))};
   if(e.ayudantes)comunes.push(apoyoTurno('C3',e.ayudantes,turno));
-  agregar('C10',e.despachadores);agregar('C11',e.supervisores);agregar('C12',e.monitores);
+  if(e.despachadores){
+   if(e.vinculoDes==='Propio'&&!e.jornadaDetallada)agregar('C10',e.despachadores);
+   else comunes.push(apoyoTurno('C10',e.despachadores,turno));
+  }
+  agregar('C11',e.supervisores);agregar('C12',e.monitores);
   if(manual){
    const alz=flota.filas.find(q=>q.tipo==='Alzadora')!;
    const n=e.recogedores>=0?e.recogedores:e.minimoRecogedores;
    if(n&&alz.unidades)comunes.push(recoger(alz.unidades*n,turno));
    if(!corteManual&&flota.corteros)comunes.push(cargar('C5',flota.corteros,'3x8',{turnosCubiertos:1}));
   }
+  const hTurno=turno==='3x8'?8:12;
+  const tarifasTec=Object.fromEntries(especialidades14.map(k=>[k,referenciaHora14(e,k,e.turnoTaller==='Dia'?8:hTurno,e.turnoTaller==='Dia')]));
   const clases=flota.filas.map(fila=>{
-   const eq=fichas.find(x=>x.tipo===fila.tipo)!;
+   const original=fichas.find(x=>x.tipo===fila.tipo)!;
+   const tecnica=demandaTecnica14(original,fila,per,tarifasTec);
+   const porDemandaPM=original.modeloMtto===1||(!original.modeloMtto&&e.tarifaTaller==='Demanda');
+   const personaId=ops13[fila.tipo];
+   const horaGuia=personaId?referenciaHora14(e,personaId,hTurno):0;
+   const estimar=original.calcularOperador===1||(!original.calcularOperador&&e.tarifaOperador==='Jornal');
+   const eq={...original,horaExterna:estimar?horaGuia:original.horaExterna,mttoTerceroH:porDemandaPM?tecnica.porHora:original.mttoTerceroH,
+    ...(porDemandaPM?{horasTecnicasCalculadas:tecnica.horas}: {})};
    const operador=ops13[fila.tipo]?cargar(ops13[fila.tipo],fila.unidades,turno):null;
    const paquetes=Array.from({length:10},(_,i)=>{
     const oferta=e.ofertas[fila.tipo]?.[i+1];
     const parametro=i===8?'canonMes':i===9?'precioOfertaT':'alquilerH';
     const precio=oferta??eq[parametro];
     const valorado=paquete13({equipo:{...eq,[parametro]:precio},fila,operador:operador?.costoPropio??0,horaExterna:eq.horaExterna,per,numero:i+1,retenido:e.retenido,tenencia:e.tenencia,intervalo:eq.intervalo,horometro:eq.horometro});
-    return {...valorado,precio:i<4?eq.costoPropioH:precio,oferta:oferta!=null,unidad:i===8?'mes':i===9?'t':'h'};
+    return {...valorado,horasOficio:porDemandaPM&&!valorado.contrataTaller?tecnica.filas.map(x=>x.hh):null,precio:i<4?eq.costoPropioH:precio,oferta:oferta!=null,unidad:i===8?'mes':i===9?'t':'h'};
    });
-   return {...fila,eq,horaExterna:eq.horaExterna,persona:operador,paquetes};
+   return {...fila,eq,tecnica,porDemandaPM,personaId,horaGuia,origenHora:estimar?'Jornal por hora':'Precio del equipo',horaExterna:eq.horaExterna,persona:operador,paquetes};
   });
   const gastoComun=suma13(comunes,'costo')+costoCorte;
-  const escala=new Map<number,any>();
-  function taller(hh:number){
-   const escalon=hh>0?Math.max(1,Math.ceil(hh/(4*per.horasOrdinariasMes))):0;
-   if(!escala.has(escalon)){
-    const staff=escalon?['C13','C14','C15'].map((key,x)=>cargar(key,(x===0?2:1)*escalon,'3x8',{turnosCubiertos:1,diasSemana:5,reserva:0})):[];
-    const movilidad=escalon*per.camionetaTallerMes;escala.set(escalon,{staff,movilidad,total:suma13(staff,'costo')+movilidad});
+  const escala=new Map<string,any>();
+  function taller(hh:number,ps:any[]){
+   const capacidad=per.horasOrdinariasMes;
+   const escalon=hh>0?Math.max(1,Math.ceil(hh/(4*capacidad))):0;
+   // La dotación fija del Maestro cubre 2 mecánicos, 1 soldador y 1 eléctrico.
+   // El exceso de una especialidad no se cubre con horas libres de otra.
+   const detallado=ps.some(q=>q.horasOficio);
+   const cantidad=especialidades14.map((_,k)=>{
+    const base=k===0?2:1;
+    if(!detallado||!escalon)return escalon*base;
+    const requeridas=ps.reduce((a,p)=>a+(p.horasOficio?.[k]??p.horasTecnico*base/4),0);
+    return Math.max(base,Math.ceil(requeridas/capacidad-1e-10));
+   });
+   const clave=cantidad.join('/');
+   if(!escala.has(clave)){
+    const staff=escalon?especialidades14.map((key,x)=>cargar(key,cantidad[x],'3x8',{turnosCubiertos:1,diasSemana:5,reserva:0})):[];
+    const movilidad=Math.max(escalon,Math.ceil(cantidad.reduce((a,b)=>a+b,0)/4))*per.camionetaTallerMes;
+    escala.set(clave,{staff,movilidad,total:suma13(staff,'costo')+movilidad});
    }
-   return escala.get(escalon);
+   return escala.get(clave);
   }
   // Todas las combinaciones por clase. El taller se activa por escalones y se valora una sola vez.
   const evaluar=(ps:any[],libre:boolean)=>{
    probados++;
-   const horasT=suma13(ps,'horasTecnico'), w=taller(horasT);
+   const horasT=suma13(ps,'horasTecnico'), w=taller(horasT,ps);
    const directo=gastoComun+suma13(ps,'total')+w.total;
    const costo=directo*(1+per.ggPct);
    const cobertura=Math.min(...ps.map(x=>x.cobertura));
@@ -254,7 +289,7 @@ function dimension13(e:any,id:string,per:any,ingenio:any,baseReal:boolean){
   const piso=costoT/(1-e.meta);
   const propuesta=Math.ceil(piso*100-1e-7)/100;
   const referencia=refs[k],venta=tm*referencia,ingresoMeta=tm*propuesta;
-  const variable=(servicio+activos.reduce((s:number,x:any)=>s+x.paq.variable,0)+(activa?((guardia.externo?guardia.costo:0)+(ayudante?.externo?ayudante.costo:0))/laborActiva:0)+(k===2&&recogedor?.externo?recogedor.costo:0))*(1+per.ggPct);
+  const variable=(servicio+suma13(asignados.filter((x:any)=>x.cargoId==='C10'&&x.externo),'costo')+activos.reduce((s:number,x:any)=>s+x.paq.variable,0)+(activa?((guardia.externo?guardia.costo:0)+(ayudante?.externo?ayudante.costo:0))/laborActiva:0)+(k===2&&recogedor?.externo?recogedor.costo:0))*(1+per.ggPct);
   const ligado=activos.reduce((s:number,x:any)=>s+x.paq.operador+x.paq.nominaRetenida,0);
   return {labor,activa,referencia,costoT,propuesta,piso,brecha:propuesta-referencia,tarifaComercial:Math.max(referencia,propuesta),costo,personal:mo,servicio,equipo,ligado,taller,gg,fijo:costo-variable,variable,ingreso:venta,ingresoMeta,utilidad:venta-costo,utilidadMeta:ingresoMeta-costo};
  });
@@ -274,7 +309,7 @@ function dimension13(e:any,id:string,per:any,ingenio:any,baseReal:boolean){
    const sobre=alce?rec-costoRec:0;
    for(const alt of fila.paquetes){
     const ps=equipos.map((x:any)=>x===fila?alt:x.paq);
-    const hh=suma13(ps,'horasTecnico'),taller=calculoTaller(hh);
+    const hh=suma13(ps,'horasTecnico'),taller=calculoTaller(hh,ps);
     const ocupacion=equipos.reduce((s:number,x:any,k:number)=>s+(x.labor===l.labor?ps[k].horasTecnico:0),0);
     const asignado=hh?taller.total*ocupacion/hh:0;
     const costoLabor=(l.personal+l.servicio+sobre+l.equipo-fila.paq.total+alt.total+asignado)*(1+per.ggPct);
@@ -302,6 +337,7 @@ function dimension13(e:any,id:string,per:any,ingenio:any,baseReal:boolean){
  const alertas=[...flota.alertas];
  for(const p of personal)if(p.integral?.resto<-.005)
   alertas.push(p.integral.equipo+' · '+p.integral.paquete+' queda por debajo del costo de dedicar la plantilla completa de operadores. Verificá jornada, dedicación y oferta integral.');
+ if(personal.some(p=>p.cargoId==='C10'&&p.externo&&!p.admisible))alertas.push('El precio del despacho se estima hasta confirmar la cotización.');
  if(ayudante?.externo&&!ayudante.admisible)alertas.push('Los ayudantes externos requieren una cotización completa que cubra el costo guía. Revisá los jornales.');
  if(recogedor?.externo&&!recogedor.admisible)alertas.push('Los recogedores externos requieren un jornal cotizado que cubra la referencia. Se presenta la estimación para revisión.');
  if(manual&&dotacion<2)alertas.push('Dotación reducida de recogedores. Validá en campo la seguridad, la recuperación de caña y el rendimiento antes de operar.');
@@ -321,7 +357,7 @@ function dimension13(e:any,id:string,per:any,ingenio:any,baseReal:boolean){
  if(turno!=='3x8'&&personal.some(p=>!p.externo&&p.hTurno===12))alertas.push('Verificá la jornada del personal propio y sus relevos antes de programar. Los jornales externos se valoran por cobertura.');
  const demanda=personal.filter(p=>p.porDemanda);
  const porDemanda={puestosDia:suma13(demanda,'activosDia'),jornales:suma13(demanda,'jornales'),importe:suma13(demanda,'costo'),
-   horas:suma13(demanda,'horasCubiertas'),dias:d,inactivos:e.pagados-d};
+   horas:suma13(demanda,'horasCubiertas'),dias:d,inactivos:per.calCATE?per.calCATE.lim-d:e.pagados-d};
  // El precio pagado puede estar por debajo de la guía salarial teórica.
  // Se conserva en la proyección sin convalidar una decisión de contratación.
  const presupuestoPosible=flota.factible&&tm>0&&best.cobertura>=e.cobertura&&best.ps.every((x:any)=>x.valido)&&guardia.puestos>=e.minimo&&(!manual||dotacion>=e.minimoRecogedores);
@@ -343,7 +379,7 @@ function dimension13(e:any,id:string,per:any,ingenio:any,baseReal:boolean){
 
 export function calcular13(datos:any):any{
  const e=normalizar13(datos);
- const per:any={...PERIODO_BASE,...e.ajustes,metaMargen:e.meta,diasOperacion:e.dias,diasConCaña:e.dias,diasPagados:e.pagados,jornadaMaxSemanal:e.semana,coberturaMin:e.cobertura};
+ const per:any={...periodoCivil14(e,PERIODO_BASE),metaMargen:e.meta,diasOperacion:e.dias,diasConCaña:e.dias,diasPagados:e.pagados,jornadaMaxSemanal:e.semana,coberturaMin:e.cobertura};
  for(const k of ['factorUso','disponibilidadMecanica','eficienciaOperacional'])require13(seria(per[k],.001,1),'Revisá '+k+' entre 0 y 100 %.');
  require13(per.smmlv>0&&per.horasOrdinariasMes>0&&per.horasMesCanon>0&&per.ggPct<=1&&per.tViaje>0&&per.velKmh>0,'Verificá los parámetros de periodo y ciclo.');
  const base=INGENIOS_BASE.find(q=>q.id===e.ingenio);
@@ -355,7 +391,7 @@ export function calcular13(datos:any):any{
  require13(pesos.every(q=>seria(q,.0001)),'Cada frente debe tener una participación positiva.');
  const frentes=ids.map((id,j)=>{
   const overrides=e.frentes[id]||{};
-  validarMapa(overrides,['peso','modo','municipios','fijas','turno','pago','baseJornal','guardas','minimo','paquete','horas','paquetes','equipos','tHa','jornal8','jornal12','recogedores','minimoRecogedores','ofertas','rec8','rec12','vinculoRec','ayudantes','vinculoAyu','ayu8','ayu12','ord8Apoyo','ord12Apoyo','preciosJornal','proveedoresApoyo','margenJornal','salarios','corteManual','fleteTabla','fleteCalculo'],'frente');
+  validarMapa(overrides,['peso','modo','municipios','fijas','turno','pago','baseJornal','vinculoDes','despachadores','des8','des12','utilidadJornal','guardas','minimo','paquete','horas','paquetes','equipos','tHa','jornal8','jornal12','recogedores','minimoRecogedores','ofertas','rec8','rec12','vinculoRec','ayudantes','vinculoAyu','ayu8','ayu12','ord8Apoyo','ord12Apoyo','preciosJornal','proveedoresApoyo','margenJornal','salarios','corteManual','fleteTabla','fleteCalculo'],'frente');
   const det={...e,...overrides,t:e.t*pesos[j]/pesos.reduce((s,x)=>s+x,0),fijas:{...e.fijas,...overrides.fijas},paquetes:{...e.paquetes,...overrides.paquetes}};
   for(const k of ['proveedoresApoyo','margenJornal','salarios'])det[k]={...e[k],...overrides[k]};
   for(const k of ['equipos','ofertas','preciosJornal'])det[k]=Object.fromEntries([...new Set([...Object.keys(e[k]),...Object.keys(overrides[k]||{})])].map(key=>[key,{...e[k][key],...overrides[k]?.[key]}]));

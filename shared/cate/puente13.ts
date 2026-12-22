@@ -21,11 +21,11 @@ function copiarPlan13(plan: any) {
     const esperados=g?.puestos*turnos*plan.entrada.dias;
     const dias=plan.entrada.dias;
     const horas=esperados*24/turnos;
-    for(const id of ['C3','C16']){
+    for(const id of ['C3','C16','C10']){
     const rec=dotacion13(f,id);
     if(rec?.externo && (!(rec.jornal>0) || rec.jornales!==rec.puestos*turnos*dias ||
        Math.abs(rec.jornal*rec.jornales-rec.costo)>.01)) {
-      throw new Error('Revisá el jornal contratado y los turnos cubiertos de '+(id==='C3'?'ayudantes':'recogedores')+' en '+f.id+'.');
+      throw new Error('Revisá el jornal contratado y los turnos cubiertos de '+(id==='C3'?'ayudantes':id==='C10'?'despachadores':'recogedores')+' en '+f.id+'.');
     }
     }
     const propio=!(g?.externo || f.pago==='Tercero');
@@ -109,7 +109,7 @@ export function aCRM13(plan:any):ModeloInput {
    const externo=!!r.externo || (r.cargoId==='C1' && f.pago==='Tercero');
    const id=String(r.cargoId);
    const propietario=externo?'Tercero':'Propio';
-   const jornalCuadrilla=id==='C3'&&externo?r.jornal:undefined;
+   const jornalCuadrilla=(id==='C3'||id==='C10')&&externo?r.jornal:undefined;
    const jornalRecogedor=id==='C16'&&externo?r.jornal:undefined;
    const horasJornalRecogedor:8|12|undefined=(jornalCuadrilla||jornalRecogedor)?(turno13(f)==='3x8'?8:12):undefined;
    let c=m.cargos.find(x=>(x.id===id||x.id.startsWith(id+'-')) && x.salarioBase===r.salario &&
@@ -134,7 +134,7 @@ export function aCRM13(plan:any):ModeloInput {
    const labor:Labor=cl==='Cosechadora'?'Corte mecanico':cl==='Tractor'?'Cadeneo':cl==='Alzadora'?'Alce':'Transporte';
    const op=dotacion13(f,claseCargo13[cl]);
    const operacion13={cargo:claseCargo13[cl]||'',idCargo:idsCargo[claseCargo13[cl]],porTurno:op?row.unidades:0,grupos:num13(op?.grupos),
-      plantilla:num13(op?.plantilla),nomina:num13(op?.costoPropio),salario:num13(op?.salario),
+      plantilla:num13(op?.plantilla),nomina:num13(op?.costoPropio),ordinarias:op?.horasOrdinariasDia,salario:num13(op?.salario),
       retenido:num13(e.retenido),tenencia:num13(e.tenencia),diasSemana:num13(e.diasSemana,7),
       reserva:num13(e.reserva),horas:num13(e.frentes?.[f.id]?.horas,num13(e.horas,24)),
       paquetes:{...e.ofertas?.[row.tipo],...e.frentes?.[f.id]?.ofertas?.[row.tipo]},
@@ -207,7 +207,7 @@ export function aLocal13(plan:any,z:any) {
    if(Object.values(claseCargo13).includes(r.cargoId)||r.cargoId==='C8')continue;
    const guard=r.cargoId==='C1'&&(r.externo||f.pago==='Tercero');
    if(r.cargoId==='C5'&&destajo>0)continue;
-   const recTercero=['C3','C16'].includes(r.cargoId)&&r.externo;
+   const recTercero=['C3','C16','C10'].includes(r.cargoId)&&r.externo;
    const cnt=guard?num13(r.puestos,f.guardas):recTercero?r.jornales/e.dias:num13(r.plantilla);
    const labor=r.cargoId==='C16'?'Alce':['C4','C5'].includes(r.cargoId)?'Corte':r.cargoId==='C10'?'Transporte':'Apoyo';
    local.Apoyos.push({frente,cargo:r.nombre,labor,base:guard?'Guardavías':'Fijo',puestos:cnt,reserva:0,
