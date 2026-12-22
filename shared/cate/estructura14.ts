@@ -128,11 +128,11 @@ export function estructura14(plan:any,f:any,extra:any={}){
         const taller=p.preventivo+d.taller;
         const asignado=horasInternas?p.horasTecnico/horasInternas:0;
         if(!p.contrataTaller){
-          equipo.push({grupo:mtto,rubro:'Preventivo',forma:'Reserva de insumos',cop:p.preventivo,cantidad:eq.horasMes,unidad:'h',precio:eq.eq.pmH},
-            {grupo:mtto,rubro:'Correctivo',forma:'Reserva de insumos',cop:p.correctivo,cantidad:eq.horasMes,unidad:'h',precio:eq.eq.correctivoH});
+          equipo.push({grupo:mtto,rubro:'Preventivo',forma:'Reserva de insumos',cop:p.preventivo,cantidad:eq.horasMotor??eq.horasMes,unidad:'h',precio:eq.eq.pmH},
+            {grupo:mtto,rubro:'Correctivo',forma:'Reserva de insumos',cop:p.correctivo,cantidad:eq.horasMotor??eq.horasMes,unidad:'h',precio:eq.eq.correctivoH});
           if(asignado)equipo.push({grupo:mtto,rubro:'Traslado de taller',forma:'Participación por h técnicas',cop:f.movilidad*asignado});
         }else if(!tallerIncluido&&!eq.porDemandaPM&&!eq.tecnica.horas){
-          equipo.push({grupo:mtto,rubro:'Taller contratado',forma:p.numero===4?'Administrador por h de máquina':'Tercero por h de máquina',cop:taller,cantidad:eq.horasMes,unidad:'h',precio:eq.eq.mttoTerceroH});
+          equipo.push({grupo:mtto,rubro:'Taller contratado',forma:p.numero===4?'Administrador por h de máquina':'Tercero por h de máquina',cop:taller,cantidad:eq.horasMotor??eq.horasMes,unidad:'h',precio:eq.eq.mttoTerceroH});
         }
         for(const z of oficios.filter(r=>r.tipo===eq.tipo)){
           // La nómina del taller es fija. La participación por máquina usa las

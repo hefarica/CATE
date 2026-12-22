@@ -48,6 +48,7 @@ function plazasFrente(f:any,base:any){
    p?.tercerizado?'Tercerizado':p?.porServicio||p?.porDemanda?'Por jornal':'Operador contratado';
   const fuente=r.tipo==='Propio'?r.fuenteBasico:porT?'Se paga por tonelada':r.fuenteBasico||'Referencia del cargo';
   return {...r,area:areas[rama[r.key]??3],vinculo,fuenteBasico:fuente,servicioTecnico:false,
+   motriz:['C2','C6','C7','C9'].includes(r.key),activos:p?.activosDia,
    puestos:p?.puestos??f.flota.corteros,turnos:p?.turnos??1,
    dias:p?.porServicio?p.diasFacturados:r.tipo==='Propio'?f.guardia.pagados:f.guardia.dias,
    cobertura:porT?'Equivalente por producción':r.cobertura};
@@ -122,8 +123,8 @@ function filaHTML(r:any){
 function fichaCargo(filas:any[]){
  const r=filas[0],t=filas.length;
  const h=r.servicioTecnico,nomina=r.tipo==='Propio',inc=r.tipo==='Incluido';
- const cantidad=h?num(suma(filas,'horas'))+' h técnicas':t+(t===1?' plaza':' plazas');
- const base=h?'Por equipo':r.key==='C5T'?'Corte por volumen':r.puestos+' por turno · '+r.turnos+(r.turnos===1?' turno':' turnos');
+ const cantidad=h?num(suma(filas,'horas'))+' h técnicas':t+(t===1?' plaza':' plazas')+(r.motriz?' de cobertura':'');
+ const base=h?'Por equipo':r.key==='C5T'?'Corte por volumen':r.puestos+' por turno · '+r.turnos+(r.turnos===1?' turno':' turnos')+(r.motriz?' · '+r.activos+' al día':'');
  const extra=nomina?encabezadoRubros:'|Referencia incluida COP';
  const valor=suma(filas,'total'),salario=r.salario==null?(r.key==='C5T'?'Pago por tonelada':'Sin básico informado'):cop(r.salario)+'/mes';
  const explicacion=r.key==='OT'?'Servicio cobrado por hora de máquina sin reparto de horas por oficio.':h?'El taller se presupuesta por horas de oficio. Cada fila corresponde a una máquina o clase de equipo.':

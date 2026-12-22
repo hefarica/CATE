@@ -140,7 +140,9 @@ export function aCRM13(plan:any):ModeloInput {
       reserva:num13(e.reserva),horas:num13(e.frentes?.[f.id]?.horas,num13(e.horas,24)),
       paquetes:{...e.ofertas?.[row.tipo],...e.frentes?.[f.id]?.ofertas?.[row.tipo]},
       seleccionado:n,alquilerBase:row.eq.alquilerH,
-      hTransporte:cl==='Tractomula'&&row.toneladas>0?row.horasMes/row.toneladas:0};
+      ...(row.horasMotor!=null?{grupoRuta:{vagon:cl==='Vagón',relacion:f.flota.vagonesPorTracto,carga:f.flota.tViaje,
+        recorridos:f.rutas.map(({nombre,km,tDia,vial}:any)=>({nombre,km,tDia,vial}))}}:{}),
+      hTransporte:(cl==='Tractomula'||cl==='Vagón'&&f.ciclos)&&row.toneladas>0?row.horasMes/row.toneladas:0};
    const equipo:Equipo={...preciosEquipo13(e,f,row),id:f.id+'-E'+(i+1),frenteId:f.id,tipo:row.tipo,labor,unidades:row.unidades,operacion13};
    if(cl==='Vagón') equipo.diarioGalH=0;
    m.equipos.push(equipo);
@@ -182,7 +184,7 @@ export function aLocal13(plan:any,z:any) {
    rotacion13:turno13(f),grupos13:turno13(f)==='2x12'?2:3,horasPorTurno13:24/turnos,
    ha:num13(f.hectareas,tch>0?f.t*e.dias/tch:0),tch,meta:f.t,turnos,horas:num13(e.frentes?.[frente]?.horas,num13(f.horas,num13(e.horas,p.horasPorDia))),diasSemana:num13(e.diasSemana,7),
    destinoValidado:'No',ciclo:'Completos',destajo,corteros:f.flota.corteros,tCortero:num13(e.cortePersona),
-   relevos:'No',rutaPropia:'Sí',velocidad:p.velKmh,espera:p.tCargaDescarga,carga:p.tViaje});
+   relevos:'No',rutaPropia:'Sí',velocidad:p.velKmh,espera:p.tCargaDescarga,carga:f.ciclos?.tViaje??p.tViaje});
   for(const row of f.equipos) {
    const eq=preciosEquipo13(e,f,row),n=paq13(row),cl=clase13(row.tipo),op=dotacion13(f,claseCargo13[cl]);
    const tenencia=num13(e.tenencia),retenido=num13(e.retenido);

@@ -6,6 +6,7 @@
  * Los costes por hora de PM propio son reservas de repuestos y consumibles.
  * La mano de obra del taller interno se incorpora una sola vez en el frente.
  */
+import { preventivos14 } from './ciclo14';
 export function paquete13(p: any) {
   const e = p.equipo ?? {}, f = p.fila ?? {}, per = p.per ?? {};
   const nombres = ["", "Base propia", "Propio + operador por hora", "Propio + taller externo",
@@ -24,6 +25,7 @@ export function paquete13(p: any) {
   if (!Number.isInteger(unidades)) errores.push("Las unidades deben ser enteras");
   if (!Number.isInteger(numero)) errores.push("El paquete debe ser entero");
   const horas = num(f.horasMes, "horas de la clase");
+  const horasUso=num(f.horasMotor??horas, "horas de horómetro");
   const toneladas = num(f.toneladas, "toneladas de la clase");
   if (unidades === 0 && (horas || toneladas)) errores.push("Hay actividad sin unidades");
   if (toneladas && !horas && numero !== 10) errores.push("Faltan horas de uso");
@@ -59,12 +61,12 @@ export function paquete13(p: any) {
   const subcontratado = externo && !integral && !operadorEnCanon ? horas * positivo(p.horaExterna, "hora de operador externo") : 0;
   const operador = externo ? (administra ? 0 : subcontratado) : nomina;
   // Siempre se informa el consumo físico. Un contrato integral cubre el desembolso.
-  const galones = motriz ? horas * num(e.diarioGalH ?? (integral ? 0 : undefined), "galones por hora") : 0;
+  const galones = motriz ? f.galonesCiclo!=null?num(f.galonesCiclo,"consumo de ruta"):horasUso * num(e.diarioGalH ?? (integral ? 0 : undefined), "galones por hora") : 0;
   const acpm = !integral && galones > 0 ? galones * positivo(e.precioGal, "precio de diésel") : 0;
   const combustible = administra ? 0 : acpm;
-  const taller = (tallerHora || administra) && unidades ? horas * (e.horasTecnicasCalculadas===0?num(e.mttoTerceroH,"taller sin demanda"):positivo(e.mttoTerceroH, "taller externo por hora")) : 0;
-  const preventivo = tallerHora ? taller : contrataTaller || !unidades ? 0 : horas * num(e.pmH, "preventivo por hora");
-  const correctivo = contrataTaller || !unidades ? 0 : horas * num(e.correctivoH, "correctivo por hora");
+  const taller = (tallerHora || administra) && unidades ? horasUso * (e.horasTecnicasCalculadas===0?num(e.mttoTerceroH,"taller sin demanda"):positivo(e.mttoTerceroH, "taller externo por hora")) : 0;
+  const preventivo = tallerHora ? taller : contrataTaller || !unidades ? 0 : horasUso * num(e.pmH, "preventivo por hora");
+  const correctivo = contrataTaller || !unidades ? 0 : horasUso * num(e.correctivoH, "correctivo por hora");
   // P4 es un único pago de administración, aparte de la posesión y las llantas del activo.
   const detalleAdministracion = administra ? { operador: subcontratado, combustible: acpm, taller }
     : { operador: 0, combustible: 0, taller: 0 };
@@ -79,15 +81,12 @@ export function paquete13(p: any) {
 
   // En ausencia de horómetros distintos se reparte la carga por igual. Los eventos
   // se cuentan por unidad. La reserva por hora no se suma al importe del evento.
-  const horasUnidad = unidades ? horas / unidades : 0;
   const lectura = num(p.horometro ?? 0, "horómetro inicial");
-  const eventosUnidad = intervalo && horasUnidad > 0
-    ? Math.floor((lectura + horasUnidad) / intervalo + 1e-10) - Math.floor(lectura / intervalo + 1e-10) : 0;
-  const eventos = eventosUnidad * unidades;
+  const {promedio:horasUnidad,unidad:eventosUnidad,total:eventos}=preventivos14({...f,unidades,horasMes:horas,horasMotor:horasUso},lectura,intervalo);
   const horasTecnico = contrataTaller || !unidades ? 0
     : e.horasTecnicasCalculadas!=null?num(e.horasTecnicasCalculadas,"demanda del taller")
     : (eventos * intervalo * num(per.horasTecnicoPM ?? 8, "horas de PM por mil horas")
-      + horas * num(per.horasCorrectivo ?? 10, "horas de correctivo por mil horas")) / 1000;
+      + horasUso * num(per.horasCorrectivo ?? 10, "horas de correctivo por mil horas")) / 1000;
   return {
     numero, nombre: nombres[numero] ?? "Revisar paquete",
     cobertura: operadorEnCanon ? 3 : [0,1,2,2,4,5,2,3,4,2,5][numero] ?? 0,

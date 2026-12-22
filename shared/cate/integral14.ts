@@ -106,16 +106,16 @@ export function detalle14(q:any,extra:any={}){
    audit(f.id,l.labor,l.activa?f.toneladas:0,l.ingreso,l.ingresoMeta,l.personal,l.equipo,l.taller,l.gg,l.costo,l.utilidad,l.utilidadMeta,pe(unit),pe(unitMeta),l.activa?'A estructura constante':'Sin actividad',l.servicio??0,l.rutaPersonal??0,l.administracionPlanta??0);
   }
   for(const x of f.equipos){
-   const p=x.paq,k=x.eq,n=x.unidades,h=x.horasMesUnidad,kg=x.toneladasUnidad;
-   const line=f.id+' · '+x.tipo,s=extra.equipos?.[line]||{},diesel=x.tipo==='Vagón cañero'?0:k.diarioGalH;
+   const p=x.paq,k=x.eq,n=x.unidades,h=x.horasMotor!=null&&n?x.horasMotor/n:x.horasMesUnidad,kg=x.toneladasUnidad;
+   const line=f.id+' · '+x.tipo,s=extra.equipos?.[line]||{},diesel=x.tipo==='Vagón cañero'?0:x.horasMotor?p.galones/x.horasMotor:k.diarioGalH;
    const gasto=(x.paquetes[0].operador||0)/Math.max(1,x.horasMes);
    const base={valor:k.valorEquipo,residual:conf.residual/100,vidaH:conf.vida,preventivoH:k.pmH,correctivoH:k.correctivoH,galH:diesel,precioGal:k.precioGal,operadorH:gasto,seguroAdminAnual:q.per.seguroAdminPctAnual,recargo:conf.recargo/100};
    const c=alquilerJusto(base,h),cr=calcularCredito(k.valorEquipo,conf.inicial/100,conf.tasa/100,conf.meses);
    renta(f.id,x.tipo,n,k.valorEquipo,conf.residual,conf.vida,h,k.valorEquipo*(1-base.residual)/base.vidaH,gasto,k.pmH,k.correctivoH,diesel,k.precioGal,100*base.seguroAdminAnual,conf.recargo,h?c.justoH:null,h?c.justoMes:null,h?ratio(c.justoMes,kg):null,k.valorEquipo*conf.inicial/100,conf.tasa,conf.meses,cr.cuota,cr.totalIntereses,n*cr.cuota);
    for(const a of cr.tabla)amort(f.id,x.tipo,a.mes,a.saldoInicial,a.cuota,a.interes,a.capital,a.saldoFinal);
-   const pv=planMateriales(x.horasMes,diesel,s.stock||0,s.transito||0,conf.seguridad/100);
+   const pv=planMateriales(x.horasMotor??x.horasMes,diesel,s.stock||0,s.transito||0,conf.seguridad/100);
    const pedido=p.consumoIncluido?0:pv.pedido;
-   stock(f.id,x.tipo,n,k.horometro,h,k.intervalo,p.eventosUnidad,p.eventos,p.horasTecnico,k.intervalo?k.intervalo-((k.horometro+h)%k.intervalo):null,p.consumoIncluido,p.galones,pv.seguridad,s.stock||0,s.transito||0,pedido,pedido*k.precioGal);
+   stock(f.id,x.tipo,n,k.horometro,h,k.intervalo,x.usosRuta?p.eventos/n:p.eventosUnidad,p.eventos,p.horasTecnico,k.intervalo?x.usosRuta?.length?Math.min(...x.usosRuta.map((z:any)=>k.intervalo-((k.horometro+z.h)%k.intervalo))):k.intervalo-((k.horometro+h)%k.intervalo):null,p.consumoIncluido,p.galones,pv.seguridad,s.stock||0,s.transito||0,pedido,pedido*k.precioGal);
    for(const variable of ['valor','galH','precioGal','preventivoH','correctivoH','vidaH','operadorH'] as const){
     const med=extra.campo?.[line+' · '+variable]||{};
     const dif=(v:number)=>alquilerJusto({...base,[variable]:v},h).justoH-c.justoH;
@@ -131,7 +131,11 @@ export function detalle14(q:any,extra:any={}){
    }
    for(let i=1;i<=n;i++){
     const id=f.id+'-'+x.tipo+'-'+String(i).padStart(2,'0'),u=extra.unidades?.[id]||{};
-    activo(f.id,id,x.tipo,x.labor,'P'+p.numero,u.serie,u.tercero,kg,h/q.entrada.dias,h,p.eventosUnidad,p.galones/n,p.total/n,p.total/n/q.entrada.dias,ratio(p.total,x.toneladas),x.operadoresPorTurno?p.operadorEnCanon?'Incluido en canon':(p.externo?'Tercero':'Propio'):'No aplica');
+    let indice=i;
+    const loc=x.usosRuta?.find((a:any)=>{if(indice<=a.unidades)return true;indice-=a.unidades;return false;});
+    const uso=x.usosRuta?(loc?.h??0):h;
+    const pm=Math.floor((k.horometro+uso)/k.intervalo+1e-10)-Math.floor(k.horometro/k.intervalo+1e-10);
+    activo(f.id,id,x.tipo,x.labor,'P'+p.numero,u.serie,u.tercero,kg,uso/q.entrada.dias,uso,pm,loc?.galones??p.galones/n,p.total/n,p.total/n/q.entrada.dias,ratio(p.total,x.toneladas),x.operadoresPorTurno?p.operadorEnCanon?'Incluido en canon':(p.externo?'Tercero':'Propio'):'No aplica');
    }
    for(const a of f.recomendacion.filter((a:any)=>a.tipo===x.tipo))ls.push({frente:f.id,...a});
   }

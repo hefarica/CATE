@@ -1,3 +1,4 @@
+import { preventivos14 } from './ciclo14';
 import { guia14 } from './jornal14';
 import { CARGOS_BASE } from './seed';
 export const especialidades14=['C13','C14','C15'];
@@ -11,19 +12,19 @@ export function referenciaHora14(e:any,id:string,horas:number,soloDia=false,basi
 // PM en h-persona por evento. Correctivos en h-persona / 1.000 h de uso.
 // La distribución 2:1:1 conserva el supuesto agregado del taller maestro.
 export function demandaTecnica14(eq:any,f:any,per:any,tarifas:Record<string,number>){
- const hu=f.unidades?f.horasMes/f.unidades:0;
- const n=f.unidades*(Math.floor((eq.horometro+hu)/eq.intervalo+1e-10)-Math.floor(eq.horometro/eq.intervalo+1e-10));
+ const n=preventivos14(f,eq.horometro,eq.intervalo).total;
+ const hUso=f.horasMotor??f.horasMes;
  const filas=especialidades14.map((id,k)=>{
   const peso=k===0?.5:.25;
   const pm=eq['pm'+id]??eq.intervalo*per.horasTecnicoPM*peso/1000;
   const corr=eq['corr'+id]??per.horasCorrectivo*peso;
-  const hPM=pm*n,hCorr=f.horasMes*corr/1000,hh=hPM+hCorr;
+  const hPM=pm*n,hCorr=hUso*corr/1000,hh=hPM+hCorr;
   const tarifa=eq['hora'+id]||tarifas[id];
   return {id,nombre:tituloCargo14(id),pm,corr,hPM,hCorr,hh,tarifa,guia:tarifas[id],
    fuente:eq['hora'+id]?'Cotizada':'Jornal por hora',importe:hh*tarifa};
  });
  const total=filas.reduce((a,r)=>a+r.importe,0),horas=filas.reduce((a,r)=>a+r.hh,0);
- return {filas,n,horas,total,porHora:f.horasMes?total/f.horasMes:0};
+ return {filas,n,horas,total,porHora:hUso?total/hUso:0};
 }
 export function especialistas14(f:any,per:any){
  const salida:any[]=[];
@@ -39,7 +40,7 @@ export function especialistas14(f:any,per:any){
    const asignada=a.contrataTaller?0:z.hh;
    const demandaInterna=f.equipos.reduce((s:number,q:any)=>s+(q.paq.contrataTaller?0:q.tecnica.filas.find((g:any)=>g.id===z.id).hh),0);
    const prorrateo=demandaInterna?asignada/demandaInterna:0;
-   salida.push({...z,tipo:row.tipo,paquete:'P'+a.numero,unidades:row.unidades,eventos:t.n,horasMotor:row.horasMes,
+   salida.push({...z,tipo:row.tipo,paquete:'P'+a.numero,unidades:row.unidades,eventos:t.n,horasMotor:row.horasMotor??row.horasMes,
     vinculo:incluido?'Incluido':externo?a.numero===4?'Administrador':'Taller externo':'Taller propio',
     fuente:incluido?'Dentro del paquete':!externo?'Nómina fija':row.porDemandaPM?z.fuente:'Contrato por hora máquina',
     plaza:emp?.plantilla||0,capacidad:(emp?.plantilla||0)*per.horasOrdinariasMes,demandaInterna,

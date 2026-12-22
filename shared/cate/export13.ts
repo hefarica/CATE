@@ -1,6 +1,7 @@
 /** Tablas de valores de la propuesta. Las unidades se conservan en encabezados.
  * No usa reloj, identificadores aleatorios, datos del navegador o estado del CRM.
  */
+import { tablasCiclo14 } from './vistaCiclo14';
 import { sabana14 } from './sabana14';
 import { organigrama14 } from './organigrama14';
 import { estructura14 } from './estructura14';
@@ -169,7 +170,7 @@ export function tablas13(plan:any,extra:any=plan.datos14?.extra??{}):Record<stri
       ventana(id,'Equipo',e.tipo,q.total,e.horasMes,e.toneladas);
       flota(id,e.tipo,e.labor,e.necesarias,e.unidades,e.nominal,e.efectivo,e.capacidadUnidad,e.capacidad,pct(e.carga),e.horasDia,e.horasMesUnidad,e.horasDiaFlota,e.horasSemana,e.horasMes,e.horasAnio,e.toneladas,e.toneladasUnidad,e.operadoresPorTurno);
       equipo(id,e.tipo,code(q.numero),q.nombre,q.cobertura,q.maquina,q.operador,q.combustible,q.preventivo,q.correctivo,q.otros,q.nominaRetenida,q.tenenciaRetenida,q.fijo,q.variable,q.total,q.costoUnidad,q.copH,q.copT,q.externo,q.contrataTaller);
-      mant(id,e.tipo,q.galones,div(q.galones,e.horasMes),div(q.galones,e.toneladas),q.consumoIncluido,q.eventos,q.eventosUnidad,q.horasTecnico,q.seguro,q.llantas,q.administracion,adm.operador,adm.combustible,adm.taller);
+      mant(id,e.tipo,q.galones,div(q.galones,e.horasMotor??e.horasMes),div(q.galones,e.toneladas),q.consumoIncluido,q.eventos,e.usosRuta?div(q.eventos,e.unidades):q.eventosUnidad,q.horasTecnico,q.seguro,q.llantas,q.administracion,adm.operador,adm.combustible,adm.taller);
       check(id,e.tipo+' · costo',q.total,add(q.fijo,q.variable));
       for(const x of e.paquetes??[])contratos(id,e.tipo,code(x.numero),x.nombre,x.cobertura,x.maquina,x.operador,x.combustible,x.preventivo,x.correctivo,x.otros,x.nominaRetenida,x.tenenciaRetenida,x.total,x.valido,x.numero===q.numero);
       const key=id+' · '+e.tipo;
@@ -220,6 +221,7 @@ export function tablas13(plan:any,extra:any=plan.datos14?.extra??{}):Record<stri
   };
   const adm=sheet('Planta administrativa','Frente|Cargo|Plazas|Modalidad|Básico COP/mes|Fuente|Precio por día COP|Días|Costo COP|Proveedor');
   for(const f of list){
+    for(const [k,rows] of Object.entries(tablasCiclo14(plan,f)))anexar(k,rows);
     const plantilla=organigrama14(plan,f,extra), tarifas=estructura14(plan,f,extra);
     anexar('Plantilla por puesto',plantilla.tabla);
     anexar('Tarifas por rubro',tarifas.filas);

@@ -10,6 +10,23 @@ El módulo web de CATE corre con Vinext y un Worker con almacenamiento SQL D1. E
 4. En Operación y taller cargá la entrada real y sustituí el precio de referencia por la tarifa acordada. La fecha contable cambia a las 06:00 de Colombia. Registrá jornadas e insumos. En Facturas y caja vinculá pagos y recaudos por documento. Control presupuestal compara con el diseño guardado.
 5. Esperá el rótulo Guardado y el número de revisión. Si aparece una edición concurrente, descargá una copia, recargá la vigente y revisá las diferencias. La importación de la copia agrega espacios. La aplicación no combina ediciones en conflicto.
 
+### Ciclos de caña, dotación de flota y mantenimiento
+
+En **Nuevo proyecto → Transporte de caña → Detallado por vía y tipo de caña**, elegí el método de carga, los semirremolques y los coleros. El perfil general admite excepciones por municipio. Un frente puede heredar el perfil o trabajar con una copia independiente. Los proyectos anteriores conservan el modo de promedios hasta que se cambie su configuración.
+
+1. Confirmá la distancia de ida en Detalles avanzados. Indicá el porcentaje carreteable y de vía interna. El resto se asigna al asfalto. La ida y el regreso usan el mismo camino con velocidades y consumos independientes. Dejá los campos vacíos solo si aceptás los promedios del equipo y del proyecto.
+2. Definí los tiempos de patio y el porcentaje en ralentí. Cada servicio se cuenta una vez por viaje. Con consumos medidos en km/gal, el motor divide km/h entre km/gal. Separá las paradas del consumo en movimiento.
+3. Validá la capacidad por pesaje, por tope neto o por volumen. Con densidad, cada vagón toma el menor valor entre su capacidad útil y m³ × kg/m³ × llenado ÷ 1.000. Se limita la suma por el máximo del tren. Revisá los pesos individuales, tara y restricciones de la ruta antes de despachar.
+4. Usá **Simular sin guardar → Ciclos y vagones**. La flota se asigna por origen con cuota diaria. Los viajes parciales consumen un ciclo entero. Para una distribución mensual con días distintos por municipio, simulá cada jornada con sus orígenes activos. Los tiempos de traslado de un frente a otro requieren datos de campo.
+5. Revisá la plantilla de semana pico y las horas de ocupación, motor y taller. La dotación distingue operadores activos, grupos, reserva y relevos. Los vagones se acoplan sin conductor. Las rutinas siguen el cruce del intervalo por unidad, con lectura inicial común por clase. El día del primer servicio es estimado.
+6. En el Excel del plan, compará el costo del combustible con el pago integral antes de aprobar P5 o P10. La alerta de suficiencia usa el precio de diésel de la ficha. El monto físico sirve para contrastar la oferta y no se suma al pago integral.
+
+#### Referencias de calibración
+
+- [Cenicaña, Serie Técnica 40, cuadro 26](https://www.cenicana.org/pdf_privado/serie_tecnica/st_40/st_40.pdf#page=109). Volumen y densidad de una variedad concreta. Los parámetros iniciales de 290 y 416 kg/m³ requieren comprobación local.
+- [UNESP, Brasil, transporte en cosecha mecanizada](https://repositorio.unesp.br/server/api/core/bitstreams/081f607c-f08b-40bc-b7fe-0e103036fb2c/content#page=30). Tiempos de tránsito vacío y cargado.
+- [USAC, Guatemala, T9562](https://biblio.ingenieria.usac.edu.gt/tesis/T9562.pdf). Contraste de consumo en km/gal y costos por zafra.
+
 ### Personal y tarifas en la simulación
 
 - **Organigrama** desglosa las plazas presupuestadas por frente, área, cargo y vínculo. Una cobertura por jornal puede corresponder a personas distintas. Los oficios de taller por demanda se miden en horas. Las referencias de salario y los servicios incluidos se identifican aparte.

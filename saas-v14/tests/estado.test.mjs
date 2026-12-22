@@ -313,3 +313,37 @@ test('D1 · simular, abrir organigrama y exportar no escriben. El guardado poste
  }
  d.close?.()
 })
+
+test('Vías y trenes · la simulación guardada conserva viajes, galones y costos en P1 a P10',async()=>{
+ const d=bd(),s=estado();
+ const simular=Function('cate13',js.slice(js.indexOf('const packs='),js.indexOf('const SEED='))+'\nreturn simulate')({...motor.flota13,...motor.fletes14});
+ for(let paquete=1;paquete<=10;paquete++){
+  const original=await (await api(d)).json();
+  const m='cauca-miranda',otro='cauca-padilla';
+  const logistica={activo:1,forma:1,semis:1,coleros:1,maxTren:35,limS:21,limC:21,car:25,int:5,
+   vVAsf:48,vCAsf:36,vVCar:22,vCCar:17,vVInt:10,vCInt:8,gVAsf:4,gCAsf:6,gVCar:5,gCCar:7,gVInt:3,gCInt:4,
+   encendido:40,ralenti:1,rutas:{[otro]:{car:10,vCAsf:35}}};
+  const plan=motor.diseno13.calcular13({t:400,meta:.08,modo:paquete%2===1?'Manual':'Mecanizado',turno:'12x24',paquete,
+   municipios:[m,otro],km:{[m]:10,[otro]:50},logistica});
+  const f=plan.frentes[0];
+  const tablas=motor.export13.tablas13(plan);
+  assert.equal(tablas['Ciclo por ruta'].length,3);
+  assert.equal(motor.estructura14.estructura14(plan,f).diferencia,0);
+  s.spaces[0].z=motor.puente13.aLocal13(plan,vacio());
+  assert.equal((await api(d,'A',s,original.revision)).status,200);
+  const z=(await (await api(d)).json()).estado.spaces[0].z;
+  const actual=simular(z,z.Frentes[0]);
+  assert.deepEqual(z.proyecto13.entrada.logistica,logistica);
+  assert.equal(actual.viajesDia,f.flota.viajes);
+  assert.equal(actual.viajesPeriodo,f.flota.viajes*plan.entrada.dias);
+  assert.equal(Math.round(actual.cost),Math.round(plan.costo),'P'+paquete+' · costo');
+  assert.equal(Math.round(actual.profit),Math.round(plan.utilidad),'P'+paquete+' · utilidad');
+  for(const l of f.labores)assert.equal(Math.round(l.costo),Math.round(actual.table.find(x=>x.name===l.labor).cost));
+  for(const v of ['Tractomula','Vagón']){
+   const u=actual.details.find(x=>x.e.clase===v),x=f.equipos.find(x=>x.tipo.startsWith(v));
+   assert.ok(Math.abs(x.paq.galones-u.galones)<.001);
+   assert.ok(Math.abs(x.horasMotor-u.horasUso)<.001);
+  }
+ }
+ d.close?.()
+})

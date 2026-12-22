@@ -3,6 +3,7 @@
  * sensibilidad de toneladas, QA y control de la ejecución.
  * Todo en COP y toneladas; los agregados se devuelven también en MM (÷1e6).
  */
+import { transporteDiario13 } from "./flota13";
 import { paquete13 } from "./paquete13";
 import { jornadas13 } from "./jornadas13";
 import { PAQUETES, coberturaPaquete, type PaqueteDef } from "./paquetes";
@@ -172,6 +173,7 @@ type Contrato13 = {
   cargo: string; idCargo?: string; salario: number; retenido: number; tenencia: number;
   diasSemana: number; reserva: number; horas: number; ordinarias?:number; hTransporte: number;
   paquetes: Record<number, number>; seleccionado: number; alquilerBase: number;
+  grupoRuta?: { vagon:boolean;relacion:number;carga:number;recorridos:Array<{nombre:string;km:number;tDia:number;vial:any}> };
 };
 const contrato13 = (eq: Equipo) => (eq as Equipo & { operacion13?: Contrato13 }).operacion13;
 
@@ -196,7 +198,26 @@ export function costoEquipo(eq: Equipo, mix: MixEquipo | undefined, paqueteId: s
     const demanda = demandaLabor(frente, eq.labor, equipos);
     const toneladas = unidades ? demanda * (p.diasConCaña ?? p.diasOperacion) : 0;
     const productividad = eq.rendTH * p.factorUso * p.disponibilidadMecanica * p.eficienciaOperacional;
-    const hDia = unidades && productividad > 0 ? Math.min(acuerdo.horas, demanda / unidades * Math.max(1 / productividad, acuerdo.hTransporte || 0)) : 0;
+    const porTon=Math.max(1/productividad,acuerdo.hTransporte||0);
+    let hDia = unidades && productividad > 0 ? Math.min(acuerdo.horas, demanda / unidades * porTon) : 0;
+    // Las cargas parciales también hacen el recorrido completo. Al cambiar el
+    // volumen en el CRM se despachan viajes de nuevo, sin prorratear galones.
+    const g=acuerdo.grupoRuta;
+    let usoRuta={};
+    if(g){
+      const grupo=equipos.filter(x=>x.frenteId===eq.frenteId&&contrato13(x)?.grupoRuta);
+      const camion=grupo.find(x=>!contrato13(x)?.grupoRuta?.vagon);
+      const remolque=grupo.find(x=>contrato13(x)?.grupoRuta?.vagon);
+      const habilitados=Math.min(camion?.unidades??0,Math.floor((remolque?.unidades??0)/g.relacion));
+      const motor=transporteDiario13({recorridos:g.recorridos,horasUtiles:acuerdo.horas*p.factorUso*p.disponibilidadMecanica,
+        efectivo:(camion?.rendTH??0)*p.factorUso*p.disponibilidadMecanica*p.eficienciaOperacional,
+        horas:acuerdo.horas,velocidad:p.velKmh,cola:p.tCargaDescarga,tViaje:g.carga});
+      const limite=motor.asignar(habilitados),diario=motor.despachar(Math.min(limite,demanda),p.diasConCaña??p.diasOperacion);
+      const u=diario.usoRuta;
+      hDia=unidades?diario.horasDia*(g.vagon?g.relacion:1)/unidades:0;
+      if(u)usoRuta=g.vagon?{horasMotor:diario.horasPeriodo*g.relacion,usosRuta:u.vagones.map(z=>({...z,unidades:z.unidades*g.relacion}))}:
+        {horasMotor:u.hMotor,galonesCiclo:u.galones,usosRuta:u.porRuta};
+    }
     const hMes = hDia * (p.diasConCaña ?? p.diasOperacion);
     const horas = hMes * unidades;
     const operador = acuerdo.idCargo && cargos?.find(c => c.id === acuerdo.idCargo);
@@ -209,7 +230,7 @@ export function costoEquipo(eq: Equipo, mix: MixEquipo | undefined, paqueteId: s
       ? eq.alquilerH : acuerdo.alquilerBase;
     const alquilerH = numero === acuerdo.seleccionado ? eq.alquilerH : acuerdo.paquetes[numero] ?? precio;
     const { intervalo, horometro } = eq as Equipo & { intervalo?:number; horometro?:number };
-    const r = paquete13({intervalo,horometro,equipo:{...eq,alquilerH},fila:{tipo:eq.tipo,unidades,horasMes:horas,toneladas},
+    const r = paquete13({intervalo,horometro,equipo:{...eq,alquilerH},fila:{tipo:eq.tipo,unidades,horasMes:horas,toneladas,...usoRuta},
       operador:plantilla.costoPropio,horaExterna:m.operadorTerceroH,per:p,numero,
       retenido:acuerdo.retenido,tenencia:acuerdo.tenencia});
     const h = (c: number) => horas ? c / horas : 0;
