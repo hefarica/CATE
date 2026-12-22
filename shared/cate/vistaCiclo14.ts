@@ -90,6 +90,7 @@ export function tablasCiclo14(q:any,f:any):Record<string,(string|number)[][]>{
    const z=r.vial.tren14,juegos=r.tractos+z.a+z.i;
    return [r.nombre,f.modo,t.denominacion,t.codigo,z.peso,r.tDia,r.tServidas,r.tractos,z.a,z.i,juegos,juegos*z.unidades,z.alce,z.ida,z.patio,z.vuelta,z.ciclo,r.viajes,r.viajes*d,z.permiso||'Declarado'];
   }));
+  auto['Avance en campo']=hoja('Municipio|Día 06 a 06|Mulas|Avance campo|Avance ingenio|Conjuntos|Vagones|Semirremolques|Coleros|Capacidad de avance t|Autonomía min|Cargando min|De ellos sin mula min|Cargadas t|De ellas sin mula t', (t.planAvance??[]).flatMap((x:any)=>x.diario.map((y:any)=>[x.nombre,y.dia,x.mulas,x.alce,x.ingenio,x.juegos,x.vagones,x.juegos,x.vagones-x.juegos,x.capacidad,x.autonomia,y.minCargando,y.minSinMula,y.cargadas,y.tSinMula])));
   auto['Comparar trenes']=hoja('Selección|Mulas|Avances campo|Avances ingenio|Vagones|Composición|Ejes|Conductores|Viajes/día|t/día|Cuota|Transporte COP|Frente COP|Piso transporte COP/t',t.alternativas.map((z:any,k:number)=>[k?'Alternativa':'Plan',z.mulas,z.campo,z.ingenio,z.vagones,z.denominacion,z.codigo,z.conductores,z.viajes,z.tDia,z.completo?'Cubre':'Déficit',z.transporte,z.costo,z.piso]));
  }
  return {...auto,

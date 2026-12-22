@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {calcular13} from '../shared/cate/diseno13.ts';
-import {baseTren14, codigoTren14, firmaTren14} from '../shared/cate/trenes14.ts';
+import {balanceAvance14, baseTren14, codigoTren14, firmaTren14,simularTren14} from '../shared/cate/trenes14.ts';
 import {tablas13} from '../shared/cate/export13.ts';
 import {aCRM13} from '../shared/cate/puente13.ts';
 import {evaluarModelo} from '../shared/cate/engine.ts';
@@ -86,4 +86,38 @@ test('El apoyo fijo se imputa una vez y los cambios se pagan por viaje y extremo
  cerca(evaluarModelo(aCRM13(q)).total.costo,q.costo);
  const caro=plan({patio:120,mensualI:90000000});
  assert.equal(caro.frentes[0].trenes.ingenio,0);
+});
+
+test('Dos mulas y dos avances · cuatro juegos y veinte vagones con conducción para dos',()=>{
+ const q=plan({},{frentes:{F1:{fijas:{Tractomula:2},trenes:{composicion:1,comun:[1,1,1,1,1],campo:1,ingenio:1}}}});
+ const f=q.frentes[0],t=f.trenes,x=t.planAvance[0];
+ assert.deepEqual([x.mulas,x.alce,x.ingenio,x.juegos,x.vagones],[2,1,1,4,20]);
+ assert.equal(x.autonomia,120);assert.equal(x.capacidad,100);
+ assert.equal(t.vagones,20);assert.equal(equipo(f,'Vagón cañero').unidades,20);
+ assert.equal(f.personal.find(x=>x.cargoId==='C9').puestos,2);
+ assert.equal(f.flota.viajes,4);
+ const excel=tablas13(q)['Avance en campo'];
+ assert.equal(excel.length,26);
+ assert.deepEqual(excel[1].slice(3,10),[2,1,1,4,20,4,16]);
+ cerca(excel.slice(1).reduce((s,r)=>s+r[14],0),q.toneladas);
+ const ui=propuestaTrenes14(f,Object.fromEntries(['n','cop','nota','ayuda','titulo','tabla','btn','col','esc'].map(k=>[k,String])));
+ assert.match(ui,/2 en ruta \+ 1 en el frente \+ 1 en el ingenio = 4 conjuntos × 5 vagones = 20 vagones/);
+ assert.ok(!/NaN|undefined/.test(ui));
+});
+test('Frente sigue cargando sin mulas · con el mismo tren en ambas puntas y sin duplicar ingreso',()=>{
+ const c={...baseTren14({entrada:{dias:25}},{t:400,km:60,modo:'Mecanizado'}),mulas:2,a:1,i:1,comun:[1,1,1,1,1]};
+ const con=simularTren14(c,true),sin=simularTren14({...c,a:0},true);
+ assert.equal(sin.avance.minSinMula,0);
+ assert.equal(sin.avance.tSinMula,0);
+ assert.equal(con.diasOK,25);
+ assert.equal(con.t,10000);
+ cerca(con.avance.minSinMula,160*25);cerca(con.avance.tSinMula,25*160*100/120);
+ assert.ok(con.avance.diario.every(x=>x.minSinMula<=x.minCargando&&x.tSinMula<=x.cargadas));
+ const t=plan({},{paquete:5}).frentes[0].trenes;
+ assert.equal(t.comparativa.length,4);
+ assert.equal(new Set(t.comparativa.map(x=>[!!x.campo,!!x.ingenio].join())).size,4);
+});
+test('Dos bahías de cargue · se reparte a las 06:00 y el reloj no se duplica',()=>{
+ const r=balanceAvance14([{desde:1380,hasta:1500,t:120},{desde:1410,hasta:1470,t:120}],[{desde:1410,hasta:1420},{desde:1415,hasta:1430}],2);
+ assert.deepEqual(r.diario.map(x=>[x.minCargando,x.minSinMula,x.cargadas,x.tSinMula]),[[60,40,120,60],[60,60,120,120]]);
 });

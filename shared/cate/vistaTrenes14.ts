@@ -26,7 +26,7 @@ function dibujo(c:any,v:number[]){
  }).join('')+'</g></svg></div>';
 }
 export function abrirTrenes14(q:any,f:any,api:any,mem:any){
- const contexto=JSON.stringify([f.trenes?.ajustes,f.id,q.entrada.nombre,f.t,f.km,f.modo,f.rutas.map((r:any)=>[r.nombre,r.km]),q.entrada.dias,q.entrada.meta,f.labores.find((l:any)=>l.labor==='Transporte')]);
+ const contexto=JSON.stringify([f.trenes?.ajustes,f.trenes?.mulas,f.trenes?.campo,f.trenes?.ingenio,f.id,q.entrada.nombre,f.t,f.km,f.modo,f.rutas.map((r:any)=>[r.nombre,r.km]),q.entrada.dias,q.entrada.meta,f.labores.find((l:any)=>l.labor==='Transporte')]);
  const base=baseTren14(q,f);
  if(f.trenes){
   const r=f.rutas[0],z=r.vial.tren14;
@@ -82,11 +82,16 @@ export function abrirTrenes14(q:any,f:any,api:any,mem:any){
   const vviaje=cap.n?cap.t/cap.n:0;
   const mejorBloque=mejor?'<b>'+titulo(mejor)+'</b> · '+mejor.vagones+' vagones · '+mejor.conductores+' conductores · '+cop(Math.ceil(mejor.tarifa))+'/t. '+(mejor.diasPlan===c.dias?'Cumple todas las jornadas simuladas.':'Alcanza el promedio. Hay días por debajo de la cuota.'):'Ningún caso ensayado alcanza la cuota media.';
   const compar=[sin,con,mas,diag.planes.items.find((r:any)=>r.k==='3/1/1')].filter(Boolean);
+  const juegos=series().filter((x:any)=>x.id.startsWith('A'));
+  const stock=juegos.reduce((s:number,x:any)=>s+cargaJuego14(c,x.v),0);
   return card('Del alce al ingenio y regreso','<div class="row split">'+tag(c.mulas+' cabezotes · '+serieTexto())+btn('tab:1','Editar vagones')+'</div>'+dibujo(c,v)+
   '<div class="row split"><div><b>'+codigoTren14(c,v)+'</b> · '+n(cargaJuego14(c,v),2)+' t por tren estándar</div>'+tag(reloj(cap.ciclo)+' min por ciclo')+'</div>'+
   '<div class="flow">'+tramos.map((x:any)=>'<span style="background:'+x[2]+';flex:'+x[1]+'"></span>').join('')+'</div><div class="stages">'+tramos.map((x:any)=>'<div><i style="background:'+x[2]+'"></i>'+x[0]+'<b>'+reloj(x[1])+' min</b></div>').join('')+'</div>'+
   '<p>Los tiempos son medias a plena capacidad. El patio descarga en '+n(c.patio)+' min. Permanencia de la mula en el ingenio de '+n(cap.estancia,1)+' min, con '+n(cap.espera,1)+' min de cola. El tren completo promedia '+n(vviaje,2)+' t.</p>',
   '01 / Ciclo de la tractomula')+
+  card('Plan de avance en campo','<div class="row split"><b>'+c.mulas+' en ruta + '+c.a+' en alce + '+c.i+' en ingenio · '+serieTexto()+'</b>'+btn('ambos','Probar 2 mulas y ambos avances','s')+'</div>'+
+    '<p>En el alce se pueden llenar hasta '+n(stock,1)+' t en '+juegos.length+' conjuntos mientras las mulas viajan. El cargue de un juego dura '+n(c.alce)+' min. El enganche tarda '+n(c.acopleA)+' min si el tren está listo.</p>'+
+    notice('En el plan diario, con todas las mulas fuera del alce, se cargan en promedio '+n(plan.avance.tSinMula/c.dias,1)+' t durante '+n(plan.avance.minSinMula/c.dias,1)+' min. Están incluidas en el cargue. Consultá el detalle en Registro de viajes.'))+
   card(activa?'Evaluación de un vacío en el ingenio':'Permanencia inferior a una hora',
   notice('<b>'+(activa?'Umbral activado. ':'Sin alerta por tiempo. ')+'</b>'+motivo+' Con un vacío, la capacidad cambia en '+n(con.cap-sin.cap,1)+' t/día y la permanencia en '+n(con.estancia-sin.estancia,1)+' min.',activa?'warn':'tip')+
   table(['Tractomulas y avances','Permanencia','Viajes/día¹','Capacidad t/d','Plan t/d','Días con cuota','COP/t²'],compar.map((x:any)=>[titulo(x),n(x.estancia,1)+' min',n(x.viajes,2),n(x.cap,1),n(x.media,1),x.diasPlan+'/'+c.dias,cop(Math.ceil(x.tarifa))]),compar.findIndex((x:any)=>x.activa))+
@@ -168,6 +173,8 @@ export function abrirTrenes14(q:any,f:any,api:any,mem:any){
   const altos=Math.max(...plan.agenda.map((x:any)=>x.t),c.meta)*1.08;
   const listaD=plan.viajes.filter((x:any)=>x.dia===dia);
   return card('Ingresos entre las 06:00 y las 06:00','<div class="chart" style="--line:'+100*c.meta/altos+'%">'+plan.agenda.map((x:any,j:number)=>'<button class="'+(x.t+.0001<c.meta?'low ':'')+(j+1===dia?'mark':'')+'" title="Día '+(j+1)+' · '+n(x.t,2)+' t" aria-label="Día '+(j+1)+'" data-a="dia:'+(j+1)+'" style="height:'+Math.max(.7,100*x.t/altos)+'%"></button>').join('')+'</div><div class="row split">'+sel('dia','Jornada',plan.agenda.map((x:any)=>[x.dia,'Día '+x.dia+' · '+n(x.t,2)+' t']),dia)+tag(listaD.length+' descargas')+'</div><p>La línea punteada marca la meta diaria. D0 indica el día civil anterior. El día de operación D1 termina antes de las 06:00 del día civil D2.</p>','01 / Descargas efectivas')+
+   card('Cargue del frente sin tractomulas',table(['Día','Cargando min','Sin mula min','Cargadas t','De ellas sin mula t'],plan.avance.diario.map((u:any)=>[u.dia,n(u.minCargando,1),n(u.minSinMula,1),n(u.cargadas,2),n(u.tSinMula,2)]),dia-1)+
+   '<p>El cargue y la descarga pueden corresponder a días distintos. Los minutos simultáneos de varias bahías se cuentan una sola vez.</p>')+
    card('Trazabilidad de cada viaje',table(['Mula','Tren cargado','Sale alce','Llega patio','Fin descarga','Toma vacío','Sale patio','Regreso','Peso t'],listaD.map((x:any)=>[x.mula,x.id,marca(x.sale),marca(x.llega),marca(x.fin),x.engancha,marca(x.retira),marca(x.regreso),n(x.t,2)]))+
    '<p>Cada conjunto conserva su ID aunque cambie de cabezote. El viaje cuenta al terminar de descargar. Si hay intercambio, el cabezote puede salir antes. En el Excel se incluyen todas las jornadas.</p>','02 / Día '+dia)+
    card('Cobertura del período',table(['Día','Capacidad t','Ingresos t','Descargas','Regresos','Brecha t'],plan.agenda.map((x:any,j:number)=>[x.dia,n(cap.agenda[j].t,2),n(x.t,2),x.viajes,x.regresos,n(x.t-c.meta,2)]),dia-1),'03 / Capacidad y plan');
@@ -225,6 +232,7 @@ export function abrirTrenes14(q:any,f:any,api:any,mem:any){
   const {cap,plan,coste}=model;
   const lineas=(g:any)=>[['Día de operación','Mula','Entrega en campo','Sale cargado','Engancha vacío','Vagones','Toneladas','Inicio carga','Sale alce','Llegada al ingenio','Inicio descarga','Fin descarga','Sale patio','Vuelve al alce','Ciclo min','Permanencia min','Cola patio min','Km','Galones','ACPM COP'],...g.viajes.map((z:any)=>[z.dia,z.mula,z.entrega,z.id,z.engancha,z.vagones,z.t,...[z.carga,z.sale,z.llega,z.descarga,z.fin,z.retira,z.regreso].map(marca),z.ciclo,z.permanencia,z.espera,2*c.km,2*c.km/c.rinde,2*c.km/c.rinde*c.precio])];
   return {
+   'Avance en campo':[['Día 06 a 06','Cargue min','De ellos sin mula min','Cargadas t','De ellas sin mula t'],...plan.avance.diario.map((x:any)=>[x.dia,x.minCargando,x.minSinMula,x.cargadas,x.tSinMula])],
    'Decisión de trenes':[['Indicador','Valor','Unidad o lectura'],['Frente',f.id,q.ingenio.nombre],['Escenario',c.corredor||'Recorrido representativo','Simulación'],['Meta',c.meta,'t/día'],['Km ida',c.km,'km'],['Caña',c.picada?'Picada':'Larga',''],['Mulas',c.mulas,'cabezotes'],['Trenes',series().length,serieTexto()],['Conductores',coste.operadores,'plantilla estimada'],['Capacidad',cap.media,'t/día'],['Despacho programado',plan.media,'t/día descargadas'],['Volumen',plan.t,'t por período'],['Días con cuota',plan.diasOK,'de '+c.dias],['Ciclo',cap.ciclo,'min'],['Tarifa mínima',Math.ceil(coste.tarifa),'COP/t'],['Tarifa de referencia',c.referencia,'COP/t'],['Costo',coste.total,'COP'],['Utilidad a la referencia',coste.utilidad,'COP'],['Evaluación',diag.motivo,'Umbral 60 min'],['Mejor flota ensayada',diag.mejor?titulo(diag.mejor):'Déficit','Escenario económico'],['Ahorro vs. cabezote más conjunto',diag.ahorro??'Distinto volumen','COP en el período'],['Techo adicional por intercambio',diag.topeManiobra==null?'Distinto volumen':Math.floor(diag.topeManiobra),'COP antes de generales'],['Viajes de la programación',plan.n,'descargas'],['Inventario alce',c.a,'conjuntos de avance'],['Inventario ingenio',c.i,'conjuntos de avance'],['Control vial',diag.permisos?'Datos declarados contrastados':'No acreditado','No equivale a autorización de tránsito']],
    'Alternativas de flota':[['Mulas','Trenes alce','Vacíos ingenio','Vagones','Conductores','Capacidad t/d','Plan t/d','Días con cuota','Viajes capacidad por día','Viajes plan periodo','Ciclo min','Permanencia min','Espera min','Tarifa COP/t','Costo COP','Utilidad COP'],...diag.planes.items.map((r:any)=>[r.m,r.a,r.i,r.vagones,r.conductores,r.cap,r.media,r.diasPlan,r.viajes,r.viajesPlan,r.ciclo,r.estancia,r.espera,r.tarifa,r.costo,r.utilidad])],
    'Cambio en ingenio':[['Descargue min','Sin cambio t/d','Con cambio t/d','Diferencia t/d','Permanencia min','Días sin avance que cumplen','Días con avance que cumplen'],...opciones.map(x=>[x.t,x.sin.cap,x.con.cap,x.con.cap-x.sin.cap,x.con.estancia,x.sin.diasPlan,x.con.diasPlan])],
@@ -246,7 +254,7 @@ export function abrirTrenes14(q:any,f:any,api:any,mem:any){
   const prev=dialog.scrollTop;
   const secciones=[balance,taller,reglas,alternativas,costos,registro];
   root.innerHTML='<style>'+hojaTren+'</style><header><div><div class="eye">CATE &nbsp; / &nbsp; '+esc(f.id)+' &nbsp; / &nbsp; '+esc(q.ingenio.nombre)+'</div><b>Trenes cañeros &nbsp;·&nbsp; tiempos y costos</b></div><div class="row">'+btn('open','Abrir diseño')+btn('save','Guardar diseño')+btn('excel','Excel del escenario','am')+btn('exit','Volver a CATE')+'<input id="archivo" hidden type="file" accept=".json"></div></header><nav>'+tabs.map((t,j)=>'<button aria-current="'+(tab===j)+'" data-a="tab:'+j+'">0'+(j+1)+' &nbsp;'+t+'</button>').join('')+'</nav><main><aside>'+controles()+'</aside><div id="out">'+(alerta?notice(esc(alerta),'err'):'')+
-  (api.aplicarTrenes?'<div class="tip"><div class="row">'+btn('optimizar','Optimizar en '+esc(f.id),'s')+btn('fijar','Usar este armado y sus avances')+'</div><p>Trasladá al borrador el catálogo, tiempos, rendimiento, velocidades, ACPM, peajes, maniobras y permisos. Optimizar vuelve a elegir los conjuntos y avances. Fijar usa el juego común y los avances de esta prueba por ruta. El frente conserva sus toneladas, distancias, turno y precios de sus paquetes. El perfil detallado conserva su carga y velocidades. Si usás peso aleatorio, se presupuesta el mínimo.</p></div>':'')+hero()+
+  (api.aplicarTrenes?'<div class="tip"><div class="row">'+btn('optimizar','Optimizar en '+esc(f.id),'s')+btn('fijar','Usar este armado y sus avances')+'</div><p>Trasladá al borrador el catálogo, tiempos, rendimiento, velocidades, ACPM, peajes, maniobras y permisos. Optimizar vuelve a elegir los conjuntos y avances. Fijar usa el juego común y los avances de esta prueba por ruta. En una sola ruta fija también sus mulas y con varias conserva el reparto del frente. El frente conserva sus toneladas, distancias, turno y precios de sus paquetes. El perfil detallado conserva su carga y velocidades. Si usás peso aleatorio, se presupuesta el mínimo.</p></div>':'')+hero()+
   (!diag.permisos?'<div class="warn" style="margin-top:0"><b>Simulación técnica.</b> Falta contrastar los conjuntos con el permiso del corredor. '+btn('tab:2','Control vial')+'</div>':'')+
   secciones[tab]()+'<p>Escenario independiente de la cotización base de CATE. Guardar diseño descarga este escenario de trenes en tu equipo. No modifica el presupuesto aprobado.</p></div></main>';
   dialog.scrollTop=mover?0:prev;
@@ -312,7 +320,7 @@ export function abrirTrenes14(q:any,f:any,api:any,mem:any){
     const datos=tomarTren14(c,a==='fijar');datos.precio=c.precio;
     if(c.carga==='azar')datos.carga='min';
     if(a==='optimizar'){datos.campo=null;datos.ingenio=null;}
-    api.aplicarTrenes(datos);dialog.close();
+    api.aplicarTrenes(datos,a==='fijar'&&f.rutas.length===1?c.mulas:undefined);dialog.close();
    }catch(e){alerta=(e as Error).message;render(true);}
    return;
   }
@@ -323,6 +331,7 @@ export function abrirTrenes14(q:any,f:any,api:any,mem:any){
    if(a==='tab')tab=j;
    if(a==='pick')edit=id;
    if(a==='dia')dia=j;
+   if(a==='ambos'){c.mulas=2;c.a=1;c.i=1;edit='comun';tab=0;}
    if(a==='plus')poner([...armar(),armar().at(-1)]);
    if(a==='minus'&&armar().length>1)poner(armar().slice(0,-1));
    if(a==='inherit')delete c.propios[edit];
@@ -337,7 +346,7 @@ export function abrirTrenes14(q:any,f:any,api:any,mem:any){
    if(a==='azar'){c.semilla=c.semilla%2147483646+1;c.carga='azar';}
    if(a==='case'){const row=diag.planes.items[j];c.a=row.a;c.i=row.i;c.mulas=row.m;tab=0;}
    if(a==='reset'){Object.assign(c,structuredClone(base));edit='comun';tab=0;rutaSel=-1;dia=1;}
-  },['case','tab','pick','reset','avance','mix'].includes(a),!['tab','dia','pick'].includes(a));
+  },['case','tab','pick','reset','avance','mix','ambos'].includes(a),!['tab','dia','pick'].includes(a));
  });
  try{calcular();render();dialog.showModal();}catch(err){dialog.remove();throw err;}
 }

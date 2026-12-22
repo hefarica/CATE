@@ -355,12 +355,19 @@ test('Nuevo proyecto · la optimización de trenes persiste en SQL y el presupue
   const antes=await (await api(d)).json();
   const plan=motor.diseno13.calcular13({meta:.08,t:400,dias:25,turno:'12x24',modo:'Mecanizado',
    municipios:['cauca-miranda'],ingenio:'INCAUCA',paquete,trenes:{activo:1,patio:120,peaje:4000,intercambio:5000,mensualI:1200000},
-   ...(paquete?{numero:2,t:800,frentes:{F2:{modo:'Manual',trenes:{topeVia:4,patio:30}}}}:{})});
+   ...(paquete?{numero:2,t:800,frentes:{...(paquete===5?{F1:{fijas:{Tractomula:2},trenes:{campo:1,ingenio:1,composicion:1,comun:[1,1,1,1,1]}}}:{}),F2:{modo:'Manual',trenes:{topeVia:4,patio:30}}}}:{})});
   s.spaces[0].z=motor.puente13.aLocal13(plan,vacio());
   assert.equal((await api(d,'A',s,antes.revision)).status,200);
   const res=await (await api(d)).json(),z=res.estado.spaces[0].z;
   assert.equal(res.revision,antes.revision+1);
   assert.deepEqual(z.proyecto13.entrada.trenes,plan.entrada.trenes);
+  if(paquete===5){
+   const f=motor.diseno13.calcular13(z.proyecto13.entrada).frentes[0];
+   assert.deepEqual([f.trenes.mulas,f.trenes.campo,f.trenes.ingenio,f.trenes.vagones],[2,1,1,20]);
+   assert.equal(f.trenes.planAvance[0].diario.length,25);
+   assert.equal(f.personal.find(x=>x.cargoId==='C9').puestos,2);
+   assert.equal(Math.round(f.costo),Math.round(plan.frentes[0].costo));
+  }
   for(const f of plan.frentes){
    const fila=z.Frentes.find(r=>r.id===f.id);
    const real=simular(z,fila);

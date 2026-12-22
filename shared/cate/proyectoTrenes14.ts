@@ -128,7 +128,7 @@ export function opcionesProyecto14(e:any,p:any,rutas:any[],tractor:any,perfil:an
  const utiles=e.horas*p.factorUso*p.disponibilidadMecanica;
  const maxTH=perfil?.limitarTH?tractor.rendTH*utiles*p.eficienciaOperacional:Infinity;
  const escenarios:any[]=[];
- const opcionesCampo=z.campo!=null?[z.campo]:[0,1], opcionesIng=z.ingenio!=null?[z.ingenio]:[0,1,2];
+ const opcionesCampo=z.campo!=null?[z.campo]:[0,1,2], opcionesIng=z.ingenio!=null?[z.ingenio]:[0,1,2];
  for(const {v,normas,permitida} of elegidas){
   for(const a of opcionesCampo)for(const i of opcionesIng){
    const trayectos=viales.map((r:any,j:number)=>{
@@ -187,7 +187,7 @@ export function compararTrenes14(opciones:any[],e:any,calcular:(p:any)=>any) {
   const x=agrega(a),y=agrega(b);
   return comp(a)+1e-7>=comp(b)&&x.mulas<=y.mulas&&x.vagones<=y.vagones&&x.viajes<=y.viajes&&x.extras<=y.extras&&x.h<=y.h+1e-7&&x.hV<=y.hV+1e-7;
  };
- const grupo=(a:any)=>Number(agrega(a).ingenio>0);
+ const grupo=(a:any)=>2*Number(agrega(a).campo>0)+Number(agrega(a).ingenio>0);
  const orden=[...lista].sort((x,y)=>comp(y)-comp(x)||agrega(x).mulas-agrega(y).mulas||agrega(x).vagones-agrega(y).vagones);
  const finalistas:any[]=[];
  for(const x of orden){
@@ -202,11 +202,25 @@ export function compararTrenes14(opciones:any[],e:any,calcular:(p:any)=>any) {
  const frente=casos[0];
  const resumen=casos.map(f=>{
   const t=f.ciclos.propuesta,l=f.labores.find((x:any)=>x.labor==='Transporte');
-  return {mulas:f.flota.tractos,campo:t.campo,ingenio:t.ingenio,vagones:f.equipos.find((x:any)=>x.tipo==='Vagón cañero').unidades,
+  const promedio=(k:string)=>sumar(f.rutas,r=>r.viajes*r.vial.tren14[k])/Math.max(1,f.flota.viajes);
+  return {alceMin:promedio('alce'),patioMin:promedio('patio'),cicloMin:promedio('ciclo'),mulas:f.flota.tractos,campo:t.campo,ingenio:t.ingenio,vagones:f.equipos.find((x:any)=>x.tipo==='Vagón cañero').unidades,
    codigo:t.codigo,denominacion:t.denominacion,viajes:f.flota.viajes,capacidad:t.capacidad,tDia:f.flota.servidas,
    costo:f.costo,transporte:l.costo,piso:l.propuesta,completo:f.flota.factible,conductores:f.personal.find((x:any)=>x.cargoId==='C9')?.plantilla??0};
  });
- frente.trenes={...frente.ciclos.propuesta,explorados:opciones.length,alternativas:resumen,
+ const t=frente.ciclos.propuesta;
+ const campo=frente.rutas.map((r:any)=>{
+  const z=r.vial.tren14;
+  const juegos=z.a+z.i+r.tractos;
+  const c={...baseTren14({entrada:e},{modo:e.modo,t:r.tServidas,km:r.km}),...t.ajustes,a:z.a,i:z.i,mulas:r.tractos,corredor:r.nombre,
+   vc:r.km/r.vial.hC,vv:r.km/r.vial.hV,margen:0,semana:Math.max(12,e.semana)};
+  const sim=r.tractos>0&&r.tractos<=24&&r.tServidas>=1?simularTren14(c,true):null;
+  const diario=sim?.avance?.diario??[];
+  return {nombre:r.nombre,juegos,vagones:juegos*z.unidades,capacidad:z.a*z.peso,
+   autonomia:z.a?Math.ceil(z.a/c.bahiasA)*c.alce:0,alce:z.a,ingenio:z.i,mulas:r.tractos,
+   tiempo:sim?(sim.avance?.minSinMula??0)/e.dias:0,toneladas:sim?(sim.avance?.tSinMula??0)/e.dias:0,diario};
+ });
+ const comparativa=[0,1,2,3].map(k=>resumen.find(x=>2*Number(x.campo>0)+Number(x.ingenio>0)===k)).filter(Boolean);
+ frente.trenes={...t,planAvance:campo,comparativa,explorados:opciones.length,alternativas:resumen,
   sin:resumen.find(x=>!x.ingenio)??null,con:resumen.find(x=>x.ingenio)??null};
  return frente;
 }

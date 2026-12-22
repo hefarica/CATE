@@ -1027,9 +1027,10 @@ export function montar13(host:HTMLElement, api:any={}){
   try{
    if(a==='trenes'||a==='optimizarTrenes'){
     const base=q??calcular13(e),fr=base.frentes[ix]??base.frentes[0];
-    const aplicarTrenes=(datos:any)=>{
+    const aplicarTrenes=(datos:any,mulas?:number)=>{
      const nuevo=structuredClone(e),antes=nuevo.frentes[fr.id]??{};
      nuevo.frentes[fr.id]={...antes,trenes:datos};
+     if(mulas!=null)nuevo.frentes[fr.id].fijas={...antes.fijas,Tractomula:mulas};
      if(datos.precio!=null)nuevo.frentes[fr.id].equipos={...antes.equipos,Tractomula:{...antes.equipos?.Tractomula,precioGal:datos.precio}};
      const plan=calcular13(nuevo);
      plan.escenarios=escenarios13(plan.entrada);

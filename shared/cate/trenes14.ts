@@ -77,7 +77,34 @@ export function cargaJuego14(c:ParamTren,v:number[],aleatorio=()=>.5,modo=c.carg
  },0);
  return Math.min(toneladas,c.tope||Infinity,limiteTren14(c,v));
 }
-export function simularTren14(c:ParamTren,limitar=false){
+// Intervalos físicos del frente. Solo se acredita avance mientras se está
+// cargando un conjunto y no queda ningún cabezote dentro del alce.
+export function balanceAvance14(cargas:any[],presencias:any[],dias:number){
+ const fin=dias*1440;
+ const tramos:{min:number,cambio:number,ritmo:number,puestos:number}[]=[];
+ function evento(inicio:number,cierre:number,cambio:number,ritmo:number,puestos:number){
+  const a=Math.max(0,inicio),b=Math.min(fin,cierre);
+  if(b<=a)return;
+  tramos.push({min:a,cambio,ritmo,puestos},{min:b,cambio:-cambio,ritmo:-ritmo,puestos:-puestos});
+ }
+ for(const x of cargas)evento(x.desde,x.hasta,0,x.t/(x.hasta-x.desde),1);
+ for(const x of presencias)evento(x.desde,x.hasta,1,0,0);
+ const diario=Array.from({length:dias},(_,dia)=>({dia:dia+1,minCargando:0,minSinMula:0,tSinMula:0,cargadas:0}));
+ for(let k=0;k<=dias;k++)tramos.push({min:k*1440,cambio:0,ritmo:0,puestos:0});
+ tramos.sort((a,b)=>a.min-b.min);
+ let h=0,n=0,ritmo=0,puestos=0;
+ for(const x of tramos){
+  if(x.min>h&&puestos>0){
+   const d=diario[Math.floor(h/1440)],min=x.min-h;
+   d.cargadas+=min*ritmo;
+   d.minCargando+=min;
+   if(!n){d.minSinMula+=min;d.tSinMula+=min*ritmo;}
+  }
+  n+=x.cambio;puestos+=x.puestos;ritmo+=x.ritmo;if(!puestos)ritmo=0;h=x.min;
+ }
+ return {diario,minSinMula:diario.reduce((a,x)=>a+x.minSinMula,0),tSinMula:diario.reduce((a,x)=>a+x.tSinMula,0)};
+}
+export function simularTren14(c:ParamTren,limitar=false,medir=limitar){
  validarTren14(c);
  const fin=1440*c.dias, ini=c.inicio?-7*1440:0, ida=60*c.km/c.vc,vuelta=60*c.km/c.vv;
  let seed=c.semilla, cargaSeed=(c.semilla+811)%2147483646+1;
@@ -87,6 +114,7 @@ export function simularTren14(c:ParamTren,limitar=false){
  const zona=(n:number)=>({libres:Array<number>(n).fill(ini),acople:ini,fila:[] as any[]});
  const campo=zona(c.bahiasA),ingenio=zona(c.bahiasI);
  const cola:any[]=[], viajes:any[]=[],agenda=Array.from({length:c.dias},(_,j)=>({dia:j+1,t:0,viajes:0,regresos:0}));
+ const cargas:any[]=[],presencias:any[]=[];
  let diaAbasto=-Infinity, saldo=0;
  const cargar=(juego:any,llegada:number)=>{
   const b=campo.libres.indexOf(Math.min(...campo.libres));
@@ -101,6 +129,7 @@ export function simularTren14(c:ParamTren,limitar=false){
   }
   const listo=inicio+c.alce;
   campo.libres[b]=listo;
+  if(medir)cargas.push({desde:inicio,hasta:listo,t});
   return {juego,listo,t,cargaDesde:inicio};
  };
  // El andén queda ocupado por el tren desenganchado hasta finalizar el servicio.
@@ -130,6 +159,7 @@ export function simularTren14(c:ParamTren,limitar=false){
   if(h>=fin-1e-8)break;
   if(ev.enA){
    const w=visita(campo,h,cargar(ev.juego,h),c.acopleA,c.a>0);
+   if(medir)presencias.push({desde:h,hasta:w.salida});
    cola.push({h:w.salida+ida,mula:ev.mula,enA:false,sort:azar(),abierto:h,cargado:w.toma,sale:w.salida,entrega:ev.juego.id,waitA:w.espera});
   }else{
    const b=ingenio.libres.indexOf(Math.min(...ingenio.libres));
@@ -153,7 +183,8 @@ export function simularTren14(c:ParamTren,limitar=false){
  const suma=(k:string)=>viajes.reduce((s,x)=>s+x[k],0), n=viajes.length;
  const prom=(k:string)=>n?suma(k)/n:0;
  const t=suma('t'), km=n*c.km*2;
- return {agenda,viajes,t,media:t/c.dias,min:Math.min(...agenda.map(x=>x.t)),n,km,gal:km/c.rinde,
+ const avance=medir?balanceAvance14(cargas,presencias,c.dias):null;
+ return {avance,agenda,viajes,t,media:t/c.dias,min:Math.min(...agenda.map(x=>x.t)),n,km,gal:km/c.rinde,
    diasOK:agenda.filter(x=>x.t+1e-6>=c.meta).length,estancia:prom('permanencia'),estanciaA:prom('estanciaA'),
    espera:prom('espera'),ciclo:prom('ciclo'),ida,vuelta,coleros:suma('vagones')-n};
 }
@@ -203,7 +234,7 @@ export function alternativasTren14(c:ParamTren){
  };
  add(c.mulas,c.a,c.i);add(c.mulas,c.a,c.i+1);add(c.mulas+1,c.a,c.i);
  for(const m of new Set([1,2,3,4,5,6,c.mulas-1,c.mulas,c.mulas+1])){
-  for(const a of new Set([0,1,c.a]))for(const i of new Set([0,1,c.i,c.i+1]))add(m,a,i);
+  for(const a of new Set([0,1,2,c.a]))for(const i of new Set([0,1,c.i,c.i+1]))add(m,a,i);
  }
  const ordenar=(x:any,y:any)=>x.tarifa-y.tarifa||x.m-y.m||x.vagones-y.vagones;
  const mejor=items.filter(r=>r.alcanza&&r.diasPlan===c.dias).sort(ordenar)[0];
