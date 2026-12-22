@@ -36,7 +36,8 @@ export function paquete13(p: any) {
   const porT = numero === 10;
   const integral = numero === 5 || porT;
   const administra = numero === 4;
-  const externo = motriz && (integral || administra || numero === 2 || numero === 8);
+  const operadorEnCanon=canon && motriz && e.operadorEnCanon===1;
+  const externo = motriz && (operadorEnCanon || integral || administra || numero === 2 || numero === 8);
   const tallerHora = numero === 3 || numero === 7;
   const contrataTaller = tallerHora || integral || administra || numero === 8;
   const retOp = num(p.retenido ?? 0, "fracción de nómina retenida", 0, 1);
@@ -55,7 +56,7 @@ export function paquete13(p: any) {
     : horas * positivo(e.alquilerH, "precio de alquiler por hora");
   const nomina = motriz && (!externo || retOp > 0) ? positivo(p.operador, "nómina propia del periodo") : 0;
   const nominaRetenida = externo ? nomina * retOp : 0;
-  const subcontratado = externo && !integral ? horas * positivo(p.horaExterna, "hora de operador externo") : 0;
+  const subcontratado = externo && !integral && !operadorEnCanon ? horas * positivo(p.horaExterna, "hora de operador externo") : 0;
   const operador = externo ? (administra ? 0 : subcontratado) : nomina;
   // Siempre se informa el consumo físico. Un contrato integral cubre el desembolso.
   const galones = motriz ? horas * num(e.diarioGalH ?? (integral ? 0 : undefined), "galones por hora") : 0;
@@ -88,10 +89,10 @@ export function paquete13(p: any) {
       + horas * num(per.horasCorrectivo ?? 10, "horas de correctivo por mil horas")) / 1000;
   return {
     numero, nombre: nombres[numero] ?? "Revisar paquete",
-    cobertura: [0,1,2,2,4,5,2,3,4,2,5][numero] ?? 0,
+    cobertura: operadorEnCanon ? 3 : [0,1,2,2,4,5,2,3,4,2,5][numero] ?? 0,
     maquina, operador, combustible, preventivo, correctivo, otros, nominaRetenida,
     tenenciaRetenida, fijo, variable, total, galones, eventos, horasTecnico,
-    externo, contrataTaller, valido: errores.length === 0, alertas: errores, seguro,
+    externo, operadorEnCanon, contrataTaller, valido: errores.length === 0, alertas: errores, seguro,
     llantas, administracion, detalleAdministracion, eventosUnidad, horasUnidad,
     copH: horas > 0 ? total / horas : null, copT: toneladas > 0 ? total / toneladas : null,
     costoUnidad: unidades ? total / unidades : 0,

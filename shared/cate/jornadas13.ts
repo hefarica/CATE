@@ -19,6 +19,7 @@ export function jornadas13(p:any) {
   if(!['3x8','2x12','12x24'].includes(esquema)) throw new Error('Elegí 3×8, 2×12 o 12×24.');
   const puestos=cantidad(p.puestos);
   const hTurno = esquema==='3x8'?8:12;
+  const horasOrdinariasDia = Math.min(hTurno,cantidad(p.horasOrdinariasDia,8));
   const turnos = Math.min(24/hTurno, Math.max(1,cantidad(p.turnosCubiertos,24/hTurno)));
   const grupos = esquema==='12x24'?3:turnos;
   const inicio = cantidad(p.inicio,6)%24;
@@ -48,12 +49,12 @@ export function jornadas13(p:any) {
   const bloques=Array.from({length:turnos},(_,j)=>{
     const a=j*hTurno;
     let noche=0,extraNoche=0;
-    for(let h=0;h<hTurno;h++) if(nocturna(a+h)) {noche++;if(h>=8)extraNoche++;}
-    return {inicio:hora(a),fin:hora(a+hTurno),horas:hTurno,nocturnas:noche,extraNoche,extraDia:Math.max(0,hTurno-8)-extraNoche};
+    for(let h=0;h<hTurno;h++) if(nocturna(a+h)) {noche++;if(h>=horasOrdinariasDia)extraNoche++;}
+    return {inicio:hora(a),fin:hora(a+hTurno),horas:hTurno,nocturnas:noche,extraNoche,extraDia:Math.max(0,hTurno-horasOrdinariasDia)-extraNoche};
   });
   const nocheDia=bloques.reduce((s,t)=>s+t.nocturnas,0);
   const noches=nocheDia*puestos*dias;
-  const extraTurno=Math.max(0,hTurno-8);
+  const extraTurno=Math.max(0,hTurno-horasOrdinariasDia);
   const extraNocheDia=bloques.reduce((s,t)=>s+t.extraNoche,0);
   const extraDiaDia=extraTurno*turnos-extraNocheDia;
   const salarioMin = rate(per.smmlv);
@@ -86,6 +87,9 @@ export function jornadas13(p:any) {
   };
   const extraDia=extraDiaDia*puestos*dias, extraNoche=extraNocheDia*puestos*dias;
   const detalle=costo(plantilla,extraDia,extraNoche);
+  // El desglose horario se informa aparte de los rubros contables aditivos.
+  const desgloseHoras={horasED:extraDia,horasEN:extraNoche,extraDia:extraDia*horaBase*refExtraDia,
+    extraNoche:extraNoche*horaBase*refExtraNoche,hNocturnasOrd:noches-extraNoche,hFestivas:horasCubiertas*ratio(per.pctDominicalFestivo)};
   const costoPropio=detalle.total;
   // Comparación contrafactual con solo la base. Los excesos semanal y diario se intersectan.
   const excesoGlobal=Math.max(0,horasCubiertas-base*semana*dias/diasSemana);
@@ -99,7 +103,7 @@ export function jornadas13(p:any) {
   // Comparador económico del servicio por turno. El turno largo incluye una reserva por HE.
   // El proveedor debe acreditar su programación y pagos. El jornal no es un salario legal diario.
   const jornalReferencia=(s:number) => {
-    const ord=Math.min(8,hTurno);
+    const ord=horasOrdinariasDia;
     const nocheOrd=(nocheDia-extraNocheDia)/turnos*refNoche;
     const salarial=ord+nocheOrd+hTurno*refFestivo+(extraDiaDia*refExtraDia+extraNocheDia*refExtraNoche)/turnos;
     const compensacion=s/horasMes*salarial;
@@ -123,13 +127,13 @@ export function jornadas13(p:any) {
   if(puestos>0){
     if(!salarioApto) alertas.push('Verificá salario y mínimo. El costo usa como piso el mínimo configurado.');
     if(pagados<dias) alertas.push('Hay menos días pagados que activos.');
-    if(excedeDia || hTurno>8) alertas.push('Turno de 12 h sujeto a revisión. El cálculo simula cuatro horas adicionales por turno.');
+    if(excedeDia || hTurno>8) alertas.push('Turno de 12 h sujeto a revisión. El cálculo simula '+extraTurno+' horas extras por turno.');
     if(excedeSem) alertas.push('Sin relevos se supera el límite semanal de extras presupuestado.');
     if(picoConRelevo>semana) alertas.push('La duración de un turno excede las horas semanales permitidas.');
     if(!jornalApto) alertas.push('Revisá la oferta por jornal. Queda fuera de la recomendación por su costo de cobertura.');
   }
-  return {esquema,puestos,grupos,turnos,hTurno,base,activosDia,reserva,conReserva,relevos,plantilla,horasSemana,picoSemana,
+  return {esquema,horasOrdinariasDia,puestos,grupos,turnos,hTurno,base,activosDia,reserva,conReserva,relevos,plantilla,horasSemana,picoSemana,
     extraSemana,horasCubiertas,horasConRelevo,picoConRelevo,diasSemana,dias,pagados,diasSinLabor,horasMes,salario,horaBase,
     costoPropio,costoSinRelevo,extraCosto,extraHoras,extraHorasPlan,jornales,jornal,jornalMinimo,jornalSugerido,jornalTope,
-    costoTercero,ahorroTercero,jornalCotizado,jornalApto,detalle,sinRelevo,rotacion,secuencia,bloques,alertas,aprobable};
+    costoTercero,ahorroTercero,jornalCotizado,jornalApto,detalle,desgloseHoras,sinRelevo,rotacion,secuencia,bloques,alertas,aprobable};
 }

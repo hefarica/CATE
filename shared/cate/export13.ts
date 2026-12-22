@@ -1,7 +1,8 @@
 /** Tablas de valores de la propuesta. Las unidades se conservan en encabezados.
  * No usa reloj, identificadores aleatorios, datos del navegador o estado del CRM.
  */
-export function tablas13(plan:any):Record<string,(string|number)[][]> {
+import { sabana14 } from './sabana14';
+export function tablas13(plan:any,extra:any=plan.datos14?.extra??{}):Record<string,(string|number)[][]> {
   type Cell=string|number;
   const out:Record<string,Cell[][]>={};
   const ok=(v:any):v is number=>typeof v==='number'&&Number.isFinite(v);
@@ -46,7 +47,7 @@ export function tablas13(plan:any):Record<string,(string|number)[][]> {
   const contratos=sheet('Paquete por clase','Frente|Clase|Paquete|Modalidad|Cobertura|Máquina COP|Operador COP|ACPM COP|PM COP|Correctivo COP|Otros COP|Nómina retenida|Tenencia retenida|Total COP|Válido|Elegido');
   if(Array.isArray(plan.escenarios)){
     const escenario=sheet('Escenarios','Objetivo t/d|Plan t/d|t periodo|Cosechadoras|Camiones|Plazas|Costo MM|Venta ref. MM|Resultado ref. MM|Margen ref. %|Propuesta COP/t|Venta prop. MM|Utilidad prop. MM|Margen prop. %|Estado');
-    for(const a of plan.escenarios)escenario(a.t,a.servidas,a.toneladas,a.cosechadoras,a.camiones,a.plantilla,mm(a.costo),mm(a.ingreso),mm(a.utilidad),pct(a.margen),a.tarifa??'Sin base',mm(a.ingresoMeta),mm(a.utilidadMeta),pct(div(a.utilidadMeta,a.ingresoMeta)),a.estado);
+    for(const a of plan.escenarios)escenario(a.t,a.servidas,a.toneladas,a.cosechadoras,a.camiones,a.plazasTotales??a.plantilla,mm(a.costo),mm(a.ingreso),mm(a.utilidad),pct(a.margen),a.tarifa??'Sin base',mm(a.ingresoMeta),mm(a.utilidadMeta),pct(div(a.utilidadMeta,a.ingresoMeta)),a.estado);
   }
   const control=sheet('Conciliación','Alcance|Comprobación|Valor|Reconstruido|Brecha|Estado');
   const alertas=sheet('Alertas','Alcance|Observación');
@@ -78,7 +79,7 @@ export function tablas13(plan:any):Record<string,(string|number)[][]> {
   resumen('Ventas propuestas',plan.ingresoMeta,'COP');
   resumen('Utilidad propuesta',plan.utilidadMeta,'COP');
   resumen('Margen propuesto',pct(div(plan.utilidadMeta,plan.ingresoMeta)),'% sobre ventas');
-  resumen('Estructura',plan.plantilla,'Plazas de cobertura propias y externas');
+  resumen('Estructura',plan.plazasTotales??plan.plantilla,'Plazas de cobertura propias y externas, incluido el corte contratado por tonelada');
   resumen('Capital requerido',plan.capital,'COP');
   resumen('Capital inicial',plan.entrada.capital,'COP');
   resumen('Faltante de caja',plan.brechaCaja,'COP');
@@ -208,5 +209,5 @@ export function tablas13(plan:any):Record<string,(string|number)[][]> {
   resumen('Alzador','Operador obligatorio de la alzadora','Uno por equipo en cada turno, propio o a cargo del proveedor.');
   resumen('Recogedores','Apoyo manual tras el paso de la máquina','Se dimensionan por separado. Cero recogedores mantiene todos los operadores.');
   for(const name of ['Corte manual','Mezcla de corte','Flete por municipio','Comparación de fletes'])if(out[name].length===1)delete out[name];
-  return out;
+  return {...out,...sabana14(plan,extra)};
 }

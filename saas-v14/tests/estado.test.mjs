@@ -120,3 +120,36 @@ test('D1 · borrador y diseño recuperan precios, mezcla propia y tercerizada y 
     assert.equal(Math.round(a[k]),Math.round(base[l]),l)
  }
 })
+test('Presupuesto por persona y alquiler P9 con operador · ida y vuelta sin duplicar el cargo',async()=>{
+ const d=bd(),s=estado();
+ const simular=Function('cate13',js.slice(js.indexOf('const packs='),js.indexOf('const SEED='))+'\nreturn simulate')({...motor.flota13,...motor.fletes14});
+ for(const [i,turno] of ['3x8','2x12','12x24'].entries()){
+  const entrada={modo:'Manual',t:800,meta:.08,turno,numero:2,paquete:9,
+   corteManual:motor.corte14.referenciaCorte14(),equipos:{Alzadora:{operadorEnCanon:1,salarioP9:2570000}},
+   vinculoRec:'Tercero',rec8:219000,rec12:310000,vinculoAyu:'Tercero',ayu8:200000,
+   preciosJornal:{C3:{D12:236000,N12:286000,D12F:378000,N12F:435000}},
+   frentes:{F2:{modo:'Mecanizado',vinculoAyu:'Propio',salarios:{C3:2350000}}}};
+  const plan=motor.diseno13.calcular13(entrada);
+  const extra={plazas:{'F1-C2-001':{nombre:'Simulación de operador'}}};
+  plan.datos14={extra};s.spaces[0].z=motor.puente13.aLocal13(plan,vacio());
+  assert.equal((await api(d,'A',s,i)).status,200);
+  const v=await (await api(d)).json(),z=v.estado.spaces[0].z;
+  const rec=motor.diseno13.calcular13(z.proyecto13.entrada);
+  const b=motor.sabana14.sabana14(rec,z.proyecto13.datos14.extra);
+  assert.equal(b['Sábana de personal'].length-1,plan.plazasTotales);
+  const fila=b['Sábana de personal'].find(x=>x[1]==='F1-C2-001');
+  assert.equal(fila[5],'Simulación de operador');assert.equal(fila[6],0);
+  assert.equal(fila[4],'Incluido en canon mensual');
+  assert.equal(fila[9],2570000);
+  assert.equal(fila.at(-3),'Básico informado por proveedor');
+  const inc=b['Detalle dentro del paquete'].find(r=>r[1]==='F1-C2-001');
+  assert.equal(inc[7],2570000);assert.equal(inc[20],fila.at(-1));assert.equal(inc[21],0);
+  assert.equal(rec.costo,plan.costo);
+  for(const [j,f] of z.Frentes.entries()){
+   const a=simular(z,f), base=plan.frentes[j];
+   for(const [k,l] of [['cost','costo'],['fixed','fijo'],['variable','variable'],['profit','utilidad']])
+    assert.equal(Math.round(a[k]),Math.round(base[l]),turno+' '+f.id+' '+k);
+  }
+  assert.equal((await (await api(d,'B')).json()).estado,null);
+ }
+})

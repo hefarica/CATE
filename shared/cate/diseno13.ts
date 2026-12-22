@@ -3,6 +3,7 @@
  */
 import { PERIODO_BASE, INGENIOS_BASE, CARGOS_BASE, EQUIPOS_BASE, MIX_BASE } from './seed';
 import { MUNICIPIOS, INGENIOS_UBICACIONES, distanciaKm } from './ubicacion';
+import { clavesJornal14, guia14, vincular14 } from './jornal14';
 import { jornadas13 } from './jornadas13';
 import { paquete13 } from './paquete13';
 import { seleccion13 } from './seleccion13';
@@ -15,7 +16,7 @@ export const labs13=['Corte','Cadeneo','Alce','Transporte'];
 export const ops13:Record<string,string>={'Cosechadora':'C6','Alzadora':'C2','Tractor cadeneo':'C7','Tractomula':'C9'};
 export function ficha13(tipo:string) {
  const eq=EQUIPOS_BASE.find(x=>x.tipo===tipo)!;
- return {...eq,horaExterna:MIX_BASE.find(x=>x.equipoId===eq.id)?.operadorTerceroH??0,intervalo:250,horometro:0};
+ return {...eq,operadorEnCanon:0,...(ops13[tipo]?{salarioP5:0,salarioP9:0,salarioP10:0}:{}),horaExterna:MIX_BASE.find(x=>x.equipoId===eq.id)?.operadorTerceroH??0,intervalo:250,horometro:0};
 }
 function require13(ok:any,msg:string){if(!ok)throw new Error(msg);}
 function suma13(lista:any[],campo:string){return lista.reduce((a,x)=>a+x[campo],0);}
@@ -27,7 +28,7 @@ export function normalizar13(x:any){
  const e:any={nombre:'Proyecto de cosecha',modo:'Mecanizado',t:400,ingenio:'INCAUCA',municipios:['cauca-miranda'],tarifas:'Rentable',
  dias:25,pagados:30,horas:24,semana:42,diasSemana:7,reserva:.05,turno:'Auto',pago:'Auto',paquete:0,guardas:0,minimo:5,
  cobertura:1,jornal8:0,jornal12:0,turnosGuardas:0,diasGuardas:null,numero:1,tHa:115,vagones:1,cortePersona:3.5,ayudantes:3,
- supervisores:1,despachadores:1,monitores:0,recogedores:-1,minimoRecogedores:2,vinculoRec:"Auto",rec8:0,rec12:0,plazo:30,capital:0,retenido:0,tenencia:0,
+ supervisores:1,despachadores:1,monitores:0,recogedores:-1,minimoRecogedores:2,vinculoRec:"Auto",rec8:0,rec12:0,vinculoAyu:"Auto",ayu8:0,ayu12:0,ord12Apoyo:7,ord8Apoyo:8,preciosJornal:{},margenJornal:{},proveedoresApoyo:{},plazo:30,capital:0,retenido:0,tenencia:0,
  fleteCalculo:'Lineal',fleteTabla:'Integral',km:{},pesos:{},precios:{},ofertas:{},salarios:{},equipos:{},fijas:{},ajustes:{},paquetes:{},frentes:{},...structuredClone(x)};
  e.nombre=String(e.nombre||'').trim()||'Proyecto de cosecha';
  require13(seria(e.meta,0.000001,.999999),'Ingresá una meta de margen sobre ventas superior a 0 % e inferior a 100 %.');
@@ -50,7 +51,17 @@ export function normalizar13(x:any){
   require13(seria(e.horas,.01,24)&&seria(e.tHa,.01)&&seria(e.cortePersona,.01),'Las horas de flota y rendimientos deben ser positivos.');
  for(const k of ['reserva','retenido','tenencia'])require13(seria(e[k],0,1),'Revisá el porcentaje de '+k+'.');
  require13(['Auto','Propio','Tercero'].includes(e.vinculoRec),'Verificá el vínculo de los recogedores.');
- for(const k of ['jornal8','jornal12','rec8','rec12','capital'])require13(seria(e[k]),'Revisá '+k+'.');
+ require13(['Auto','Propio','Tercero'].includes(e.vinculoAyu),'Verificá el vínculo de los ayudantes.');
+ require13([7,8].includes(e.ord12Apoyo)&&[7,8].includes(e.ord8Apoyo),'Elegí 7 u 8 horas ordinarias para ayudantes y recogedores.');
+ for(const k of ['preciosJornal','margenJornal','proveedoresApoyo'])validarMapa(e[k],['C3','C16'],k);
+ for(const [id,d] of Object.entries(e.preciosJornal)){
+  validarMapa(d,clavesJornal14,'franja de '+id);
+  for(const v of Object.values(d as any))require13(seria(v),'Revisá el valor por jornada de '+id+'.');
+ }
+ for(const v of Object.values(e.margenJornal))require13(seria(v,0,1),'El margen del proveedor debe estar entre 0 y 100 %.');
+ for(const v of Object.values(e.proveedoresApoyo))require13(typeof v==='string'&&v.length<=120,'Revisá el nombre del proveedor.');
+ for(const k of ['pctDominicalFestivo','recargoNocturno','horaExtraDiurna','horaExtraNocturna','dominicalFestivo'])require13(seria(e.ajustes[k]??(PERIODO_BASE as any)[k],0,1),'Revisá el porcentaje de '+k+'.');
+ for(const k of ['jornal8','jornal12','rec8','rec12','ayu8','ayu12','capital'])require13(seria(e[k]),'Revisá '+k+'.');
  for(const d of ['km','pesos','precios','salarios','fijas','ajustes','paquetes']){
   for(const k of Object.keys(e[d]))require13(seria(e[d][k]),'Revisá '+d+' · '+k+'.');
  }
@@ -65,7 +76,12 @@ export function normalizar13(x:any){
  validarMapa(e.fijas,[...clases13,'Cortador manual'],'cantidades');
  validarMapa(e.salarios,CARGOS_BASE.map(x=>x.id),'cargos');
  for(const key of Object.keys(e.equipos)){
+  require13([0,1].includes(e.equipos[key].operadorEnCanon??0),'Revisá la inclusión del operador en el canon.');
   validarMapa(e.equipos[key],Object.keys(ficha13(key)).filter(k=>!['tipo','id','labor','frenteId','unidades'].includes(k)),key);
+  for(const i of [5,9,10]){
+   const base=e.equipos[key]['salarioP'+i];
+   require13(!base||seria(base,e.ajustes.smmlv??PERIODO_BASE.smmlv),'Básico del operador de '+key+' en P'+i+' por debajo del mínimo configurado. Revisá el salario de tiempo completo o dejalo vacío para estimar.');
+  }
   for(const val of Object.values(e.equipos[key]))require13(seria(val),'Revisá los parámetros de '+key+'.');
  }
  for(const val of Object.values(e.paquetes))require13(seria(val,1,10)&&Number.isInteger(val),'Paquete inválido.');
@@ -96,14 +112,11 @@ function dimension13(e:any,id:string,per:any,ingenio:any,baseReal:boolean){
  const cargar=(key:string,puestos:number,turno:string,extras:any={})=>{
   const cargo=CARGOS_BASE.find(c=>c.id===key)!;
   const j=jornadas13({puestos,esquema:turno,per,semana:e.semana,dias:d,pagados:e.pagados,diasSemana:e.diasSemana,reserva:e.reserva,salario:salario(key),auxilio:cargo.auxilio,...extras});
-  return {...j, cargoId:key,nombre:({C16:'Recogedores manuales detrás de la alzadora',C2:'Alzador · operador de la alzadora'} as Record<string,string>)[key]||cargo.nombre,salario:salario(key),externo:false,costo:j.costoPropio};
+  return {...j, cargoId:key,nombre:({C16:'Recogedores manuales detrás de la alzadora',C2:'Alzador · operador de la alzadora'} as Record<string,string>)[key]||cargo.nombre,salarioSolicitado:extras.salario??salario(key),salario:j.salario,externo:false,costo:j.costoPropio};
  };
- const recoger=(n:number,turno:string)=>{
-  const op=cargar('C16',n,turno,{jornal8:e.rec8,jornal12:e.rec12});
-  const oferta=op.jornalCotizado&&op.jornalApto;
-  const externo=e.vinculoRec==='Tercero'||(e.vinculoRec==='Auto'&&oferta&&op.costoTercero<op.costoPropio);
-  return {...op,externo,costo:externo?op.costoTercero:op.costoPropio,admisible:!externo||oferta,aprobable:op.aprobable&&(!externo||oferta)};
- };
+ const guias={C3:guia14(e,'C3'),C16:guia14(e,'C16')};
+ const apoyoTurno=(key:'C3'|'C16',n:number,turno:string)=>vincular14(e,key,cargar(key,n,turno,{horasOrdinariasDia:turno==='3x8'?e.ord8Apoyo:e.ord12Apoyo}),guias[key]);
+ const recoger=(n:number,turno:string)=>apoyoTurno('C16',n,turno);
  const todos:any[]=[];let probados=0;
  for(const turno of turnos13){
   const guardias:any[]=[];
@@ -121,7 +134,8 @@ function dimension13(e:any,id:string,per:any,ingenio:any,baseReal:boolean){
   const guardia=posibles[0];
   const comunes:any[]=[guardia];
   const agregar=(key:string,z:number,extras:any={})=>{if(z)comunes.push(cargar(key,z,turno,extras))};
-  agregar('C3',e.ayudantes);agregar('C10',e.despachadores);agregar('C11',e.supervisores);agregar('C12',e.monitores);
+  if(e.ayudantes)comunes.push(apoyoTurno('C3',e.ayudantes,turno));
+  agregar('C10',e.despachadores);agregar('C11',e.supervisores);agregar('C12',e.monitores);
   if(manual){
    const alz=flota.filas.find(q=>q.tipo==='Alzadora')!;
    const n=e.recogedores>=0?e.recogedores:e.minimoRecogedores;
@@ -181,12 +195,36 @@ function dimension13(e:any,id:string,per:any,ingenio:any,baseReal:boolean){
  const personal:any[]=[...comunes,...best.w.staff];
  const equipos=clases.map((row:any,i:number)=>{
   const paq=best.ps[i],op=row.persona;
-  if(op&&row.unidades)personal.push({...op,externo:paq.externo,costo:paq.externo?paq.nominaRetenida:paq.operador,referencia:op.costoPropio,incluido:true});
+  if(op&&row.unidades){
+   // La nómina del proveedor explica el monto incluido, sin modificar el contrato
+   // ni usar el salario del tercero para retener personal propio.
+   let integral=null;
+   if(paq.operadorEnCanon||[5,10].includes(paq.numero)){
+    const informado=row.eq['salarioP'+paq.numero]||0;
+    const base=informado||op.salario;
+    const sim=cargar(op.cargoId,row.unidades,turno,{salario:base,horasOrdinariasDia:turno==='3x8'?e.ord8Apoyo:e.ord12Apoyo});
+    const pago=paq.maquina, nomina=sim.costoPropio;
+    const volumen=paq.numero===9?row.unidades:paq.numero===10?row.toneladas:row.horasMes;
+    const desg=sim.detalle;
+    // Contraste con un proveedor que comparte su personal. Imputación proporcional
+    // por tiempo de máquina, sin modificar el salario ni la cobertura del plan.
+    const fraccion=sim.horasCubiertas>0?Math.min(1,row.horasMes/sim.horasCubiertas):0;
+    integral={equipo:row.tipo,unidades:row.unidades,paquete:'P'+paq.numero,salario:sim.salario,hora:sim.horaBase,
+     origen:informado?'Básico informado por proveedor':'Estimación por cargo',informado:!!informado,
+     ordinarias:sim.horasOrdinariasDia,detalle:desg,desgloseHoras:sim.desgloseHoras,extras:sim.extraHorasPlan,
+     bruto:desg.basico+desg.nocturno+desg.extras+desg.festivo,nomina,costoPersona:nomina/sim.plantilla,
+     hMaquina:row.horasMes,hCobertura:sim.horasCubiertas,fraccion,parteUso:nomina*fraccion,saldoUso:pago-nomina*fraccion,
+     pago,resto:pago-nomina,porcentaje:pago>0?nomina/pago:null,precio:paq.precio,unidad:paq.unidad,
+     volumen,costoUnidad:volumen>0?nomina/volumen:null,origenPrecio:paq.oferta?'Ingresado':'Referencia'};
+   }
+   personal.push({...op,integral,externo:paq.externo,costo:paq.externo?paq.nominaRetenida:paq.operador,referencia:op.costoPropio,incluido:true});
+  }
   const {persona,...resto}=row;
   return {...resto,paq};
  });
  const alzadoras=equipos.find((q:any)=>q.tipo==='Alzadora')?.unidades??0;
  const alzador=personal.find(p=>p.cargoId==='C2');
+ const ayudante=personal.find(p=>p.cargoId==='C3');
  const recogedor=personal.find(p=>p.cargoId==='C16');
  const alce={unidades:alzadoras,operadoresTurno:alzador?.puestos??0,operadoresBase:alzador?.base??0,operadoresActivos:alzador?.activosDia??0,plantaOperadores:alzador?.plantilla??0,
   cobertura:alzador?.externo?'Tercero':'Propio',recogedoresTurno:recogedor?.puestos??0,recogedoresActivos:recogedor?.activosDia??0,plantaRecogedores:recogedor?.plantilla??0};
@@ -208,7 +246,7 @@ function dimension13(e:any,id:string,per:any,ingenio:any,baseReal:boolean){
   const piso=costoT/(1-e.meta);
   const propuesta=Math.ceil(piso*100-1e-7)/100;
   const referencia=refs[k],venta=tm*referencia,ingresoMeta=tm*propuesta;
-  const variable=(servicio+activos.reduce((s:number,x:any)=>s+x.paq.variable,0)+(activa&&guardia.externo?guardia.costo/laborActiva:0)+(k===2&&recogedor?.externo?recogedor.costo:0))*(1+per.ggPct);
+  const variable=(servicio+activos.reduce((s:number,x:any)=>s+x.paq.variable,0)+(activa?((guardia.externo?guardia.costo:0)+(ayudante?.externo?ayudante.costo:0))/laborActiva:0)+(k===2&&recogedor?.externo?recogedor.costo:0))*(1+per.ggPct);
   const ligado=activos.reduce((s:number,x:any)=>s+x.paq.operador+x.paq.nominaRetenida,0);
   return {labor,activa,referencia,costoT,propuesta,piso,brecha:propuesta-referencia,tarifaComercial:Math.max(referencia,propuesta),costo,personal:mo,servicio,equipo,ligado,taller,gg,fijo:costo-variable,variable,ingreso:venta,ingresoMeta,utilidad:venta-costo,utilidadMeta:ingresoMeta-costo};
  });
@@ -240,7 +278,7 @@ function dimension13(e:any,id:string,per:any,ingenio:any,baseReal:boolean){
     const seleccionable=cumpleRec&&(!reco||reco.admisible)&&(!ft||ft===alt.numero)&&alt.valido&&alt.cobertura>=e.cobertura;
     recomendacion.push({tipo:fila.tipo,labor:l.labor,unidades:fila.unidades,numero:alt.numero,nombre:alt.nombre,recogedores:alce?n:null,precio:alt.precio,unidad:alt.unidad,oferta:alt.oferta,
      maquina:alt.numero<5?'Propia':alt.numero===9?'Canon':alt.numero===10?'Por t':'Alquiler',
-     operador:fila.tipo==='Vagón cañero'?'No aplica':incluida?'Incluido':alt.numero===4?'Administrador':alt.externo?'Tercero por hora':'Propio',
+     operador:fila.tipo==='Vagón cañero'?'No aplica':alt.operadorEnCanon?'Incluido en canon':incluida?'Incluido':alt.numero===4?'Administrador':alt.externo?'Tercero por hora':'Propio',
      taller:incluida||alt.numero===8?'Incluido':alt.numero===4?'Administrador':alt.contrataTaller?'Tercero por hora':'Propio',
      diesel:fila.tipo==='Vagón cañero'?'No aplica':incluida?'Incluido':alt.numero===4?'Administrador':'A cargo',
      vinculoRec:!reco?'—':reco.externo?'Tercero':'Propio',costoRec:rec,costoClase:alt.total,costoLabor,costoFrente,delta:costoFrente-best.costo,precioObjetivo:precio,
@@ -254,6 +292,9 @@ function dimension13(e:any,id:string,per:any,ingenio:any,baseReal:boolean){
  const fijo=suma13(labores,'fijo'),variable=suma13(labores,'variable'),aporte=tarifaRef-(tm?variable/tm:0);
  const pe=tm&&aporte>0?fijo/(aporte*d):null, peMeta=tm&&aporte>e.meta*tarifaRef?fijo/(d*(aporte-e.meta*tarifaRef)):null;
  const alertas=[...flota.alertas];
+ for(const p of personal)if(p.integral?.resto<-.005)
+  alertas.push(p.integral.equipo+' · '+p.integral.paquete+' queda por debajo del costo de dedicar la plantilla completa de operadores. Verificá jornada, dedicación y oferta integral.');
+ if(ayudante?.externo&&!ayudante.admisible)alertas.push('Los ayudantes externos requieren una cotización completa que cubra el costo guía. Revisá los jornales.');
  if(recogedor?.externo&&!recogedor.admisible)alertas.push('Los recogedores externos requieren un jornal cotizado que cubra la referencia. Se presenta la estimación para revisión.');
  if(manual&&dotacion<2)alertas.push('Dotación reducida de recogedores. Validá en campo la seguridad, la recuperación de caña y el rendimiento antes de operar.');
  if(manual&&dotacion<e.minimoRecogedores)alertas.push('Se simuló una dotación inferior al mínimo de recogedores configurado.');
@@ -273,7 +314,7 @@ function dimension13(e:any,id:string,per:any,ingenio:any,baseReal:boolean){
  if(!tm)alertas.push('Sin toneladas realizables no hay una tarifa calculable. Revisá el equipo limitado o la ventana de transporte.');
  if(tm&&ingreso<costo/(1-e.meta))alertas.push('La referencia no cubre la meta. La columna de propuesta calcula la tarifa necesaria con el volumen realizable.');
  for(const p of best.ps)alertas.push(...p.alertas);
- if(personal.some(q=>q.salario<per.smmlv))alertas.push('Se aplicó el piso salarial configurado. Revisá los salarios ingresados.');
+ if(personal.some(q=>q.salarioSolicitado<per.smmlv))alertas.push('Se aplicó el piso salarial configurado. Revisá los salarios ingresados.');
  const resumen=(q:any)=>({turno:q.turno,paquete:q.paquete,guardas:q.guardas,pago:q.pago,costo:q.costo,tarifa:q.tarifa,margen:q.margen,apta:q.apta,permitida:q.permitida,cobertura:q.cobertura,mezcla:q.ps.map((r:any)=>'P'+r.numero).join(' · ')});
  const seleccion=seleccion13({labores,corteManual,personal,equipos,flota,costo,recomendacion,toneladas:tm,candidatosTaller:calculoTaller},e.meta,per.ggPct);
  return {id,seleccion,alce,corteManual,flete,nombre:e.nombre+' · '+id,t,modo:e.modo,turno,km,rutas:flota.rutas,flota,tHa:e.tHa,ha:t*d/e.tHa,toneladas:tm,
@@ -281,7 +322,7 @@ function dimension13(e:any,id:string,per:any,ingenio:any,baseReal:boolean){
    alternativas:todos.flatMap(x=>[resumen(x.best),...x.comparativo.map(resumen)]),comparacionTurnos:todos.map(x=>resumen(x.best)),comparacionGuardas:todos.flatMap(x=>x.guardias),
    fijo,variable,pe,peMeta,aporte,guardas:guardia.puestos,pago:guardia.pago,guardia,tarifaComercial:suma13(labores,'tarifaComercial'),
    personal,equipos,labores,recomendacion,dotacion,capital:costo*e.plazo/e.pagados,brechaCaja:Math.max(0,costo*e.plazo/e.pagados-e.capital/e.numero),movilidad:best.w.movilidad,
-   puestos:suma13(personal,'base'),plantilla:suma13(personal,'plantilla'),probados,alertas:[...new Set(alertas)],apta:best.apta&&(!manual||dotacion>=e.minimoRecogedores)&&tm>0&&personal.every(x=>x.aprobable),directoEquipo};
+   plazasTotales:suma13(personal,'plantilla')+(corteManual?flota.corteros:0),puestos:suma13(personal,'base'),plantilla:suma13(personal,'plantilla'),probados,alertas:[...new Set(alertas)],apta:best.apta&&(!manual||dotacion>=e.minimoRecogedores)&&tm>0&&personal.every(x=>x.aprobable),directoEquipo};
 }
 
 export function calcular13(datos:any):any{
@@ -298,9 +339,10 @@ export function calcular13(datos:any):any{
  require13(pesos.every(q=>seria(q,.0001)),'Cada frente debe tener una participación positiva.');
  const frentes=ids.map((id,j)=>{
   const overrides=e.frentes[id]||{};
-  validarMapa(overrides,['peso','modo','municipios','fijas','turno','pago','guardas','minimo','paquete','horas','paquetes','equipos','tHa','jornal8','jornal12','recogedores','minimoRecogedores','ofertas','rec8','rec12','vinculoRec','corteManual','fleteTabla','fleteCalculo'],'frente');
+  validarMapa(overrides,['peso','modo','municipios','fijas','turno','pago','guardas','minimo','paquete','horas','paquetes','equipos','tHa','jornal8','jornal12','recogedores','minimoRecogedores','ofertas','rec8','rec12','vinculoRec','ayudantes','vinculoAyu','ayu8','ayu12','ord8Apoyo','ord12Apoyo','preciosJornal','proveedoresApoyo','margenJornal','salarios','corteManual','fleteTabla','fleteCalculo'],'frente');
   const det={...e,...overrides,t:e.t*pesos[j]/pesos.reduce((s,x)=>s+x,0),fijas:{...e.fijas,...overrides.fijas},paquetes:{...e.paquetes,...overrides.paquetes}};
-  for(const k of ['equipos','ofertas'])det[k]=Object.fromEntries([...new Set([...Object.keys(e[k]),...Object.keys(overrides[k]||{})])].map(key=>[key,{...e[k][key],...overrides[k]?.[key]}]));
+  for(const k of ['proveedoresApoyo','margenJornal','salarios'])det[k]={...e[k],...overrides[k]};
+  for(const k of ['equipos','ofertas','preciosJornal'])det[k]=Object.fromEntries([...new Set([...Object.keys(e[k]),...Object.keys(overrides[k]||{})])].map(key=>[key,{...e[k][key],...overrides[k]?.[key]}]));
   const mist=det.municipios;
   if(overrides.municipios)require13(mist.every((key:string)=>e.municipios.includes(key)),'Las rutas del frente deben pertenecer a los municipios del proyecto.');
   return dimension13(normalizar13(det),id,per,ingenio,!!base);
@@ -318,7 +360,7 @@ export function calcular13(datos:any):any{
  const aprueba=aptoOperativo&&metaValida&&(e.tarifas==='Rentable'||referenciaCubre);
  const ingresoSeleccionado=e.tarifas==='Rentable'?ingresoMeta:ingreso;
  return {version:13,entrada:e,per,ingenio,frentes,rutas:frentes.flatMap(f=>f.rutas),toneladas,costo,ingreso,ingresoMeta,tarifa,utilidad:ingreso-costo,utilidadMeta:ingresoMeta-costo,margen:ingreso?(ingreso-costo)/ingreso:null,margenVenta:!sinBase&&ingresoMeta?(ingresoMeta-costo)/ingresoMeta:null,alertas,capital,
-   brechaCaja:Math.max(0,capital-e.capital),servidas:toneladas/e.dias,plantilla:total('plantilla'),evaluados:total('probados'),factible,aprueba,metaValida,
+   brechaCaja:Math.max(0,capital-e.capital),servidas:toneladas/e.dias,plazasTotales:total('plazasTotales'),plantilla:total('plantilla'),evaluados:total('probados'),factible,aprueba,metaValida,
    ingresoSeleccionado,utilidadSeleccionada:ingresoSeleccionado-costo,tarifaSeleccionada:sinBase?null:ingresoSeleccionado/toneladas,margenSeleccionado:ingresoSeleccionado&&!sinBase?1-costo/ingresoSeleccionado:null,aptoOperativo,referenciaCubre,
    estado:sinBase?'Sin volumen':!factible?'Capacidad insuficiente':!aptoOperativo?'Revisar condiciones':!referenciaCubre?'Negociar tarifa':'Referencia cubre meta'};
 }
@@ -328,6 +370,6 @@ export function escenarios13(e:any){
   const q=calcular13({...e,t});
   return {t,servidas:q.servidas,toneladas:q.toneladas,costo:q.costo,ingreso:q.ingreso,utilidad:q.utilidad,tarifa:q.tarifa,margen:q.margen,ingresoMeta:q.ingresoMeta,utilidadMeta:q.utilidadMeta,
    cosechadoras:suma13(q.frentes.flatMap((x:any)=>x.equipos.filter((z:any)=>z.tipo==='Cosechadora')),'unidades'),
-   camiones:suma13(q.frentes.flatMap((x:any)=>x.equipos.filter((z:any)=>z.tipo==='Tractomula')),'unidades'),plantilla:q.plantilla,estado:q.estado};
+   camiones:suma13(q.frentes.flatMap((x:any)=>x.equipos.filter((z:any)=>z.tipo==='Tractomula')),'unidades'),plazasTotales:q.plazasTotales,plantilla:q.plantilla,estado:q.estado};
  });
 }

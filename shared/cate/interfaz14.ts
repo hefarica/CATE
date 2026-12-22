@@ -1,6 +1,7 @@
 import { CATALOGO_CONDICIONES } from './proyecto';
 import { vistas14, unificar14 } from './datos14';
 import { calcular13 } from './diseno13';
+import { sabana14 } from './sabana14';
 import { variantes14, entrada14, supuestos14, detalle14 } from './integral14';
 import { aCRM13 } from './puente13';
 import { referencia14 } from './archivo14';
@@ -38,13 +39,21 @@ const explicacion:Record<string,string>={
  'Corte por día':'Participación prevista por tipo sobre las toneladas del día contable, de 06:00 a 06:00. Se estima el servicio antes de gastos generales. El costo causado proviene únicamente de los comprobantes.',
  'Mezcla de corte':'Cada participación corresponde a las toneladas de corte manual realizables del frente. El costo del proveedor excluye los gastos generales.',
  'Flete por municipio':'El rango se consulta con la distancia de ida. La tarifa aplicada depende de la modalidad elegida. La cantidad de viajes y las horas de equipo siempre se calculan por ruta.',
- 'Personal simulado':'El desglose salarial muestra el equivalente de planta propia. El importe del cargo refleja la modalidad elegida. Cuando el proveedor incluye el operador, su remuneración queda dentro del paquete.',
+ 'Personal simulado':'Los puestos C5T corresponden a la cuadrilla diaria externa por tonelada. El desglose salarial muestra el equivalente de planta propia. El importe del cargo refleja la modalidad elegida. Cuando el proveedor incluye el operador, su remuneración queda dentro del paquete.',
  'Equipos simulados':'Las toneladas indican el flujo atendido por cada clase. La misma caña pasa por varias labores. Sumá costos por clase y tomá las toneladas del frente una sola vez.',
  'Datos de campo':'Sensibilidad individual del alquiler equivalente. Ingresá los valores medidos y el documento de respaldo. Aplicar mediciones lleva inversión, gal/h, COP/gal y mantenimientos al diseño. Vida útil y operador se revisan por separado.',
  'Pedidos y mantenimiento':'Un stock o tránsito vacío se simula en cero. El pedido descuenta ambos y excluye el ACPM que aporta el tercero. Los PM usan el horómetro y el intervalo de cada equipo.',
  'Alquiler y compra':'Simulación financiera por unidad. La cuota y el alquiler de referencia son alternativas de negociación. Se mantienen separados del presupuesto de operación.',
+ 'Personal del escenario':'Dotación de la alternativa seleccionada. Los valores se reparten entre las plazas del cargo. El salario de terceros es de referencia. Los operadores integrales se cuentan sin sumar nuevamente la tarifa de la máquina.',
+ 'Operadores integrales':'El básico mensual viene de la oferta o del cargo. Se proyecta la nómina del tercero sin sumarla al importe contratado. El saldo aún debe cubrir los otros rubros.',
+ 'Detalle dentro del paquete':'Importes laborales estimados dentro del paquete por plaza. Los operadores ya se pagaron en el equipo.',
+ 'Del salario al jornal':'El día salarial surge del básico dividido entre 30. Las columnas separan el bruto por hora, el costo con cargas y el servicio. Solo las franjas activas entran en el presupuesto.',
+ 'Sábana de personal':'Una plaza por fila. Identificá a las personas en Plazas. El total suma nómina, servicios y nómina retenida. Los operadores integrales permanecen en el costo del equipo. Las horas se distribuyen entre las plazas del cargo.',
+ 'Resumen de personal':'El personal cubierto por paquete se cuenta una sola vez. Los corteros externos son puestos diarios equivalentes. La diferencia contra el costo total de cada frente debe ser cero.',
+ 'Vínculos de apoyo':'Compara costos por cargo en el mismo turno. Una cotización incompleta se incluye solo como estimación.',
+ 'Jornales por franja':'Liquidación estimada por turno. El promedio combina ordinario y festivo según el peso configurado. Los turnos de 12 h son escenarios de revisión.',
  'Plazas':'Identificadores de planeación, no empleados confirmados. Se distribuye el importe de cada cargo entre sus plazas, incluyendo reservas y relevos.',
- 'Cotizaciones':'Actualizá el proveedor y el precio de P5 a P10. El valor se aplica por frente, tipo de equipo y paquete. Las alternativas propias se editan en los parámetros del proyecto.',
+ 'Cotizaciones':'Actualizá el proveedor y el precio de P5 a P10. Podés ingresar el básico mensual por operador si el paquete lo incluye. Usá 0 para volver al cargo. El valor se aplica por frente, tipo de equipo y paquete. Las alternativas propias se editan en los parámetros del proyecto.',
  'Pruebas de cierre':'Se verifica el cierre al centavo de equipos, personal, costos, ingresos, fijos y variables. También se revisan los turnos de alzadores y guardavías. Cuadrar cifras no acredita la viabilidad operativa.',
  'Conciliación CRM':'Δ utilidad = Δ ingreso − Δ personal neto de liberaciones − Δ equipos − Δ materiales − Δ GG. La última columna debe dar cero.',
  'Presupuesto por labor':'El equilibrio de cada labor mantiene la estructura y la tarifa de referencia. Por encima de la capacidad instalada se debe redimensionar el frente.'
@@ -59,11 +68,21 @@ export function montar14(host:HTMLElement,plan:any,api:any={}){
  let grupos=vistas14(q,op,extra),grupo=api.grupo&&grupos[api.grupo]?api.grupo:Object.keys(grupos)[0],hoja=Object.keys(grupos[grupo])[0],scenario='',front='',filtro='',pagina=0,sort=-1,sign=1;
  const $=(id:string)=>root.getElementById(id) as any;
  const msg=(val:string)=>{$('msg').textContent=val;};
- const datos=()=>grupos[grupo][hoja];
- const elegir=(g:string,h?:string)=>{
-  grupo=g;hoja=h&&grupos[g][h]?h:Object.keys(grupos[g])[0];pagina=0;sort=-1;sign=1;filtro='';front='';if(g!=='Simulaciones')scenario='';layout();
+ const verNomina='Personal del escenario';
+ let escenarioNomina='',nomina:(string|number)[][]=[];
+ const datos=()=>{
+  if(grupo!=='Simulaciones'||hoja!==verNomina)return grupos[grupo][hoja];
+  if(scenario!==escenarioNomina){
+   const alt=calcular13(seleccionado());
+   nomina=sabana14(alt,{proveedores:extra.proveedores},scenario)['Sábana de personal'];
+   escenarioNomina=scenario;
+  }
+  return nomina;
  };
- function actualizar(){grupos=vistas14(q,op,extra,desde,hasta);if(!grupos[grupo])grupo=Object.keys(grupos)[0];if(!grupos[grupo][hoja])hoja=Object.keys(grupos[grupo])[0];}
+ const elegir=(g:string,h?:string)=>{
+  grupo=g;hoja=h&&(grupos[g][h]||g==='Simulaciones'&&scenario&&h===verNomina)?h:Object.keys(grupos[g])[0];pagina=0;sort=-1;sign=1;filtro='';front='';if(g!=='Simulaciones')scenario='';layout();
+ };
+ function actualizar(){escenarioNomina='';grupos=vistas14(q,op,extra,desde,hasta);if(!grupos[grupo])grupo=Object.keys(grupos)[0];if(!grupos[grupo][hoja])hoja=Object.keys(grupos[grupo])[0];}
  let aislado=false; const save=()=>{if(!aislado)api.cambios?.(extra,op.guardados);};
  function kpis(){
   if(grupo.startsWith('Ejecución')){
@@ -86,7 +105,7 @@ export function montar14(host:HTMLElement,plan:any,api:any={}){
   if(!q)return '';
   const v=scenario&&grupos.Simulaciones.Simulaciones.find((r:any[])=>r[0]===scenario);
   const costo=v?v[7]:q.costo,util=v?v[9]:q.utilidad,piso=v?v[11]:q.tarifa;
-  return metric('Toneladas del periodo',num(v?v[5]:q.toneladas),num(v?v[6]:q.plantilla,0)+' plazas')+metric('Costo proyectado',mm(costo),'Incluye gastos generales')+metric('Utilidad de referencia',mm(util),'A tarifa del ingenio',util<0)+metric('Tarifa objetivo por t',typeof piso==='number'?'$'+num(piso):'Sin capacidad',num(q.entrada.meta*100)+' % de margen');
+  return metric('Toneladas del periodo',num(v?v[5]:q.toneladas),num(v?v[6]:q.plazasTotales,0)+' plazas')+metric('Costo proyectado',mm(costo),'Incluye gastos generales')+metric('Utilidad de referencia',mm(util),'A tarifa del ingenio',util<0)+metric('Tarifa objetivo por t',typeof piso==='number'?'$'+num(piso):'Sin capacidad',num(q.entrada.meta*100)+' % de margen');
  }
  function layout(){
   const gs=Object.keys(grupos),hs=Object.keys(grupos[grupo]);
@@ -96,16 +115,20 @@ export function montar14(host:HTMLElement,plan:any,api:any={}){
   const deps=Object.keys(titles).map(k=>'<label>'+esc(titles[k])+'<input type="number" min="0" id="cfg-'+k+'" step="any" style="width:116px" value="'+esc(config[k])+'"></label>').join('');
   const edit=grupo==='Personal y equipos';
   const multi=main||edit;
+  if(main&&scenario)hs.push(verNomina);
+  const etiquetas:Record<string,string>={'Simulaciones':'Resumen','Frentes simulados':'Frentes','Labores simuladas':'Labores',
+    'Corte contratado simulado':'Corte por t','Personal simulado':'Personal','Equipos simulados':'Equipos',
+    'Rutas simuladas':'Rutas','Pruebas de cierre':'Cierres',[verNomina]:'Sábana por persona'};
   root.innerHTML='<style>'+css14+'</style><section class="zone"><div class="cap"><div class="line apart"><div><div class="ey">CATE · 14 &nbsp; / &nbsp; Centro de datos</div><h2>'+esc(refs?'Referencia del CRM':grupo==='Maestra activa'?'Maestra del espacio':q?.entrada?.nombre||op.nombre||'Control de la operación')+'</h2></div><div class="line">'+(api.cerrar?button('close','Volver al proyecto'):'')+button('exportar','Excel completo','primary')+'</div></div><div class="sub">'+esc(refs?'Archivo de comparación · escenarios de ejemplo':scenario||op.nombre||'Presupuesto, alternativas y ejecución')+'</div><div class="metric">'+kpis()+'</div></div>'+
    '<div class="tabs">'+gs.map((s,i)=>button('g'+i,s,s===grupo?'sel':'')).join('')+'</div>'+
    '<div class="panel"><div class="line tool apart"><div class="line tool"><label>Consulta'+opt('hoja',hs,hoja)+'</label>'+
    (main?'<label>Escenario'+opt('caso',['Todos',...grupos.Simulaciones.Simulaciones.slice(1).map((r:any[])=>r[0])],scenario||'Todos')+'</label>':'')+
    (ids.length?'<label>Frente'+opt('front',['Todos',...ids],front||'Todos')+'</label>':'')+
    '<label>Buscar<input type="search" id="filtro" placeholder="Cargo, equipo, paquete…" value="'+esc(filtro)+'"></label></div><div class="line">'+button('filas','Excel filtrado','k')+button('reset','Limpiar')+'</div></div>'+
-   (main?'<div class="line" style="margin-top:10px">'+hs.map((n,i)=>button('h'+i,['Resumen','Frentes','Labores','Personal','Equipos','Rutas','Cierres'][i],hoja===n?'sel':'')).join('')+'</div>':'')+
+   (main?'<div class="line" style="margin-top:10px">'+hs.map((n,i)=>button(n===verNomina?'verNomina':'h'+i,etiquetas[n]||n,hoja===n?'sel':'')).join('')+'</div>':'')+
    (ctl?'<div class="line tool" style="margin-top:10px"><label>Desde<input type="date" id="desde" value="'+esc(desde)+'"></label><label>Hasta<input type="date" id="hasta" value="'+esc(hasta)+'"></label>'+button('range','Ver intervalo')+button('all','Periodo completo')+'</div>':'')+
    '<div class="note">'+esc(explicacion[hoja]||instrucciones[grupo])+'</div>'+
-   (main&&scenario?'<div class="line"><span class="tbadge">'+esc(scenario)+'</span>'+button('save','Guardar alternativa')+(api.elegir?button('apply','Llevar al formulario','go'):'')+button('unpin','Ver todas')+'</div>':'')+
+   (main&&scenario?'<div class="line"><span class="tbadge">'+esc(scenario)+'</span>'+button('nomina','Sábana de este escenario · Excel','k')+button('save','Guardar alternativa')+(api.elegir?button('apply','Llevar al formulario','go'):'')+button('unpin','Ver todas')+'</div>':'')+
    (grupo==='Condiciones CRM'?'<details open><summary>Simular una condición</summary><div class="line tool" style="margin-top:10px"><label>Variable'+opt('vari',[...CATALOGO_CONDICIONES],'precioGal')+'</label><label>Valor<input id="val" placeholder="Ej. 11500" style="width:126px"></label><label>Alcance'+opt('scope',['proyecto','municipio','cargo','equipo','labor','turno'],'proyecto')+'</label><label>Objetivo<input id="obj" placeholder="C2, Alzadora…" style="width:128px"></label><label>Frente<input id="fid" placeholder="F1" style="width:80px"></label><label>Unidad o labor<input id="unit" placeholder="alce, corte…" style="width:125px"></label>'+button('condition','Simular','go')+button('backrule','Deshacer última')+'</div><p class="small">Las reglas se evalúan en orden. Condiciones ingresadas · '+esc((extra.condiciones||[]).map((x:any)=>x.condicion+' = '+x.valor).join(' · ')||'Ninguna')+'</p></details>':'')+
    (edit?'<details><summary>Financiación, vida útil y existencias</summary><div class="line tool" style="margin:12px 0">'+deps+button('params','Recalcular','go')+'</div><div class="small">Supuestos editables. La vida útil se mide en horas y el plazo en meses. No se añaden cuotas a la maquinaria ya valorizada.</div></details>':'')+
    (edit&&api.elegir&&['Datos de campo','Cotizaciones'].includes(hoja)?'<p>'+button('use',hoja==='Cotizaciones'?'Aplicar cotizaciones al diseño':'Aplicar mediciones al diseño','go')+'</p>':'')+
@@ -116,7 +139,7 @@ export function montar14(host:HTMLElement,plan:any,api:any={}){
    '</div></section>';
   $('filtro').oninput=()=>{filtro=$('filtro').value;pagina=0;rows();};
   $('hoja').onchange=()=>elegir(grupo,$('hoja').value);
-  if($('caso'))$('caso').onchange=()=>{scenario=$('caso').value==='Todos'?'':$('caso').value;pagina=0;layout();};
+  if($('caso'))$('caso').onchange=()=>{scenario=$('caso').value==='Todos'?'':$('caso').value;pagina=0;if(!scenario&&hoja===verNomina)hoja='Simulaciones';layout();};
   if($('front'))$('front').onchange=()=>{front=$('front').value==='Todos'?'':$('front').value;pagina=0;rows();};
   rows();
  }
@@ -136,6 +159,7 @@ export function montar14(host:HTMLElement,plan:any,api:any={}){
   if(hoja==='Datos de campo'&&[4,5].includes(col)){sect='campo';id=r.slice(0,3).join(' · ');key=col===4?'valor':'soporte';tipo=col===4?'number':'text';}
   if(hoja==='Pedidos y mantenimiento'&&[13,14].includes(col)){sect='equipos';id=r.slice(0,2).join(' · ');key=col===13?'stock':'transito';tipo='number';}
   if(hoja==='Cotizaciones'&&(col===2||col===4&&Number(String(r[3]).slice(1))>=5)){sect=col===2?'proveedores':'precios';id=[r[0],r[1],r[3]].join(' · ');tipo=col===4?'number':'text';}
+  if(hoja==='Cotizaciones'&&col===15&&r[16]){sect='basicos';id=[r[0],r[1],r[3]].join(' · ');tipo='number';}
   if(sect)return {sect,id,key,tipo};
  }
  function rows(){
@@ -170,6 +194,7 @@ export function montar14(host:HTMLElement,plan:any,api:any={}){
  }
  async function accion(opc:string){
   if(/^g\d+$/.test(opc))return elegir(Object.keys(grupos)[+opc.slice(1)]);
+  if(opc==='verNomina'&&grupo==='Simulaciones'&&scenario)return elegir(grupo,verNomina);
   if(/^h\d+$/.test(opc))return elegir(grupo,Object.keys(grupos[grupo])[+opc.slice(1)]);
   if(/^s\d+$/.test(opc)){const i=+opc.slice(1);sign=sort===i?-sign:1;sort=i;pagina=0;return rows();}
   if(/^v\d+$/.test(opc)){const x=op.guardados[+opc.slice(1)];if(api.elegir)return api.elegir(x.entrada,x.extra);q=calcular13(x.entrada);extra=structuredClone(x.extra||{});actualizar();scenario='';return elegir('Simulaciones');}
@@ -178,6 +203,12 @@ export function montar14(host:HTMLElement,plan:any,api:any={}){
   if(opc==='reset'||opc==='unpin'){scenario='';return elegir(grupo,hoja);}
   if(opc==='original')return elegir('Maestra activa','Paquetes comparados');
   if(opc==='close')return api.cerrar?.();
+  if(opc==='nomina'){
+   const alt=calcular13(seleccionado());
+   // Las identidades nominales del plan no se asignan automáticamente a escenarios alternativos.
+   await api.excel(sabana14(alt,{proveedores:extra.proveedores},scenario));
+   msg('Sábana del escenario generada para todos los frentes, sin asignaciones nominales.');return;
+  }
   if(opc==='apply')return api.elegir(seleccionado(),extra);
   if(opc==='design')return guardar(q.entrada,q.entrada.nombre+' · '+q.entrada.t+' t/d');
   if(opc==='save')return guardar(seleccionado(),scenario);
@@ -206,6 +237,10 @@ export function montar14(host:HTMLElement,plan:any,api:any={}){
     const line=f.id+' · '+x.tipo;
     if(hoja==='Cotizaciones'){
      for(let j=5;j<=10;j++){
+      const basico=extra.basicos?.[line+' · P'+j];
+      if(basico!=null&&[5,9,10].includes(j)&&x.tipo!=='Vagón cañero'){
+       const z=e.frentes[f.id]??={};z.equipos??={};z.equipos[x.tipo]??={};z.equipos[x.tipo]['salarioP'+j]=basico;n++;
+      }
       const v=extra.precios?.[line+' · P'+j];
       if(v==null)continue;
       if(v<=0)throw Error('El precio debe ser positivo.');
@@ -246,7 +281,7 @@ export function montar14(host:HTMLElement,plan:any,api:any={}){
    save();
    const box=$('rows').querySelector('.table'),left=box.scrollLeft,top=box.scrollTop;
    if(sect==='precios'){msg('Precio en edición. Usá Aplicar cotizaciones al diseño para recalcular el costo.');grupos['Personal y equipos']=detalle14(q,extra);return;}
-   grupos['Personal y equipos']=detalle14(q,extra);
+   escenarioNomina='';grupos['Personal y equipos']=detalle14(q,extra);
    rows();const next=$('rows').querySelector('.table');next.scrollLeft=left;next.scrollTop=top;
    msg('Dato asociado al proyecto. Guardá una versión o descargá el respaldo.');return;
   }

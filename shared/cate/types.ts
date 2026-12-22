@@ -130,13 +130,14 @@ export interface Cargo {
   recargoTercero: number;
   /** Cargo de guardavía: se cuenta por cada kilómetro/frente según programación. */
   esGuardavia?: boolean;
-  /** C16 externo. Precio por persona y turno efectivamente cubierto. */
+  /** Ayudante C3 y recogedor C16 externos. Precio por persona y turno efectivamente cubierto. */
   jornalCuadrilla?: number;
   jornalRecogedor?: number;
   horasJornalRecogedor?: 8 | 12;
 }
 
 export interface Equipo {
+  operadorEnCanon?:number;
   id: string;
   frenteId: string;
   tipo: string;
@@ -184,7 +185,7 @@ export interface ModeloInput {
       turno: string;
       rutas: unknown[];
       flota?: { factible?: boolean };
-      personal?: { cargoId: string; puestos: number; turnos: number; diasSemana: number }[];
+      personal?: { cargoId: string; puestos: number; turnos: number; diasSemana: number; horasOrdinariasDia?: number }[];
     }[];
     [key: string]: unknown;
   };

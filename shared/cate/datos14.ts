@@ -12,7 +12,8 @@ export function vistas14(q:any,op:any={},extra:any={},from='',to=''){
  if(q){
   out['Simulaciones']=matriz14(q);
   out['Personal y equipos']=detalle14(q,extra);
-  out['Plan completo']=tablas13(q);
+  out['Plan completo']=tablas13(q,extra);
+  for(const name of Object.keys(out['Personal y equipos']))delete out['Plan completo'][name];
   try{out['Condiciones CRM']=ampliado14(q,extra.condiciones||[]);}
   catch(e:any){out['Condiciones CRM']={'Control alterno':[['Estado','Observación'],['Sin cálculo alterno',String(e.message)]]};}
  }

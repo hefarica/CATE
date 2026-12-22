@@ -176,7 +176,9 @@ type Contrato13 = {
 const contrato13 = (eq: Equipo) => (eq as Equipo & { operacion13?: Contrato13 }).operacion13;
 
 export function costoEquipo(eq: Equipo, mix: MixEquipo | undefined, paqueteId: string, p: Periodo, frente: Frente, equipos: Equipo[], cargos?: Cargo[]): CostoEquipo {
-  const paquete = PAQUETES.find(x => x.id === paqueteId) ?? PAQUETES[0];
+  const especificacion = PAQUETES.find(x => x.id === paqueteId) ?? PAQUETES[0];
+  const paquete=especificacion.id==='P9' && eq.operadorEnCanon===1 && contrato13(eq)
+    ? {...especificacion,operador:'Tercero incluido' as const,cobertura:3} : especificacion;
   const base = mix ?? { equipoId: eq.id, operadorPropioH: 0, operadorTerceroH: 0 };
   const m: MixEquipo = {
     equipoId: eq.id,
@@ -387,6 +389,7 @@ export function evaluarModelo(input: ModeloInput, paquetePorEquipo?: Record<stri
 
 export function eqPaquete(input: ModeloInput, eq: Equipo, mix?: MixEquipo): string {
   if (!mix) return "P1";
+  if (mix.modoMaquina==='Canon' && eq.operadorEnCanon===1 && contrato13(eq)) return "P9";
   const found = PAQUETES.find(
     p => p.maquina === mix.modoMaquina && p.operador === mix.modoOperador && p.mtto === mix.modoMtto,
   );
@@ -450,7 +453,7 @@ function evaluarFrente(f: Frente, input: ModeloInput, cc: Record<string, CostoCa
   if (propios) for (const c of input.cargos) if (cargoVial(c) && c.propietario === "Propio") faltanGuardas -= Math.max(0, c.personasPorFrente[f.id] ?? 0);
   const valorVial = jornales * Math.max(0, vial?.jornal ?? 0);
   const corteContratado = f.modalidad === 'Manual' ? f.corteContratadoT ?? 0 : 0;
-  let guardaviaEnNomina = false, valorRecogedores = 0;
+  let guardaviaEnNomina = false, valorApoyosExternos = 0;
   // Mano de obra de planta por periodo.
   let mo = 0, moLib = 0, personas = 0, costoPersonal = 0, moComun = 0, moTaller = 0;
   const moPorLabor: Record<string, number> = {};
@@ -485,13 +488,14 @@ function evaluarFrente(f: Frente, input: ModeloInput, cc: Record<string, CostoCa
         puestos: cargoVial(c) && propios ? puestos : puesto.puestos,
         esquema: puesto.turnos === 1 ? '3x8' : f.turno === '12/24' ? '12x24' : f.turno,
         turnosCubiertos: puesto.turnos === 1 ? 1 : undefined, per:p,
+        horasOrdinariasDia:puesto.horasOrdinariasDia,
         dias:diasActivos,pagados:p.diasPagados,diasSemana:puesto.diasSemana,
         reserva:taller ? 0 : input.proyecto13?.entrada.reserva,
         salario:c.salarioBase,auxilio:c.auxilio
       });
       if (jornada.plantilla) costo = jornada.costoPropio * n / jornada.plantilla;
     }
-    if (id === "C16" && c.propietario === "Tercero" && c.jornalRecogedor) valorRecogedores += costo;
+    if (c.propietario === "Tercero" && ((id === "C16" && c.jornalRecogedor)||(id === "C3" && c.jornalCuadrilla))) valorApoyosExternos += costo;
     else personas += n;
     costoPersonal += costo;
     const labor = puesto && id === 'C12' && c.labor === 'Todas' ? laboresList[0] : c.labor;
@@ -606,7 +610,7 @@ function evaluarFrente(f: Frente, input: ModeloInput, cc: Record<string, CostoCa
     labores,
     personas,
     costoPersonal,
-    ...(plantilla ? {variable13: servicioCorte + valorVial + valorRecogedores +
+    ...(plantilla ? {variable13: servicioCorte + valorVial + valorApoyosExternos +
       sum(eqsF, e => e.variable13 ?? e.totalMes)} : {}),
     ...(corteContratado ? { servicioCorte } : {}),
     ...(vial ? { servicioGuardavias: { jornales, valor: valorVial } } : {}),

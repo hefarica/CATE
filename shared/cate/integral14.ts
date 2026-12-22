@@ -1,4 +1,5 @@
-import { calcular13 } from './diseno13';
+import { sabana14, personal14 } from './sabana14';
+import { calcular13, ops13 } from './diseno13';
 import { hoja14,lista14,type Libro14 } from './archivo14';
 import { CARGOS_BASE } from './seed';
 import { PAQUETES } from './paquetes';
@@ -28,7 +29,7 @@ export function matriz14(plan:any){
  const fr=hoja14(b,'Frentes simulados','Escenario|Frente|Modalidad|Ingenio|Turno|t solicitadas día|Capacidad t día|t servidas día|Faltan t día|Restricción|t período|ha|km|Plazas|Fijo COP|Variable COP|Costo COP|Costo COP por t|Ref. COP por t|Utilidad ref. COP|Piso COP por t|Equilibrio t día|Meta t día|Déficit caja COP|Alternativas evaluadas|Observaciones|Corte manual|COP/t contratada|Costo corte contratado COP|Tabla de flete|Criterio de flete|Tarifa por km medios COP/t|Tarifa por municipios COP/t|Flete aplicado COP/t|Venta transporte COP');
  const lf=hoja14(b,'Labores simuladas','Escenario|Frente|Labor|Activa|t período|Personal COP|Flota COP con operadores|Taller COP|GG COP|Fijo COP|Variable COP|Costo COP|Costo COP por t|Referencia COP por t|Piso COP por t|Brecha COP por t|Ingreso ref. COP|Utilidad ref. COP|Utilidad al piso COP|Margen ref. %|Corte contratado COP');
  const cm=hoja14(b,'Corte contratado simulado','Escenario|Frente|Fuente|Tipo de corte|Participación %|Tarifa COP/t|Aporte COP/t|Días activos|Días sin caña|t día activo|Costo diario COP|t periodo|Costo periodo COP');
- const pp=hoja14(b,'Personal simulado','Escenario|Frente|Cargo|Nombre|Labor|Vínculo|Esquema|Puestos por turno|Turnos día|h turno|Grupos|Activos día|Base|Reserva|Relevos|Plazas|h semana con relevo|Horas extra plan|Jornales|Jornal COP|Salario base unidad COP|Básico planta COP|Auxilio COP|Nocturno COP|Festivos COP|Extras COP|Aportes COP|Prestaciones COP|Vacaciones COP|Dotación COP|Referencia propia COP|Importe del cargo COP|Cuenta de costo|Avisos');
+ const pp=hoja14(b,'Personal simulado','Escenario|Frente|Cargo|Nombre|Labor|Vínculo|Esquema|Puestos por turno|Turnos día|h turno|Grupos|Activos día|Base|Reserva|Relevos|Plazas|h semana con relevo|Horas extra plan|Jornales|Jornal COP|Salario base unidad COP|Básico planta COP|Auxilio COP|Nocturno COP|Festivos COP|Extras COP|Aportes COP|Prestaciones COP|Vacaciones COP|Dotación COP|Referencia propia COP|Importe del cargo COP|Cuenta de costo|Avisos|Básico dentro del paquete COP|Fuente del básico|Costo laboral incluido COP|Saldo del paquete COP');
  const eq=hoja14(b,'Equipos simulados','Escenario|Frente|Clase|Labor|Paquete|Régimen|Operador|Taller|Diésel incluido|Unidades|Requeridas|t por h nominal|t por h efectiva|Capacidad t día|t servidas|h día flota|h semana|h periodo flota|h periodo unidad|h año|Cantidad PM|h técnico|Galones|Tarifa base COP|Unidad|Máquina COP|Operador COP|Taller PM COP|Correctivo COP|ACPM COP|Seguro COP|Llantas COP|Administración COP|Nómina retenida COP|Tenencia retenida COP|Total COP|COP por t|COP por h|Cotización ingresada');
  const rr=hoja14(b,'Rutas simuladas','Escenario|Frente|Municipio|km ida|Fuente|t solicitadas día|h ciclo|Viajes por tracto|Viajes necesarios|Viajes posibles|Tractos|Capacidad t día|t día atendidas|h flota día|h flota periodo|km día|Peso %|t periodo|Desde km|Hasta km|Fuente del tramo|Tramo COP/t|Tarifa aplicada COP/t|Venta periodo COP');
  const qa=hoja14(b,'Pruebas de cierre','Escenario|Frente|Diferencia equipo COP|Diferencia plantilla COP|Diferencia labores COP|Diferencia ingreso COP|Diferencia F más V COP|Jornales requeridos|Jornales presupuestados|Operadores por turno|Alzadoras|Diferencia corte contratado COP|Diferencia fletes COP|Verificación');
@@ -36,21 +37,27 @@ export function matriz14(plan:any){
   const key=c.id;
   const q=calcular13(entrada14(plan.entrada,c));
   const pk=c.paquete?'P'+c.paquete:'Mix';
-  tot(key,c.t,c.turno,pk,q.servidas,q.toneladas,q.plantilla,q.costo,q.ingreso,q.utilidad,pct(q.margen),q.tarifa,q.ingresoMeta,q.utilidadMeta,q.capital,q.aptoOperativo,q.referenciaCubre,q.estado,q.alertas);
+  tot(key,c.t,c.turno,pk,q.servidas,q.toneladas,q.plazasTotales,q.costo,q.ingreso,q.utilidad,pct(q.margen),q.tarifa,q.ingresoMeta,q.utilidadMeta,q.capital,q.aptoOperativo,q.referenciaCubre,q.estado,q.alertas);
   for(const f of q.frentes){
    const a=f.flota,corte=f.corteManual,flete=f.flete;
-   fr(key,f.id,f.modo,q.ingenio.nombre,f.turno,f.t,a.capacidad,a.servidas,a.faltan,a.cuello,f.toneladas,f.ha,f.km,f.plantilla,f.fijo,f.variable,f.costo,ratio(f.costo,f.toneladas),f.referencia,f.utilidad,f.tarifa,f.pe,f.peMeta,f.brechaCaja,f.probados,f.alertas,
+   fr(key,f.id,f.modo,q.ingenio.nombre,f.turno,f.t,a.capacidad,a.servidas,a.faltan,a.cuello,f.toneladas,f.ha,f.km,f.plazasTotales,f.fijo,f.variable,f.costo,ratio(f.costo,f.toneladas),f.referencia,f.utilidad,f.tarifa,f.pe,f.peMeta,f.brechaCaja,f.probados,f.alertas,
      f.modo!=='Manual'?'No aplica':corte?'Tercero':'Propio',corte?.tarifaPonderada,corte?.costo??0,flete?.tabla,flete?.criterio,flete?.promedio?.tarifa,flete?.ponderada,flete?.activa,flete?.total);
    for(const z of corte?.tipos??[])cm(key,f.id,corte.fuente,z.nombre,z.porcentaje,z.tarifa,z.aporte,corte.dias,q.entrada.pagados-corte.dias,z.toneladasDia,z.costoDia,z.toneladas,z.costo);
    for(const l of f.labores)lf(key,f.id,l.labor,l.activa,l.activa?f.toneladas:0,l.personal,l.equipo,l.taller,l.gg,l.fijo,l.variable,l.costo,l.costoT,l.referencia,l.propuesta,l.brecha,l.ingreso,l.utilidad,l.utilidadMeta,pct(ratio(l.utilidad,l.ingreso)),l.servicio??0);
    for(const p of f.personal){
     const d=p.detalle||{};
-    pp(key,f.id,p.cargoId,p.nombre,lab(p),p.externo?'Tercero':'Propio',p.esquema,p.puestos,p.turnos,p.hTurno,p.grupos,p.activosDia,p.base,p.reserva,p.relevos,p.plantilla,p.horasConRelevo,p.extraHorasPlan,p.jornales,p.jornal,p.salario,d.basico,d.auxilio,d.nocturno,d.festivo,d.extras,d.aportes,d.prestaciones,d.vacaciones,d.dotacion,d.total,p.costo,p.incluido?'Ya en equipo':lab(p)==='Mantenimiento'?'Ya en taller':'Personal',p.alertas);
+    const paq=p.incluido?f.equipos.find((x:any)=>ops13[x.tipo]===p.cargoId)?.paq:null;
+    const importe=p.costo+(p.externo&&paq?paq.operador+paq.detalleAdministracion.operador:0);
+    const inc=paq&&(paq.operadorEnCanon||[5,10].includes(paq.numero));
+    pp(key,f.id,p.cargoId,p.nombre,lab(p),inc?'Incluido':p.externo?'Tercero':'Propio',p.esquema,p.puestos,p.turnos,p.hTurno,p.grupos,p.activosDia,p.base,p.reserva,p.relevos,p.plantilla,p.horasConRelevo,p.extraHorasPlan,p.jornales,paq?null:p.jornal,p.salario,d.basico,d.auxilio,d.nocturno,d.festivo,d.extras,d.aportes,d.prestaciones,d.vacaciones,d.dotacion,d.total,importe,p.incluido?'Ya en equipo · P'+paq.numero:lab(p)==='Mantenimiento'?'Ya en taller':'Personal',p.alertas,p.integral?.salario,p.integral?.origen,p.integral?.nomina,p.integral?.resto);
+   }
+   if(corte&&a.corteros){
+    pp(key,f.id,'C5T','Cortero de la cuadrilla contratada','Corte','Tercero','Por tonelada',a.corteros,1,null,1,a.corteros,a.corteros,0,0,a.corteros,...Array(15).fill(null),corte.costo,'Corte contratado','Puestos diarios equivalentes',null,null,null,null);
    }
    let deltaEq=0;
    for(const x of f.equipos){
     const p=x.paq,d=PAQUETES[p.numero-1];
-    eq(key,f.id,x.tipo,x.labor,'P'+p.numero,d.maquina,x.operadoresPorTurno?d.operador:'No aplica',d.mtto,d.dieselIncluido,x.unidades,x.necesarias,x.nominal,x.efectivo,x.capacidad,x.toneladas,x.horasDiaFlota,x.horasSemana,x.horasMes,x.horasMesUnidad,x.horasAnio,p.eventos,p.horasTecnico,p.galones,p.precio,p.unidad,p.maquina,p.operador,p.preventivo,p.correctivo,p.combustible,p.seguro,p.llantas,p.administracion,p.nominaRetenida,p.tenenciaRetenida,p.total,p.copT,p.copH,p.oferta);
+    eq(key,f.id,x.tipo,x.labor,'P'+p.numero,d.maquina,x.operadoresPorTurno?p.operadorEnCanon?'Incluido en canon':d.operador:'No aplica',d.mtto,d.dieselIncluido,x.unidades,x.necesarias,x.nominal,x.efectivo,x.capacidad,x.toneladas,x.horasDiaFlota,x.horasSemana,x.horasMes,x.horasMesUnidad,x.horasAnio,p.eventos,p.horasTecnico,p.galones,p.precio,p.unidad,p.maquina,p.operador,p.preventivo,p.correctivo,p.combustible,p.seguro,p.llantas,p.administracion,p.nominaRetenida,p.tenenciaRetenida,p.total,p.copT,p.copH,p.oferta);
     deltaEq+=Math.abs(p.total-p.maquina-p.operador-p.preventivo-p.correctivo-p.combustible-p.seguro-p.llantas-p.administracion-p.nominaRetenida-p.tenenciaRetenida);
    }
    for(const [i,r] of f.rutas.entries()){
@@ -82,15 +89,12 @@ export function detalle14(q:any,extra:any={}){
  const amort=hoja14(b,'Amortización','Frente|Equipo|Mes|Saldo inicial COP|Cuota COP|Interés COP|Capital COP|Saldo final COP');
  const stock=hoja14(b,'Pedidos y mantenimiento','Frente|Equipo|Unidades|Horómetro de partida|h unidad|Intervalo PM|Rutinas por unidad|Rutinas flota|h técnico internas|Próximo PM en h al cierre|ACPM incluido|Gal periodo|Reserva gal|Stock gal|Tránsito gal|Pedido gal antes de redondeo|Compra COP');
  const campo=hoja14(b,'Datos de campo','Frente|Equipo|Variable|Supuesto|Medición|Soporte|Diferencia COP por h|Impacto absoluto COP periodo|Efecto −20 % COP por h|Efecto +20 % COP por h');
- const of=hoja14(b,'Cotizaciones','Frente|Equipo|Proveedor|Paquete|Precio COP|Unidad|Origen|Responsable operador|Responsable taller|Combustible incluido|Costo total COP|Diferencia vs elegido COP|Admisible|Motivos|Precio en edición COP');
+ const of=hoja14(b,'Cotizaciones','Frente|Equipo|Proveedor|Paquete|Precio COP|Unidad|Origen|Responsable operador|Responsable taller|Combustible incluido|Costo total COP|Diferencia vs elegido COP|Admisible|Motivos|Precio en edición COP|Básico operador COP/mes|Origen básico en el cálculo|Básico en edición COP');
  const ls:any[]=[];
  const audit=hoja14(b,'Presupuesto por labor','Frente|Labor|Toneladas|Ingreso según referencia COP|Venta propuesta COP|Costo de personal COP|Costo de equipos COP|Taller COP|Gastos generales COP|Costo total COP|Resultado según referencia COP|Resultado propuesto COP|Equilibrio t día|Meta t día|Método|Corte contratado COP');
  for(const f of q.frentes){
-  for(const p of f.personal){
-   for(let j=1;j<=p.plantilla;j++){
-    const id=f.id+'-'+p.cargoId+'-'+String(j).padStart(3,'0'),s=extra.plazas?.[id]||{};
-    plaza(f.id,id,p.cargoId,p.nombre,lab(p),p.externo?'Tercero':'Propio',j<=p.base?'Base':j<=p.base+p.reserva?'Reserva':'Relevo',j<=p.base?(j-1)%p.puestos+1:null,j<=p.base?Math.floor((j-1)/p.puestos)+1:null,s.documento,s.nombre,p.costo/p.plantilla,p.incluido?'En equipo':lab(p)==='Mantenimiento'?'En taller':'Personal');
-   }
+  for(const r of personal14(f,extra).lineas){
+   plaza(f.id,r.plaza,r.key,r.cargo,r.labor,r.tipo,r.cobertura,r.puesto,r.grupo,r.documento,r.nombre,r.total,r.cuenta);
   }
   for(const l of f.labores) {
    const unit=l.referencia-l.variable/f.toneladas,unitMeta=unit-q.entrada.meta*l.referencia;
@@ -116,15 +120,19 @@ export function detalle14(q:any,extra:any={}){
    }
    for(const a of x.paquetes){
     const d=PAQUETES[a.numero-1];
-    of(f.id,x.tipo,extra.proveedores?.[line+' · P'+a.numero],d.id,a.precio,a.unidad,a.oferta?'Ingresado':'Supuesto',x.operadoresPorTurno?d.operador:'No aplica',d.mtto,d.dieselIncluido,a.total,a.total-p.total,a.valido,a.alertas,extra.precios?.[line+' · P'+a.numero]);
+    const integral=x.operadoresPorTurno&&([5,10].includes(a.numero)||a.operadorEnCanon);
+    const informado=integral&&k['salarioP'+a.numero];
+    of(f.id,x.tipo,extra.proveedores?.[line+' · P'+a.numero],d.id,a.precio,a.unidad,a.oferta?'Ingresado':'Supuesto',x.operadoresPorTurno?a.operadorEnCanon?'Incluido en canon':d.operador:'No aplica',d.mtto,d.dieselIncluido,a.total,a.total-p.total,a.valido,a.alertas,extra.precios?.[line+' · P'+a.numero],integral?(informado||f.personal.find((p:any)=>p.cargoId===ops13[x.tipo])?.salario):null,
+     integral?(informado?'Proveedor':'Estimado por cargo'):'',integral?extra.basicos?.[line+' · P'+a.numero]:null);
    }
    for(let i=1;i<=n;i++){
     const id=f.id+'-'+x.tipo+'-'+String(i).padStart(2,'0'),u=extra.unidades?.[id]||{};
-    activo(f.id,id,x.tipo,x.labor,'P'+p.numero,u.serie,u.tercero,kg,h/q.entrada.dias,h,p.eventosUnidad,p.galones/n,p.total/n,p.total/n/q.entrada.dias,ratio(p.total,x.toneladas),x.operadoresPorTurno?(p.externo?'Tercero':'Propio'):'No aplica');
+    activo(f.id,id,x.tipo,x.labor,'P'+p.numero,u.serie,u.tercero,kg,h/q.entrada.dias,h,p.eventosUnidad,p.galones/n,p.total/n,p.total/n/q.entrada.dias,ratio(p.total,x.toneladas),x.operadoresPorTurno?p.operadorEnCanon?'Incluido en canon':(p.externo?'Tercero':'Propio'):'No aplica');
    }
    for(const a of f.recomendacion.filter((a:any)=>a.tipo===x.tipo))ls.push({frente:f.id,...a});
   }
  }
+ Object.assign(b,sabana14(q,extra));
  lista14(b,'Negociación detallada',ls);
  lista14(b,'Financiación',Object.entries(conf).map(([variable,valor])=>({variable,valor})));
  b['Datos de campo'].splice(1,Infinity,...b['Datos de campo'].slice(1).sort((a,b)=>Math.abs(nit(b[9]))-Math.abs(nit(a[9]))));
