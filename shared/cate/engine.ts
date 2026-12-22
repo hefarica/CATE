@@ -563,15 +563,23 @@ function evaluarFrente(f: Frente, input: ModeloInput, cc: Record<string, CostoCa
     moPorLabor['Corte manual'] = (moPorLabor['Corte manual'] ?? 0) + servicioCorte;
     mo += servicioCorte;
   }
+  const rutaPersonal=origen?.transportePersonal;
+  const u=rutaPersonal?.modo, buses=rutaPersonal?.vehiculos??0;
+  const viajesPersonal=diasActivos*(u==='Referencia'?turnosActivos*2:
+    u==='Trayecto'?turnosActivos*2*buses:u==='Cambio'?turnosActivos*buses:u==='Extra'?Math.max(turnosActivos-2,0)*2*buses:0);
+  const materiales=viajesPersonal*(rutaPersonal?.precio??0);
+  const administrativos=origen?.administracion??[];
+  const costoAdm=sum(administrativos,a=>a.costo*(a.vinculo==='Jornal'?diasActivos:p.diasPagados)/Math.max(1,a.dias));
+  costoPersonal+=costoAdm; mo+=costoAdm;
+  personas+=sum(administrativos,a=>a.cantidad);
   const labores: ResultadoLabor[] = laboresList.map(l => {
     const tarifa = tarifaLabor(ing, l, f.modalidad, km);
-    const m = moPorLabor[l] ?? 0;
+    const m = (moPorLabor[l] ?? 0)+costoAdm/laboresList.length;
     const e = eqPorLabor[l] ?? 0;
-    const costo = m + e;
-    return { labor: l, toneladas: t, tarifa, ingreso: t * tarifa, manoObra: m, equipos: e, materiales: 0, copT: t > 0 ? costo / t : 0, margen: t * tarifa - costo };
+    const costo = m + e + materiales/laboresList.length;
+    return { labor: l, toneladas: t, tarifa, ingreso: t * tarifa, manoObra: m, equipos: e, materiales: materiales/laboresList.length, copT: t > 0 ? costo / t : 0, margen: t * tarifa - costo };
   });
   const ingreso = sum(labores, l => l.ingreso);
-  const materiales = 0;
   const base = mo + eqTotal + materiales;
   const gg = base * p.ggPct;
   const costo = base + gg - moLib;

@@ -33,8 +33,6 @@ ed('extra:reabrir?data().proyecto13.datos14?.extra:{},','extra:reabrir?data().pr
 ed('datos14?.guardados||[]}:undefined,','datos14?.guardados||[]}:{guardados:borrador?.guardados||[]},')
 ed('cambios(extra,guardados){','cambios(extra,guardados,actual){ if(!reabrir||borrador||JSON.stringify(actual)!==JSON.stringify(original.z.proyecto13?.entrada)){proponerNube(actual||entrada,extra,guardados);return;}')
 ed('api.cambios?.(extra, guardados);','api.cambios?.(extra, guardados,e);')
-ed("        q = null;\n        $('result')", "        api.recordar?.(e,extra,guardados);\n        q = null;\n        $('result')")
-ed('        e = plan.entrada;', '        e = plan.entrada;\n        if(scroll&&!listo)api.recordar?.(e,extra,guardados);')
 ed('if(original!==space()||lugar?.original!==space())', "if(conflictoNube)throw Error('Hay cambios en otra pestaña. Recargá la revisión más reciente antes de sobrescribir.');if(original!==space()||lugar?.original!==space())")
 ed('original=space();reabrir=true;', 'original=space();reabrir=true;borrador=null;')
 ed("if(!memory)say('Diseño actualizado.", "if(!memory)say('Proyecto recalculado. Verificá la confirmación del guardado lateral.")

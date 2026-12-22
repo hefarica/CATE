@@ -61,7 +61,8 @@ function conciliar(z){
   return sims;
 }
 test('Miranda 400 t por día · 12 viajes por día, 300 en 25 días, nunca 286',()=>{
-  const z=crear({t:400,modo:'Mecanizado',ingenio:'INCAUCA',municipios:['cauca-miranda'],dias:25,pagados:30});
+  // Escenario histórico de tres cambios. Mantiene la misma base para detectar regresiones.
+  const z=crear({t:400,turno:'3x8',cobroRuta:'Incluido',politicaRuta:'Comparar',modo:'Mecanizado',ingenio:'INCAUCA',municipios:['cauca-miranda'],dias:25,pagados:30});
   const [a]=conciliar(z);
   assert.equal(a.viajesDia,12);
   assert.equal(a.viajesPeriodo,300);

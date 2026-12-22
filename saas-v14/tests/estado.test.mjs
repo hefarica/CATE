@@ -75,7 +75,7 @@ for(const modo of ['Manual','Mecanizado'])test('Motor integrado, presupuesto, op
 
 test('D1 · al reabrir el proyecto, el cliente desplegable cobra los viajes por fecha y ruta',async()=>{
  const d=bd(),s=estado()
- const plan=motor.diseno13.calcular13({meta:.08,t:400,dias:25,pagados:30,modo:'Mecanizado',ingenio:'INCAUCA',municipios:['cauca-miranda']})
+ const plan=motor.diseno13.calcular13({meta:.08,t:400,turno:'3x8',politicaRuta:'Comparar',cobroRuta:'Incluido',dias:25,pagados:30,modo:'Mecanizado',ingenio:'INCAUCA',municipios:['cauca-miranda']})
  s.spaces[0].z=motor.puente13.aLocal13(plan,vacio())
  assert.equal((await api(d,'A',s)).status,200)
  const vuelta=await (await api(d)).json()
@@ -289,3 +289,27 @@ test('Reemplazar un solo espacio en SQL conserva ejecución, separa borrador y r
   assert.equal(p.costo,rec.costo);assert.equal(motor.sabana14.recomendacionesApoyo14(rec,rec.frentes[0]).filas.filter(r=>r.mejor).length,4);
  }finally{d.close?.()}
 });
+
+test('D1 · simular, abrir organigrama y exportar no escriben. El guardado posterior concilia rutas y personal',async()=>{
+ const d=bd(),s=estado();
+ const simular=Function('cate13',js.slice(js.indexOf('const packs='),js.indexOf('const SEED='))+'\nreturn simulate')({...motor.flota13,...motor.fletes14});
+ for(const turno of ['12x24','3x8','2x12']){
+  const original=await (await api(d)).json();
+  const plan=motor.diseno13.calcular13({meta:.08,t:400,modo:'Manual',turno,paquete:5,minimo:3,guardas:3,recogedores:4,ayudantes:2,despachadores:1,
+    pago:'Tercero',vinculoRec:'Tercerizado',vinculoDes:'Tercero',vinculoAyu:'Propio',jornadaDetallada:1,
+    cobroRuta:'Trayecto',precioRuta:105000,vehiculosRuta:2,administracion:[{nombre:'Planeación',frente:'Todos',cantidad:2,vinculo:'Propio',salario:3000000}]});
+  const f=plan.frentes[0],tablas=motor.export13.tablas13(plan);
+  assert.equal(tablas['Modalidades y turnos'].length,25);
+  assert.equal(motor.organigrama14.organigrama14(plan,f).diferencia,0);
+  assert.equal(motor.estructura14.estructura14(plan,f).diferencia,0);
+  assert.deepEqual(await (await api(d)).json(),original);
+  s.spaces[0].z=motor.puente13.aLocal13(plan,vacio());
+  assert.equal((await api(d,'A',s,original.revision)).status,200);
+  const z=(await (await api(d)).json()).estado.spaces[0].z;
+  const actual=simular(z,z.Frentes[0]);
+  assert.equal(Math.round(actual.cost),Math.round(plan.costo));
+  assert.equal(Math.round(actual.profit),Math.round(plan.utilidad));
+  for(const l of f.labores)assert.equal(Math.round(l.costo),Math.round(actual.table.find(x=>x.name===l.labor).cost));
+ }
+ d.close?.()
+})

@@ -186,7 +186,9 @@ export function vincular14(e:any,key:'C1'|'C3'|'C16'|'C10',op:any,filas:ReturnTy
  const avg=(campo:'efectivo'|'estimado'|'minimo')=>fr.reduce((n,r)=>n+r[campo],0)/fr.length;
  const jornal=avg('efectivo'), jornalMinimo=Math.ceil(avg('minimo'));
  const jornalCotizado=fr.every(r=>r.ofertado);
- const jornalApto=jornal>=jornalMinimo&&fr.every(r=>r.cubre);
+ // La guía redondea al peso cada bloque antes de ponderar días. No redondear
+ // otra vez solo el piso, pues rechazaría su propia tarifa por centavos.
+ const jornalApto=jornal+.005>=avg('minimo')&&fr.every(r=>r.cubre);
  const eleccion=e[clavesApoyo14[key]];
  const tercerizado=eleccion==='Tercerizado';
  // La cobertura física siempre sigue la agenda. La factura mensual amplía

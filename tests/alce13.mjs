@@ -39,7 +39,8 @@ test('C16 por jornal se cobra por turno, independiente de C2',()=>{
  assert.ok(f.personal.find(x=>x.cargoId==='C2').externo);
 });
 test('Control de una propuesta adulterada sin alzador y comparación conjunta de transporte',()=>{
- const p=calcular13({modo:'Manual',t:400,meta:.08,precios:{alce:10000}});
+ // La comparación histórica se calculó en 3 × 8 y sin cobro adicional de movilidad.
+ const p=calcular13({modo:'Manual',turno:'3x8',cobroRuta:'Incluido',politicaRuta:'Comparar',t:400,meta:.08,precios:{alce:10000}});
  const f=p.frentes[0]; const m=tablas13(p);
  assert.equal(f.seleccion.filter(r=>r.labor==='Transporte').length,100);
  assert.equal(f.seleccion.filter(r=>r.labor==='Alce').length,40);

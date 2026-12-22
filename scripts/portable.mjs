@@ -40,14 +40,14 @@ function modulo(nombre) {
 }
 // Congelar las claves de la sábana. Los valores de las celdas siguen siendo
 // numéricos a precisión completa. El formato muestra pesos con dos decimales.
-editar('const widths=[];let data=',`const staff=['Facturación de apoyos','Sábana de personal','Resumen de personal','Vínculos de apoyo','Jornales por franja','Detalle de planta','Operadores integrales','Detalle dentro del paquete','Del salario al jornal','Criterios de nómina','Guardavías 8 y 12 h','Rubros guardavías','Jornales del mes','Costo por franja','Decisión de apoyos','Opciones de apoyo','Rubros de apoyo','Jornales por demanda','Control de jornales','Precios documentados','Un puesto por turno','Calendario de turnos','Jornadas 12 h','Jornadas 8 h','Horas valorizadas','Demanda mensual','Equipos y operadores','Taller por oficio','Personal de taller','Personal del escenario'].includes(name);
+editar('const widths=[];let data=',`const staff=['Plantilla por puesto','Tarifas por rubro','Cierre por tarifa','Rutas de personal','Modalidades y turnos','Planta administrativa','Facturación de apoyos','Sábana de personal','Resumen de personal','Vínculos de apoyo','Jornales por franja','Detalle de planta','Operadores integrales','Detalle dentro del paquete','Del salario al jornal','Criterios de nómina','Guardavías 8 y 12 h','Rubros guardavías','Jornales del mes','Costo por franja','Decisión de apoyos','Opciones de apoyo','Rubros de apoyo','Jornales por demanda','Control de jornales','Precios documentados','Un puesto por turno','Calendario de turnos','Jornadas 12 h','Jornadas 8 h','Horas valorizadas','Demanda mensual','Equipos y operadores','Taller por oficio','Personal de taller','Personal del escenario'].includes(name);
    const widths=[];let data=`);
 editar('(j===0?1:0)',"(j===0?1:staff&&t==='n'&&(/COP|^Tarifa$|^% |medias?|Margen|promedio|^HE medias/i.test(rows[0][k])||!Number.isInteger(v))?2:0)");
 editar('<cellXfs count="2">','<cellXfs count="3">');
 editar('</cellXfs>', '<xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs>');
 editar('<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>',`<pane '+(staff?'xSplit="2" ySplit="1" topLeftCell="C2" activePane="bottomRight"':'ySplit="1" topLeftCell="A2" activePane="bottomLeft"')+' state="frozen"/>`);
 editar('</sheetData></worksheet>',`</sheetData>'+(staff&&rows.length>1?'<autoFilter ref="A1:'+letras(rows[0].length)+rows.length+'"/>':'')+'</worksheet>`);
-const modulos=['seed','ubicacion','espacio14','corte14','fletes14','flota13','paquete13','calendario14','jornadas13','jornal14','guardavias14','vistaVial14','demanda14','seleccion13','diseno13','sabana14','export13','puente13','paquetes','engine','plan','proyecto','fuentepaquetes','fuenteengine','fuenteseed','archivo14','control14','integral14','ampliado14','casos14','datos14','interfaz14','excel14','panel13'];
+const modulos=['seed','ubicacion','espacio14','corte14','fletes14','flota13','paquete13','calendario14','jornadas13','jornal14','guardavias14','vistaVial14','demanda14','seleccion13','movilidad14','diseno13','sabana14','organigrama14','estructura14','relevos14','export13','puente13','paquetes','engine','plan','proyecto','fuentepaquetes','fuenteengine','fuenteseed','archivo14','control14','integral14','ampliado14','casos14','datos14','interfaz14','excel14','panel13'];
 const lote=modulos.map(modulo).join('\n').replace(/<\/script/gi,'<\\/script');
 
 editar('<title>CATE 12 · Control de cosecha</title>','<title>CATE 14 · Planeación y control de cosecha</title>');
@@ -73,6 +73,7 @@ editar('function crearTransporte(parametros){return null}', 'function crearTrans
 // Al optimizar con una copia, conservar las rutas y los cargos del frente copiado.
 editar('const mix=simulate(alternate,f);','const mix=simulate(alternate,alternate.Frentes.find(r=>r.id===f.id)??f);');
 editar('movilidad:frente.movilidad||0,cargos,taller};',`movilidad:frente.movilidad||0,cargos,taller,
+   traslado:frente.transportePersonal,administracion:frente.administracion,
    tramos:frente.flete&&frente.flete.criterio!=='Lineal'?{tabla:frente.flete.tabla,criterio:frente.flete.criterio,tarifa:frente.flete.activa,modo:frente.modo}:null};`);
 editar("const i=fees||def('Ingenios'),rates=",`const i=fees||def('Ingenios');
  const plantaCorte=perfil?.cargos?.some(c=>c.id==='C5'&&fr('Apoyos').some(a=>a.cargo===c.nombre&&a.puestos>0));
@@ -89,6 +90,18 @@ editar("const i=fees||def('Ingenios'),rates=",`const i=fees||def('Ingenios');
    }catch{flete=0;add('No se pudo verificar el tramo del flete.');}
  }
  const rates=`);
+editar('const movilidad=perfil?.movilidad||0;', `const movilidad=perfil?.movilidad||0;
+ const relevo=perfil?.traslado, admin=perfil?.administracion||[];
+ if(relevo){
+  const u=relevo.modo;
+  const viajes=u==='Referencia'?days*2*ts:u==='Trayecto'?days*2*ts*relevo.vehiculos:
+   u==='Extra'?days*2*Math.max(ts-2,0)*relevo.vehiculos:u==='Cambio'?days*ts*relevo.vehiculos:0;
+  const costoAdm=sum(admin,a=>a.costo*div(a.vinculo==='Jornal'?days:p.pagados,a.dias));
+  const activas=x>0?[0,1,2,3]:[0,2,3];
+  for(const k of activas)table[k].fixed+=(viajes*relevo.precio+costoAdm)/activas.length;
+  if(relevo.pendiente)add('Falta cotizar el transporte de personal.');
+  if(ts===3&&(relevo.politica==='DosCambios'||relevo.pendiente))add('Tres cambios solo para comparación.');
+ }`);
 editar('i.flete+km*i.fleteKm,0];','flete,0];');
 editar('variable:j===0?f.destajo*x*t:0','variable:j===0?servicioCorte:0');
 editar('return {f,t,limit,q,days,route,','return {f,t,limit,q,days,servicioCorte,flete,route,');

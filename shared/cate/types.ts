@@ -185,6 +185,8 @@ export interface ModeloInput {
       id?: string;
       turno: string;
       rutas: unknown[];
+      transportePersonal?: { modo: string; precio: number; vehiculos: number; pendiente: boolean; politica?: string };
+      administracion?: { vinculo: string; costo: number; dias: number; cantidad: number }[];
       flota?: { factible?: boolean };
       personal?: { cargoId: string; puestos: number; turnos: number; diasSemana: number; horasOrdinariasDia?: number }[];
     }[];

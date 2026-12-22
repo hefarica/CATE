@@ -1,14 +1,27 @@
 # CATE V14 en la web
 
-El módulo web de CATE corre con Vinext y un Worker con almacenamiento SQL D1. El origen del cálculo es el mismo motor del repositorio. La edición portable permite importar o exportar datos manualmente. Esta edición usa un guardado automático por cuenta, con proyectos, borrador, versiones, presupuesto, ejecución y caja.
+El módulo web de CATE corre con Vinext y un Worker con almacenamiento SQL D1. El origen del cálculo es el mismo motor del repositorio. La edición portable permite importar o exportar datos manualmente. La edición web conserva por cuenta los proyectos confirmados, las versiones, el presupuesto, la ejecución y la caja. La simulación de un diseño se calcula en el navegador.
 
 ## Uso
 
 1. Abrí el sitio con la cuenta autorizada. La primera apertura muestra un diseño de referencia. Elegí modalidad, meta, toneladas, ingenio y rutas.
 2. Revisá los supuestos antes de contratar. Generá el proyecto y abrí Simulaciones y datos. Guardá versiones, revisá plazas y unidades y exportá las tablas a Excel.
-3. Usá **Simular sin guardar** para revisar la propuesta sin cambiar el espacio. El borrador se conserva aparte. Al elegir **Generar proyecto completo** o **Actualizar espacio**, compará el nombre guardado con el que surge de los municipios, el ingenio, la modalidad, las toneladas y el margen vigentes. Si hay un proyecto, podés cancelar, crearlo en otro espacio o confirmar el reemplazo. Para migrar un espacio de la edición anterior, usá su respaldo JSON en Maestra Excel. La muestra del formulario no representa registros de producción.
+3. Usá **Simular sin guardar** o **Generar proyecto completo** para revisar la propuesta antes de guardarla. Ambos botones producen el mismo informe sin escribir el presupuesto ni el borrador en la cuenta. Al elegir **Crear proyecto** o **Actualizar espacio**, compará el nombre guardado con el que surge de los municipios, el ingenio, la modalidad, las toneladas y el margen vigentes. Si hay un proyecto, podés cancelar, crearlo en otro espacio o confirmar el reemplazo. Para migrar un espacio de la edición anterior, usá su respaldo JSON en Maestra Excel. La muestra del formulario no representa registros de producción.
 4. En Operación y taller cargá la entrada real y sustituí el precio de referencia por la tarifa acordada. La fecha contable cambia a las 06:00 de Colombia. Registrá jornadas e insumos. En Facturas y caja vinculá pagos y recaudos por documento. Control presupuestal compara con el diseño guardado.
 5. Esperá el rótulo Guardado y el número de revisión. Si aparece una edición concurrente, descargá una copia, recargá la vigente y revisá las diferencias. La importación de la copia agrega espacios. La aplicación no combina ediciones en conflicto.
+
+### Personal y tarifas en la simulación
+
+- **Organigrama** desglosa las plazas presupuestadas por frente, área, cargo y vínculo. Una cobertura por jornal puede corresponder a personas distintas. Los oficios de taller por demanda se miden en horas. Las referencias de salario y los servicios incluidos se identifican aparte.
+- En el formulario podés asignar jefatura, auxiliares u otros cargos administrativos. Seleccioná el frente o repetí las plazas en cada frente. Usá **Incluido** cuando el gasto ya esté cubierto. Las plazas administrativas propias se estiman como una jornada de oficina diurna de ocho horas, cinco días a la semana.
+- **Tarifas por componente** separa mano de obra, costo de máquina, operación, mantenimiento, ruta, administración y gastos generales. El operador incluido en el alquiler y la mano de obra de taller cubierta por el tercero aparecen como referencias. El paquete se cobra una vez.
+- **Seis escenarios** compara los cuatro apoyos a la misma venta de referencia, en planta propia, por jornal y tercerizados, a 8 y 12 horas. La ruta y la supervisión cambian con los turnos de todo el frente. El análisis económico de coberturas de 12 horas requiere validar los relevos y descansos de cada persona.
+
+### Transporte de personal
+
+El modo inicial admite dos cambios de turno y deja las ocho horas para comparar. Para valorar tres cambios hay que habilitar la comparación y definir el cobro. Cada cambio exige ida y regreso en los días de operación. La tarifa puede cubrir un trayecto por vehículo, un cambio completo o solo los trayectos del tercer cambio si la base ya está cubierta. Una ruta pendiente produce un costo parcial.
+
+La referencia del libro MODELO ECONOMICO CATE PROYECTO 2026, hoja Resum. Costos, corresponde a toda la flota por sentido. Se estimó con tres partidas de $59.940.747 y una de $360.899.000, divididas entre 301 días, dos frentes, dos cambios y dos sentidos. Es una estimación para comparar escenarios. Sustituila por la cotización de la ruta al preparar la oferta. No se multiplica por cada cargo ni se agrega al flete de caña.
 
 ### Qué se conserva al sobrescribir
 

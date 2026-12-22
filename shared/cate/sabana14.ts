@@ -72,7 +72,7 @@ export function personal14(f:any,extra:any={}){
  const fueraPersonal=f.equipos.reduce((s:number,x:any)=>{
   const a=x.paq;
   return s+a.total-a.operador-a.nominaRetenida-a.detalleAdministracion.operador;
- },0)+f.movilidad;
+ },0)+f.movilidad+(f.transportePersonal?.costo??0)+(f.costoAdm??0);
  const gg=f.labores.reduce((s:number,x:any)=>s+x.gg,0);
  const dif=f.costo-(total+fueraPersonal+gg);
  if(!Number.isFinite(dif)||Math.abs(dif)>.01||Math.abs(nomina+servicios+retenido-total)>.01)throw Error('Revisá la conciliación de personal de '+f.id);
@@ -111,7 +111,7 @@ export function recomendacionesApoyo14(plan:any,f:any){
   const orden=opciones.filter(a=>!a.g.externo||a.g.jornalApto).sort((a,b)=>Math.abs(a.total-b.total)>.005?a.total-b.total:Number(b.activo)-Number(a.activo));
   // Cambiar un vínculo conserva el esquema del frente. Una alternativa con otra
   // duración exige volver a dimensionar el turno del resto del frente.
-  const mejor=orden.find(a=>a.g.hTurno===p.hTurno&&(!a.motivo||a.g.hTurno===12))||null,economica=orden[0]||null;
+  const mejor=orden.find(a=>a.g.hTurno===p.hTurno&&(!a.motivo||a.g.hTurno===12))||null,economica=orden.find(a=>a.g.hTurno===12||f.comparacionTurnos?.find((t:any)=>t.turno==='3x8')?.transportePersonal?.permitida!==false)||null;
   const estado=!mejor?'Revisar cobertura':(mejor.activo?'Mantener':'Evaluar cambio')+
     (mejor.g.externo&&!mejor.g.jornalCotizado?' · confirmar tarifa':'')+(mejor.g.hTurno===12?' · validar relevos':'');
   return {id,titulo,puestos:p.puestos,actual:alternativa(p),comparacion,opciones,mejor,economica,estado,
