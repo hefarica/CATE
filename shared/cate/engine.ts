@@ -208,14 +208,16 @@ export function costoEquipo(eq: Equipo, mix: MixEquipo | undefined, paqueteId: s
       const grupo=equipos.filter(x=>x.frenteId===eq.frenteId&&contrato13(x)?.grupoRuta);
       const camion=grupo.find(x=>!contrato13(x)?.grupoRuta?.vagon);
       const remolque=grupo.find(x=>contrato13(x)?.grupoRuta?.vagon);
-      const habilitados=Math.min(camion?.unidades??0,Math.floor((remolque?.unidades??0)/g.relacion));
+      const avances=g.recorridos.reduce((s,r)=>s+(r.vial?.tren14?.a??0)+(r.vial?.tren14?.i??0),0);
+      const habilitados=Math.min(camion?.unidades??0,Math.max(0,Math.floor((remolque?.unidades??0)/g.relacion)-avances));
       const motor=transporteDiario13({recorridos:g.recorridos,horasUtiles:acuerdo.horas*p.factorUso*p.disponibilidadMecanica,
         efectivo:(camion?.rendTH??0)*p.factorUso*p.disponibilidadMecanica*p.eficienciaOperacional,
         horas:acuerdo.horas,velocidad:p.velKmh,cola:p.tCargaDescarga,tViaje:g.carga});
       const limite=motor.asignar(habilitados),diario=motor.despachar(Math.min(limite,demanda),p.diasConCaña??p.diasOperacion);
       const u=diario.usoRuta;
-      hDia=unidades?diario.horasDia*(g.vagon?g.relacion:1)/unidades:0;
-      if(u)usoRuta=g.vagon?{horasMotor:diario.horasPeriodo*g.relacion,usosRuta:u.vagones.map(z=>({...z,unidades:z.unidades*g.relacion}))}:
+      const hV=diario.horasVagon??diario.horasDia*g.relacion;
+      hDia=unidades?(g.vagon?hV:diario.horasDia)/unidades:0;
+      if(u)usoRuta=g.vagon?{recargosTren:diario.recargosTren,horasMotor:hV*(p.diasConCaña??p.diasOperacion),usosRuta:diario.horasVagon!=null?u.vagones:u.vagones.map(z=>({...z,unidades:z.unidades*g.relacion}))}:
         {horasMotor:u.hMotor,galonesCiclo:u.galones,usosRuta:u.porRuta};
     }
     const hMes = hDia * (p.diasConCaña ?? p.diasOperacion);

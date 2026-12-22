@@ -14,6 +14,7 @@ import { seleccion13 } from './seleccion13';
 import { fletes14, ruta14 } from './fletes14';
 import { calcularCorte14 } from './corte14';
 import { perfilCiclo14 } from './ciclo14';
+import { opcionesProyecto14, compararTrenes14 } from './proyectoTrenes14';
 import { flota13 } from './flota13';
 export const clases13=['Cosechadora','Alzadora','Tractor cadeneo','Tractomula','Vagón cañero'];
 export const turnos13=['3x8','12x24','2x12'];
@@ -112,7 +113,7 @@ export function normalizar13(x:any){
  if(e.tarifas==='Ingresar')for(const k of ['corte','cadeneo',...(e.modo==='Manual'?['alce']:[]),...(!e.fleteCalculo||e.fleteCalculo==='Lineal'?['fleteFijo','fleteKm']:[])])require13(seria(e.precios[k]),'Ingresá el componente '+k+' en COP. Se admite cero explícito.');
  return e;
 }
-function dimension13(e:any,id:string,per:any,ingenio:any,baseReal:boolean){
+function dimension13(e:any,id:string,per:any,ingenio:any,baseReal:boolean,elegido?:any):any{
  const manual=e.modo==='Manual',t=e.t,d=e.dias;
  const ubicacion=INGENIOS_UBICACIONES.find(x=>x.id===e.ingenio)!;
  const pesos=e.municipios.reduce((a:number,key:string)=>a+(e.pesos[key]??1),0);
@@ -121,7 +122,13 @@ function dimension13(e:any,id:string,per:any,ingenio:any,baseReal:boolean){
   return {nombre:m.nombre,municipioId:key,tDia:t*(e.pesos[key]??1)/pesos,...ruta14(e,key,distanciaKm(m,ubicacion))};
  });
  const fichas=clases13.map(tipo=>({...ficha13(tipo),...e.equipos[tipo]}));
- const perfil=perfilCiclo14(e,per,rutas,fichas.find(x=>x.tipo==='Tractomula'));
+ const tractor=fichas.find(x=>x.tipo==='Tractomula')!;
+ if(e.trenes?.activo===1&&e.equipos.Tractomula?.precioGal==null)tractor.precioGal=11763;
+ const perfil=elegido??perfilCiclo14(e,per,rutas,tractor);
+ if(!elegido&&e.trenes?.activo===1){
+  const opciones=opcionesProyecto14(e,per,rutas,tractor,perfil);
+  return compararTrenes14(opciones,e,p=>dimension13(e,id,per,ingenio,baseReal,p));
+ }
  const ciclos=perfil?{...perfil,trayectos:undefined}:undefined;
  const flota=flota13({modo:e.modo,t,dias:d,horas:e.horas,per,ciclos,rutas:perfil?.trayectos??rutas,equipos:fichas,fijas:e.fijas,cortePersona:e.cortePersona,vagonesPorTracto:e.vagones});
  if(perfil)flota.alertas.push(...perfil.advertencias);
@@ -394,7 +401,7 @@ function dimension13(e:any,id:string,per:any,ingenio:any,baseReal:boolean){
    alternativas:todos.flatMap(x=>[resumen(x.best),...x.comparativo.map(resumen)]),comparacionTurnos:todos.map(x=>resumen(x.best)),comparacionGuardas:todos.flatMap(x=>x.guardias),
    fijo,variable,pe,peMeta,aporte,guardas:guardia.puestos,pago:guardia.pago,guardia,tarifaComercial:suma13(labores,'tarifaComercial'),
    personal,equipos,labores,recomendacion,dotacion,capital:costo*e.plazo/e.pagados,brechaCaja:Math.max(0,costo*e.plazo/e.pagados-e.capital/e.numero),movilidad:best.w.movilidad,
-   porDemanda,tercerizados,presupuestoPosible,plazasTotales:plazasAdm+suma13(personal,'plantilla')+(corteManual?flota.corteros:0),puestos:suma13(personal,'base'),plantilla:suma13(personal,'plantilla'),probados,alertas:[...new Set(alertas)],apta:best.apta&&(!manual||dotacion>=e.minimoRecogedores)&&tm>0&&personal.every(x=>x.aprobable),directoEquipo};
+   porDemanda,tercerizados,presupuestoPosible,plazasTotales:plazasAdm+suma13(personal,'plantilla')+(corteManual?flota.corteros:0),puestos:suma13(personal,'base'),plantilla:suma13(personal,'plantilla'),probados,alertas:[...new Set(alertas)],apta:(!perfil?.propuesta||perfil.propuesta.permitida)&&best.apta&&(!manual||dotacion>=e.minimoRecogedores)&&tm>0&&personal.every(x=>x.aprobable),directoEquipo};
 }
 
 export function calcular13(datos:any):any{
@@ -411,8 +418,8 @@ export function calcular13(datos:any):any{
  require13(pesos.every(q=>seria(q,.0001)),'Cada frente debe tener una participación positiva.');
  const frentes=ids.map((id,j)=>{
   const overrides=e.frentes[id]||{};
-  validarMapa(overrides,['logistica','politicaRuta','cobroRuta','vehiculosRuta','precioRuta','peso','modo','municipios','fijas','turno','pago','porFranjaApoyo','baseJornal','salarioJornal','basePorApoyo','vinculoDes','despachadores','des8','des12','utilidadJornal','guardas','minimo','paquete','horas','paquetes','equipos','tHa','jornal8','jornal12','recogedores','minimoRecogedores','ofertas','rec8','rec12','vinculoRec','ayudantes','vinculoAyu','ayu8','ayu12','ord8Apoyo','ord12Apoyo','preciosJornal','proveedoresApoyo','margenJornal','salarios','corteManual','fleteTabla','fleteCalculo'],'frente');
-  const det={...e,...overrides,t:e.t*pesos[j]/pesos.reduce((s,x)=>s+x,0),fijas:{...e.fijas,...overrides.fijas},paquetes:{...e.paquetes,...overrides.paquetes}};
+  validarMapa(overrides,['trenes','logistica','politicaRuta','cobroRuta','vehiculosRuta','precioRuta','peso','modo','municipios','fijas','turno','pago','porFranjaApoyo','baseJornal','salarioJornal','basePorApoyo','vinculoDes','despachadores','des8','des12','utilidadJornal','guardas','minimo','paquete','horas','paquetes','equipos','tHa','jornal8','jornal12','recogedores','minimoRecogedores','ofertas','rec8','rec12','vinculoRec','ayudantes','vinculoAyu','ayu8','ayu12','ord8Apoyo','ord12Apoyo','preciosJornal','proveedoresApoyo','margenJornal','salarios','corteManual','fleteTabla','fleteCalculo'],'frente');
+  const det={...e,...overrides,...(e.trenes||overrides.trenes?{trenes:{...e.trenes,...overrides.trenes}}:{}),t:e.t*pesos[j]/pesos.reduce((s,x)=>s+x,0),fijas:{...e.fijas,...overrides.fijas},paquetes:{...e.paquetes,...overrides.paquetes}};
   for(const k of ['proveedoresApoyo','margenJornal','salarios','basePorApoyo'])det[k]={...e[k],...overrides[k]};
   for(const k of ['equipos','ofertas','preciosJornal'])det[k]=Object.fromEntries([...new Set([...Object.keys(e[k]),...Object.keys(overrides[k]||{})])].map(key=>[key,{...e[k][key],...overrides[k]?.[key]}]));
   const mist=det.municipios;

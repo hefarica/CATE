@@ -134,7 +134,11 @@ export function usoVial14(rutas:any[],dias:number,unidades:number,relacion:numbe
  });
  const libres=unidades-porRuta.reduce((a,x)=>a+x.unidades,0);
  if(libres>0)porRuta.push({ruta:'Fuera de ruta',unidades:libres,viajes:0,h:0,hCiclo:0,galones:0});
- const vagones=porRuta.map(x=>({...x,unidades:x.unidades*relacion,h:x.hCiclo,galones:0}));
+ const vagones=rutas.length&&rutas.every(r=>r.vial?.tren14)?rutas.map(r=>{
+  const z=r.vial.tren14, n=(r.tractos+z.a+z.i)*z.unidades;
+  const h=n?Math.max(r.horasDiaFlota,r.viajes*z.minutosVagon/60)*z.unidades*dias/n:0;
+  return {ruta:r.nombre,unidades:n,viajes:n?r.viajes*dias*z.unidades/n:0,h,hCiclo:h,galones:0};
+ }):porRuta.map(x=>({...x,unidades:x.unidades*relacion,h:x.hCiclo,galones:0}));
  return {hMotor,galones,porRuta,vagones,items};
 }
 export function rutina14(lectura:number,intervalo:number,horas:number){

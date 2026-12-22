@@ -79,10 +79,22 @@ export function tablasCiclo14(q:any,f:any):Record<string,(string|number)[][]>{
  const d=q.per.diasOperacion,b=f.flota,c=f.ciclos;
  const hoja=(t:string,datos:any[][])=>[['Frente',...t.split('|')],...datos.map(r=>[f.id,...r.map(v=>v??'')])];
  const rutas=b.rutas.map((r:any)=>datosRuta(q,f,r));
- const tren=c?c.tren.casos.flatMap((x:any,i:number)=>x.items.map((z:any)=>[x.nombre,i===c.producto?'Sí':'Comparativo',['Neto del tren','Densidad','Báscula'][c.tren.forma],z.nombre,z.cantidad,z.m3,z.limite,x.densidad,x.llenado*100,z.teorica,z.subtotal,x.pesaje,c.tren.tope,x.carga])):[[f.modo,'Sí','General','Vagón',b.vagonesPorTracto,'','','','','','','',b.tViaje,b.tViaje]];
- return {
+ const tren=f.trenes?f.trenes.mezcla.map((k:number,j:number)=>{
+  const a=f.trenes.ajustes.catalogo[k];
+  return [f.modo,'Sí',f.trenes.control,(j?'Colero · ':'Semi · ')+a.nombre,1,'',a.limite,'','','','','',f.trenes.ajustes.tope||'',b.tViaje];
+ }):c?c.tren.casos.flatMap((x:any,i:number)=>x.items.map((z:any)=>[x.nombre,i===c.producto?'Sí':'Comparativo',['Neto del tren','Densidad','Báscula'][c.tren.forma],z.nombre,z.cantidad,z.m3,z.limite,x.densidad,x.llenado*100,z.teorica,z.subtotal,x.pesaje,c.tren.tope,x.carga])):[[f.modo,'Sí','General','Vagón',b.vagonesPorTracto,'','','','','','','',b.tViaje,b.tViaje]];
+ const auto:Record<string,(string|number)[][]>={};
+ if(f.trenes){
+  const t=f.trenes;
+  auto['Flota cañera']=hoja('Municipio|Caña|Semi y coleros|Ejes|Peso t|Meta t/día|Servidas t/día|Mulas|Avances campo|Avances ingenio|Juegos|Vagones|Cargue min|Cargado min|Ingenio min|Vacío min|Ciclo min|Viajes/día|Viajes período|Permiso',rutas.map((r:any)=>{
+   const z=r.vial.tren14,juegos=r.tractos+z.a+z.i;
+   return [r.nombre,f.modo,t.denominacion,t.codigo,z.peso,r.tDia,r.tServidas,r.tractos,z.a,z.i,juegos,juegos*z.unidades,z.alce,z.ida,z.patio,z.vuelta,z.ciclo,r.viajes,r.viajes*d,z.permiso||'Declarado'];
+  }));
+  auto['Comparar trenes']=hoja('Selección|Mulas|Avances campo|Avances ingenio|Vagones|Composición|Ejes|Conductores|Viajes/día|t/día|Cuota|Transporte COP|Frente COP|Piso transporte COP/t',t.alternativas.map((z:any,k:number)=>[k?'Alternativa':'Plan',z.mulas,z.campo,z.ingenio,z.vagones,z.denominacion,z.codigo,z.conductores,z.viajes,z.tDia,z.completo?'Cubre':'Déficit',z.transporte,z.costo,z.piso]));
+ }
+ return {...auto,
  'Ciclo por ruta':hoja('Municipio|Base de km|Km ida|t objetivo por día|t servidas por día|t por tren|h vacío|h cargado|h servicios|h por ciclo|h útiles por unidad|Viajes posibles por unidad al día|Viajes requeridos al día|Tractos necesarios|Asignados|Viajes planificados por día|Viajes del período|Km flota al día|h flota al día|h por unidad al día|h motor flota al día|h adicionales por rendimiento al día|gal al día|gal por h motor|gal por t|gal período|COP físicos período',
- rutas.map((r:any)=>[r.nombre,r.origen,r.km,r.tDia,r.tServidas,b.tViaje,r.hV,r.hC,r.serv,r.ciclo,b.horasUtiles,r.viajesPorTracto,r.viajesNecesarios,r.necesarias,r.tractos,r.viajes,r.viajes*d,r.kmDia,r.horasDiaFlota,r.uso,r.hMotor,r.ajuste,r.galones,div(r.galones,r.hMotor),div(r.galones,r.tServidas),r.galones*d,r.galones*d*r.precio])),
+ rutas.map((r:any)=>[r.nombre,r.origen,r.km,r.tDia,r.tServidas,r.vial?.tren14?.peso??b.tViaje,r.hV,r.hC,r.serv,r.ciclo,b.horasUtiles,r.viajesPorTracto,r.viajesNecesarios,r.necesarias,r.tractos,r.viajes,r.viajes*d,r.kmDia,r.horasDiaFlota,r.uso,r.hMotor,r.ajuste,r.galones,div(r.galones,r.hMotor),div(r.galones,r.tServidas),r.galones*d,r.galones*d*r.precio])),
  'Servicios por viaje':hoja('Fase|Minutos por ciclo|% encendido|gal/h al ralentí|h de motor|gal por ciclo',
  (c?.tiempos??[{nombre:'Carga y espera',minutos:q.per.tCargaDescarga*60}]).map((s:any)=>[s.nombre,s.minutos,(c?.motor??1)*100,c?.gRalenti??'Promedio de ficha',s.minutos/60*(c?.motor??1),s.minutos/60*(c?.motor??1)*(c?.gRalenti??f.equipos.find((x:any)=>x.tipo==='Tractomula').eq.diarioGalH)])),
  'Vías y sentidos':hoja('Municipio|Tramo|% de km|Km ida|Vacío km/h|Cargado km/h|h vacío|h cargado|Vacío gal/h|Cargado gal/h|gal vacío|gal cargado|Unidad',
@@ -121,7 +133,10 @@ export function resultadoCiclo14(q:any,f:any,h:any){
  const rutas=b.rutas.map((r:any)=>datosRuta(q,f,r)),eq=vehiculos(f);
  const camion=f.equipos.find((x:any)=>x.tipo==='Tractomula'),p=camion.paq;
  const tren=c?.tren;
- const ficha=tren?tabla('Caña|Método|Densidad kg/m³|Llenado|Por volumen t|Báscula t|Tope neto t|Carga aplicada t',
+ const ficha=f.trenes?tabla('Posición|Modelo|Caña larga t|Caña picada t|Tope de ficha t',f.trenes.mezcla.map((k:number,j:number)=>{
+  const item=f.trenes.ajustes.catalogo[k];
+  return [j?'Colero '+j:'Semirremolque',esc(item.nombre),item.larga.join(' – '),item.picada.join(' – '),item.limite||'Por verificar'];
+ }))+ayuda('La carga útil es la del conjunto, limitada por la vía y las fichas disponibles. El costo del frente utiliza los paquetes seleccionados.'):tren?tabla('Caña|Método|Densidad kg/m³|Llenado|Por volumen t|Báscula t|Tope neto t|Carga aplicada t',
    tren.casos.map((x:any,i:number)=>[x.nombre+(i===c.producto?' · activa':''),['Tope','Volumen','Báscula'][tren.forma],n(x.densidad,1),n(x.llenado*100,1)+' %',n(x.volumen,3),n(x.pesaje,3),n(tren.tope,2),n(x.carga,3)]),(r:any,i:number)=>i===c.producto)+
    tabla('Vagón|Cantidad por tren|m³/unidad|Máximo t/unidad|Larga t/unidad|Troceada t/unidad|Unidades acopladas',
     tren.casos[0].items.map((a:any,i:number)=>[a.nombre,a.cantidad,n(a.m3,1),a.limite==null?'Verificar':n(a.limite,2),n(a.neta,3),n(tren.casos[1].items[i].neta,3),a.cantidad*b.tractosHabilitados]))+

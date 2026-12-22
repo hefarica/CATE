@@ -1,3 +1,5 @@
+import { entradaTrenes14, propuestaTrenes14 } from './vistaPropuesta14';
+import { abrirTrenes14 } from './vistaTrenes14';
 import { formCiclo14, resumenFlota14, resultadoCiclo14 } from './vistaCiclo14';
 import { periodoCivil14, calendario14 } from './calendario14';
 import { resumenFranja14, especialistas14, puestos14, demandaPuesto14, tituloCargo14, especialidades14 } from './demanda14';
@@ -57,6 +59,7 @@ export function montar13(host:HTMLElement, api:any={}){
  const titulo=(s:string)=>'<h3 class="subt">'+s+'</h3>';
  const tabla=(labels:string,rows:any[][],es=(row:any[],i:number)=>false)=>'<div class="scroller"><table><thead><tr>'+labels.split('|').map(v=>'<th>'+esc(v)+'</th>').join('')+'</tr></thead><tbody>'+rows.map((r,i)=>'<tr'+(es(r,i)?' class="hit"':'')+'>'+r.map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
  const col=(label:string,txt:string,id:string)=>'<details id="d'+id+'"><summary>'+esc(label)+'</summary><div>'+txt+'</div></details>';
+ const ensayosTrenes:any={};
  let extra=structuredClone(api.extra||{}),guardados=structuredClone(api.operacion?.guardados||[]);
  let liberar:(()=>void)|undefined;
  function cerrarCentro(){liberar?.();liberar=undefined;$('centro').hidden=true;$('original').hidden=false;}
@@ -76,7 +79,7 @@ export function montar13(host:HTMLElement, api:any={}){
  function abrirEntrada(){
   const inicio=api.entrada;
   if(!inicio||Object.keys(inicio).every(k=>k==='meta'))
-    return normalizar13({meta:inicio?.meta??.08,baseJornal:'Transporte',jornadaDetallada:1,tarifaOperador:'Jornal',tarifaTaller:'Demanda',fleteCalculo:'Municipios',corteManual:referenciaCorte14()});
+    return normalizar13({meta:inicio?.meta??.08,trenes:{activo:1},baseJornal:'Transporte',jornadaDetallada:1,tarifaOperador:'Jornal',tarifaTaller:'Demanda',fleteCalculo:'Municipios',corteManual:referenciaCorte14()});
   // Un borrador puede estar a medio editar, por ejemplo sin precio de venta.
   // La validación completa se repite al calcular, antes de mostrar o guardar resultados.
   try{return normalizar13(inicio);}
@@ -255,7 +258,7 @@ export function montar13(host:HTMLElement, api:any={}){
  }
  function flota(){
   return clases13.map((t,i)=>{
-   const spec:any=ficha13(t);
+   const spec:any=ficha13(t);if(t==='Tractomula'&&e.trenes?.activo)spec.precioGal=11763;
    return col(t,grid(inp('fijas.'+t,'Unidades fijas','Automático')+sel('paquetes.'+t,'Contrato',[['','Heredar'],...packages.slice(1)])+
      (t==='Vagón cañero'?'':sel('equipos.'+t+'.operadorEnCanon','Operador en P9 · '+t,[[0,'Operador propio'],[1,'Incluido en el canon']]))+
      [['rendTH','Rendimiento t/h'],['costoPropioH','Posesión COP/h'],['valorEquipo','Inversión COP'],['diarioGalH','Diésel gal/h'],['precioGal','COP/gal'],['pmH','Preventivo COP/h'],['correctivoH','Correctivo COP/h'],['mttoTerceroH','Taller externo COP/h'],['horaExterna','Operador tercero COP/h'],['intervalo','Intervalo PM en h'],['horometro','Horómetro inicial']].map(([k,l])=>inp('equipos.'+t+'.'+k,l,spec[k])).join(''))+
@@ -649,6 +652,7 @@ export function montar13(host:HTMLElement, api:any={}){
     (e.tarifas==='Ingresar'?grid(fields([['corte','Corte COP/t'],['cadeneo','Cadeneo COP/t'],['alce','Alce manual COP/t'],...(e.fleteCalculo==='Lineal'?[['fleteFijo','Flete base COP/t'],['fleteKm','Flete COP/t·km']]:[])],'precios.')):e.modo==='Manual'?grid(inp('precios.alce','Referencia de alce COP/t · opcional',INGENIOS_BASE.find(x=>x.id===e.ingenio)?.alce??'Base')):'')+
     '<div id="cm-ui">'+opcionesCorte()+'</div>'+opcionesFlete()+
     '<div class="rule" id="cover"></div></section>'+
+    entradaTrenes14(e,uiCiclo)+
     col('Transporte de caña · ciclos, vagones y combustible',formCiclo14(e,uiCiclo),'ciclos')+
     col('Detalles avanzados · Período, rutas y frentes',
     grid(inp('aliasProyecto','Alias opcional del proyecto','Ej. Zafra norte',1,true)+fields([['numero','Frentes'],['dias','Días con caña'],['pagados','Días pagados'],['diasSemana','Días activos · semana pico'],['horas','Horas disponibles de flota'],['tHa','Toneladas por ha'],['vagones','Vagones por tractomula'],['cortePersona','t/día por cortero']]))+
@@ -868,10 +872,11 @@ export function montar13(host:HTMLElement, api:any={}){
   $('result').innerHTML='<div class="dark"><div class="row split"><div><span class="ey">'+esc(q.ingenio.nombre)+' · '+n(q.toneladas,1)+' t del período</span><h2>'+esc(nombreProyecto14(q.entrada))+'</h2></div><span class="badge">'+esc(q.estado)+'</span></div>'+
    '<div class="metrics">'+M('Volumen realizable',n(q.servidas,1)+' t/d',n(e.dias)+' días de operación')+M(q.frentes.some((i:any)=>i.transportePersonal.pendiente)?'Costo parcial sin ruta':'Costo del período',mm(q.costo)+' MM',cop(q.toneladas?q.costo/q.toneladas:null,2)+' por tonelada')+M('Piso de venta por t',cop(q.tarifa,2),pct(e.meta)+' de margen objetivo',true)+M('Utilidad · '+(e.tarifas==='Rentable'?'piso':'referencia'),mm(q.utilidadSeleccionada)+' MM',pct(q.margenSeleccionado)+' sobre ventas')+
    '</div><p class="minor">Con la referencia del ingenio · ingreso '+mm(q.ingreso)+' MM · utilidad '+mm(q.utilidad)+' MM · margen '+pct(q.margen)+' · '+n(q.evaluados)+' evaluaciones.</p></div>'+
-   '<div class="bar row split"><div class="row">'+q.frentes.map((a:any,j:number)=>btn('front:'+j,a.id+' · '+n(a.t,1)+' t/d',ix===j)).join('')+'</div><div class="action">'+btn('centro','Simulaciones y datos',false,'main')+btn('xlsx','Excel del plan')+btn('json','Guardar diseño')+(api.espacio?.().original?.anterior?.entrada?btn('anterior','Descargar diseño anterior'):'')+(api.guardar?btn('guardar',api.espacio?.()?.existe?'Actualizar espacio':'Crear proyecto',false,'main'):'')+'</div></div>'+
+   '<div class="bar row split"><div class="row">'+q.frentes.map((a:any,j:number)=>btn('front:'+j,a.id+' · '+n(a.t,1)+' t/d',ix===j)).join('')+'</div><div class="action">'+btn('trenes','Trenes cañeros y tarifa',false,'main')+btn('centro','Simulaciones y datos',false,'main')+btn('xlsx','Excel del plan')+btn('json','Guardar diseño')+(api.espacio?.().original?.anterior?.entrada?btn('anterior','Descargar diseño anterior'):'')+(api.guardar?btn('guardar',api.espacio?.()?.existe?'Actualizar espacio':'Crear proyecto',false,'main'):'')+'</div></div>'+
    '<div class="rowtab">'+tabs.map((t,i)=>btn('tab:'+i,t,tab===i)).join('')+'</div>'+
    '<div class="plano"><p class="ey">'+esc(f.id)+' · '+esc(f.modo)+' · '+ht(f.turno)+' · '+n(f.km,1)+' km · '+n(f.plazasTotales)+' plazas y coberturas'+(f.porDemanda?.puestosDia?' · '+n(f.porDemanda.puestosDia)+' por jornal al día':'')+(f.corteManual?' · '+n(f.flota.corteros)+' de corte por t':'')+'</p>'+
    (!q.aptoOperativo?'<div class="hint" style="margin-bottom:14px"><b>'+(q.presupuestoPosible?'Presupuesto calculado. Revisá la programación.':'Revisá las condiciones de la simulación.')+'</b> '+esc(f.alertas.filter((x:string)=>/jornada|guardavías|incumple|requiere |sin capacidad|recogedores/.test(x)).join(' ')||'Revisá los controles de capacidad y jornada antes de programar.')+'</div>':'')+
+   ([0,2,11].includes(tab)?propuestaTrenes14(f,uiCiclo):'')+
    (tab===0||tab===3||tab===4||tab>=8&&tab<=10?transporteUI(f):'')+
    (tab===0||tab===2?resumenFlota14(q,f,uiCiclo):'')+
    (tab===0?organigrama14(q,f,extra).html+estructura14(q,f,extra).html+compararRelevos(f)+presupuestoJornales(f,recomendacionesApoyo14(q,f)):'')+
@@ -965,6 +970,10 @@ export function montar13(host:HTMLElement, api:any={}){
    const isText=target.type==='text'||key.includes('basePorApoyo.')||['modo','turno','ingenio','pago','fleteCalculo','fleteTabla','vinculoRec','vinculoAyu','vinculoDes','tarifaOperador','tarifaTaller','turnoTaller','mesJornal','estCargo','baseJornal','frente','cargo','franja','cobroRuta','politicaRuta','vinculo'].includes(key.split('.').pop()!);
    const v=target.value===''?null:isText?target.value:Number(target.value)/Number(target.dataset.factor||1);
    if(key==='aliasProyecto')e.aliasProyecto=String(v??'');else poner(key,v);
+   if(key.startsWith('trenes.')||key.includes('.trenes.')){
+    if(key.endsWith('.activo'))form();
+    invalidate();return;
+   }
    if(key.startsWith('logistica.')||key.includes('.logistica.')){
     if(key.startsWith('frentes.')&&key.endsWith('.logistica.activo')){
       const perfil=key.slice(0,-7);
@@ -1016,6 +1025,21 @@ export function montar13(host:HTMLElement, api:any={}){
   const b=(event.target as HTMLElement).closest<HTMLButtonElement>('button[data-do]');if(!b||busy)return;
   const [a,v]=(b.dataset.do||'').split(':');
   try{
+   if(a==='trenes'||a==='optimizarTrenes'){
+    const base=q??calcular13(e),fr=base.frentes[ix]??base.frentes[0];
+    const aplicarTrenes=(datos:any)=>{
+     const nuevo=structuredClone(e),antes=nuevo.frentes[fr.id]??{};
+     nuevo.frentes[fr.id]={...antes,trenes:datos};
+     if(datos.precio!=null)nuevo.frentes[fr.id].equipos={...antes.equipos,Tractomula:{...antes.equipos?.Tractomula,precioGal:datos.precio}};
+     const plan=calcular13(nuevo);
+     plan.escenarios=escenarios13(plan.entrada);
+     e=plan.entrada;form();calcular(false,plan);ix=base.frentes.indexOf(fr);tab=11;render();
+     $('result').scrollIntoView({block:'start'});
+    };
+    if(a==='optimizarTrenes')aplicarTrenes({activo:1});
+    else abrirTrenes14(base,fr,{...api,aplicarTrenes},ensayosTrenes);
+    return;
+   }
    // El formulario se puede consultar aun cuando editar un dato haya invalidado q.
    if((a==='compararCargo'||a==='detalleCargo')&&Object.hasOwn(cargosComparables14,v)){
     cargoVial=v as keyof typeof cargosComparables14;
@@ -1095,8 +1119,8 @@ export function montar13(host:HTMLElement, api:any={}){
    }
    if(a==='centro'){centro();return;}
    if(a==='abrir'){$('file').click();return;}
-   if(a==='ejemplo'){e=normalizar13({modo:'Manual',baseJornal:'Transporte',corteManual:referenciaCorte14(),fleteCalculo:'Municipios',t:400,meta:.08,precios:{alce:10000},nombre:'Alce · Miranda a INCAUCA'});form();calcular(true);tab=1;lab='Alce';render();return;}
-   if(a==='ej24'){e=normalizar13({baseJornal:'Transporte',jornadaDetallada:1,tarifaOperador:'Jornal',tarifaTaller:'Demanda',fleteCalculo:'Municipios',t:400,meta:.08,minimo:3,guardas:3,turno:'12x24',pago:'Tercero',jornal12:0,nombre:'Cobertura vial de 24 horas'});form();calcular(true);tab=3;render();return;}
+   if(a==='ejemplo'){e=normalizar13({trenes:{activo:1},modo:'Manual',baseJornal:'Transporte',corteManual:referenciaCorte14(),fleteCalculo:'Municipios',t:400,meta:.08,precios:{alce:10000},nombre:'Alce · Miranda a INCAUCA'});form();calcular(true);tab=1;lab='Alce';render();return;}
+   if(a==='ej24'){e=normalizar13({trenes:{activo:1},baseJornal:'Transporte',jornadaDetallada:1,tarifaOperador:'Jornal',tarifaTaller:'Demanda',fleteCalculo:'Municipios',t:400,meta:.08,minimo:3,guardas:3,turno:'12x24',pago:'Tercero',jornal12:0,nombre:'Cobertura vial de 24 horas'});form();calcular(true);tab=3;render();return;}
    if(['vinculo','origenCM','agregarCM','borrarCM','baseCM','heredarCM'].includes(a)){accionCorte(a,v);return;}
    if(a==='modo'||a==='mun'||a==='tar'){
     if(a==='modo')e.modo=v;
@@ -1146,7 +1170,7 @@ export function montar13(host:HTMLElement, api:any={}){
   }catch(err){error(err);}finally{file.value='';}
  }
  root.innerHTML='<style>'+estilo13+estiloVial14+estiloOrganigrama14+estiloEstructura14+'.ruta14,.relevos14{margin-block:16px}.ruta14{border-left:4px solid #c58325;background:#fff9e9}#dt,.destino-apoyo{scroll-margin-top:20px}.destino-apoyo:focus-visible,#dt>summary:focus-visible{outline:2px solid #b86e12;outline-offset:3px}.saltar-apoyo{margin:12px 0;flex-wrap:wrap}.saltar-apoyo button{font-size:13px}'+'.pick{border:1px solid var(--edge);padding:15px;border-radius:9px}.roles{margin-bottom:18px;padding:14px;background:#f1f6ed;border:1px solid #ceddc8;border-radius:9px}.roles .scroller{background:white}.grid>*,.two>*{min-width:0}.rowtab{scrollbar-width:thin}.scroller{max-height:510px}th{position:sticky;top:0;z-index:2}th:first-child{z-index:3}#result[hidden],#original[hidden],#centro[hidden]{display:none!important}.hint{overflow-wrap:anywhere}#result{scroll-margin-top:14px}.maininputs>.field{display:block}.maininputs .segments{margin-top:5px}@media(max-width:560px){.grid.maininputs{grid-template-columns:1fr}}@media print{.scroller{max-height:none}}</style>'+
- '<div id="centro" hidden></div><div class="wrap" id="original"><div class="top row split"><div><span class="ey">CATE / 14 &nbsp; · &nbsp; Nuevo proyecto</span><h1>Planeá un frente de cosecha</h1><p>Definí el volumen y el margen. Compará la flota, el personal y la tarifa de cada labor.</p></div><div class="action">'+btn('centro','Simulaciones y datos',false,'main')+btn('abrir','Abrir diseño')+'<input id="file" type="file" hidden style="display:none" accept=".json"></div></div>'+
+ '<div id="centro" hidden></div><div class="wrap" id="original"><div class="top row split"><div><span class="ey">CATE / 14 &nbsp; · &nbsp; Nuevo proyecto</span><h1>Planeá un frente de cosecha</h1><p>Definí el volumen y el margen. Compará la flota, el personal y la tarifa de cada labor.</p></div><div class="action">'+btn('trenes','Trenes cañeros y tarifa',false,'main')+btn('centro','Simulaciones y datos',false,'main')+btn('abrir','Abrir diseño')+'<input id="file" type="file" hidden style="display:none" accept=".json"></div></div>'+
  '<div class="box form" id="form"></div><div class="row split form" style="margin-bottom:14px"><span class="help">Cargar un ejemplo en el formulario</span><div class="action">'+btn('ejemplo','Alce · $10.000/t')+btn('ej24','Guardavías · 24 h')+'</div></div><div id="alerta" role="alert"></div><div class="box result" id="result" aria-live="polite"></div></div>';
  root.addEventListener('toggle',(event:Event)=>{const d=event.target as HTMLDetailsElement;if(d.open&&/^dap\d+$/.test(d.id))verGuias();},true);
  root.addEventListener('click',click);root.addEventListener('input',ev=>{try{input(ev);}catch(err){invalidate();$('alerta').innerHTML='<div class="badbox">'+esc((err as Error).message)+'</div>';}});root.addEventListener('change',load);

@@ -347,3 +347,35 @@ test('Vías y trenes · la simulación guardada conserva viajes, galones y costo
  }
  d.close?.()
 })
+
+test('Nuevo proyecto · la optimización de trenes persiste en SQL y el presupuesto despacha los mismos viajes',async()=>{
+ const d=bd(),s=estado();
+ const simular=Function('cate13',js.slice(js.indexOf('const packs='),js.indexOf('const SEED='))+'\nreturn simulate')({...motor.flota13,...motor.fletes14});
+ for(const paquete of [0,1,2,3,4,5,6,7,8,9,10]){
+  const antes=await (await api(d)).json();
+  const plan=motor.diseno13.calcular13({meta:.08,t:400,dias:25,turno:'12x24',modo:'Mecanizado',
+   municipios:['cauca-miranda'],ingenio:'INCAUCA',paquete,trenes:{activo:1,patio:120,peaje:4000,intercambio:5000,mensualI:1200000},
+   ...(paquete?{numero:2,t:800,frentes:{F2:{modo:'Manual',trenes:{topeVia:4,patio:30}}}}:{})});
+  s.spaces[0].z=motor.puente13.aLocal13(plan,vacio());
+  assert.equal((await api(d,'A',s,antes.revision)).status,200);
+  const res=await (await api(d)).json(),z=res.estado.spaces[0].z;
+  assert.equal(res.revision,antes.revision+1);
+  assert.deepEqual(z.proyecto13.entrada.trenes,plan.entrada.trenes);
+  for(const f of plan.frentes){
+   const fila=z.Frentes.find(r=>r.id===f.id);
+   const real=simular(z,fila);
+   assert.equal(real.viajesDia,f.flota.viajes);
+   assert.equal(real.viajesPeriodo,f.flota.viajes*25);
+   assert.equal(Math.round(real.cost),Math.round(f.costo),'P'+paquete+' '+f.id);
+   assert.equal(Math.round(real.profit),Math.round(f.utilidad));
+   for(const l of f.labores)assert.equal(Math.round(l.costo),Math.round(real.table.find(x=>x.name===l.labor).cost));
+   for(const v of ['Tractomula','Vagón']){
+    const a=real.details.find(x=>x.e.clase===v),b=f.equipos.find(x=>x.tipo.startsWith(v));
+    assert.equal(a.e.unidades,b.unidades);
+    assert.ok(Math.abs(a.horasUso-b.horasMotor)<.001);
+    assert.ok(Math.abs(a.galones-b.paq.galones)<.001);
+   }
+  }
+ }
+ d.close?.();
+})

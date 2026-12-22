@@ -72,9 +72,12 @@ export function paquete13(p: any) {
     : { operador: 0, combustible: 0, taller: 0 };
   const administracion = administra ? subcontratado + acpm + taller : 0;
   const llantas = propia && unidades ? horas * valor * num(e.llantasPct ?? per.llantasPctAnual ?? 0, "llantas anuales", 0, 1) / (365 * 24) : 0;
-  const otros = seguro + llantas + administracion;
-  const fijo = (propia || canon ? maquina : 0) + seguro + nominaRetenida + tenenciaRetenida + (externo ? 0 : operador);
-  const variable = (propia || canon ? 0 : maquina) + (externo ? operador : 0)
+  // Solo importes adicionales que el usuario haya declarado fuera de la oferta.
+  const patioFijo=vagon?num(f.recargosTren?.fijo??0,'apoyo de patio'):0;
+  const patioVariable=vagon?num(f.recargosTren?.variable??0,'maniobra y peajes'):0;
+  const otros = seguro + llantas + administracion + patioFijo + patioVariable;
+  const fijo = patioFijo + (propia || canon ? maquina : 0) + seguro + nominaRetenida + tenenciaRetenida + (externo ? 0 : operador);
+  const variable = patioVariable + (propia || canon ? 0 : maquina) + (externo ? operador : 0)
     + combustible + preventivo + correctivo + llantas + administracion;
   const total = fijo + variable;
   if (!Number.isFinite(total)) errores.push("Costo fuera de rango");
@@ -88,7 +91,7 @@ export function paquete13(p: any) {
     : (eventos * intervalo * num(per.horasTecnicoPM ?? 8, "horas de PM por mil horas")
       + horasUso * num(per.horasCorrectivo ?? 10, "horas de correctivo por mil horas")) / 1000;
   return {
-    numero, nombre: nombres[numero] ?? "Revisar paquete",
+    numero, patioFijo, patioVariable, nombre: nombres[numero] ?? "Revisar paquete",
     cobertura: operadorEnCanon ? 3 : [0,1,2,2,4,5,2,3,4,2,5][numero] ?? 0,
     maquina, operador, combustible, preventivo, correctivo, otros, nominaRetenida,
     tenenciaRetenida, fijo, variable, total, galones, eventos, horasTecnico,

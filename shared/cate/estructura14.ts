@@ -143,6 +143,8 @@ export function estructura14(plan:any,f:any,extra:any={}){
           equipo.push({grupo:tecnico,rubro:z.nombre,forma:tallerIncluido?'Incluido · guía por oficio':contrato?'Taller por h de máquina · reparto estimado':externo?z.vinculo+' · '+z.fuente:'Taller fijo · '+n(100*asignado)+' %',
             cop,cantidad:z.hh,unidad:'h-persona',pm:z.hPM,corr:z.hCorr,precio:z.tarifa,guia:externo&&!contrato?undefined:z.importe});
         }
+        if(p.patioFijo)equipo.push({grupo:otros,rubro:'Apoyo fijo de maniobras',forma:'Adicional del frente',cop:p.patioFijo});
+        if(p.patioVariable)equipo.push({grupo:otros,rubro:'Maniobras y peajes',forma:'Adicional por viaje',cop:p.patioVariable});
         if(p.llantas)equipo.push({grupo:otros,rubro:'Llantas',forma:'Reserva por uso',cop:p.llantas});
         if(p.seguro)equipo.push({grupo:otros,rubro:'Seguro',forma:'Activo propio',cop:p.seguro});
         if(p.tenenciaRetenida)equipo.push({grupo:otros,rubro:'Tenencia retenida',forma:'Activo conservado',cop:p.tenenciaRetenida});
