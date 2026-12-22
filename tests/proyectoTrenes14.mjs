@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {calcular13} from '../shared/cate/diseno13.ts';
-import {balanceAvance14, baseTren14, codigoTren14, firmaTren14,simularTren14} from '../shared/cate/trenes14.ts';
+import {diagnosticoTren14,balanceAvance14, baseTren14, codigoTren14, firmaTren14,simularTren14} from '../shared/cate/trenes14.ts';
 import {tablas13} from '../shared/cate/export13.ts';
 import {aCRM13} from '../shared/cate/puente13.ts';
 import {evaluarModelo} from '../shared/cate/engine.ts';
@@ -109,6 +109,9 @@ test('Frente sigue cargando sin mulas · con el mismo tren en ambas puntas y sin
  const con=simularTren14(c,true),sin=simularTren14({...c,a:0},true);
  assert.equal(sin.avance.minSinMula,0);
  assert.equal(sin.avance.tSinMula,0);
+ const {iguales}=diagnosticoTren14(c);
+ assert.deepEqual(iguales.map(x=>[x.m,x.vagones,Math.round(x.ciclo)]),[[2,10,480],[2,15,400],[2,15,400],[2,20,320]]);
+ cerca(iguales[3].tSinMula,400/3);
  assert.equal(con.diasOK,25);
  assert.equal(con.t,10000);
  cerca(con.avance.minSinMula,160*25);cerca(con.avance.tSinMula,25*160*100/120);

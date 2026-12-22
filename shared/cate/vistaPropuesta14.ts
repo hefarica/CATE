@@ -58,7 +58,7 @@ export function propuestaTrenes14(f:any,h:any){
   '<b>'+esc(t.codigo)+'</b> &nbsp; '+esc(t.denominacion)+' · hasta '+n(t.toneladas,2)+' t por tren'+(t.nRutas>1?' en la ruta más limitada':'')+
   '<h4 style="margin:15px 0 6px">Plan de avance en el frente y en el ingenio</h4>'+
   '<div style="padding:12px;background:#e6f2e8;border-radius:6px"><b>'+b.mulas+' en ruta + '+t.campo+' en el frente + '+t.ingenio+' en el ingenio = '+trenes+' conjuntos × '+t.unidades+' vagones = '+inventario+' vagones</b><br>'+
-  trenes+' semirremolques · '+(inventario-trenes)+' coleros · '+b.mulas+' puestos de conducción por turno'+(inventario>v.unidades?' · Faltan '+(inventario-v.unidades)+' vagones':inventario<v.unidades?' · '+(v.unidades-inventario)+' en reserva':'')+'</div>'+
+  trenes+' semirremolques · '+(inventario-trenes)+' coleros · '+b.mulas+(b.mulas===1?' puesto de conducción por turno':' puestos de conducción por turno')+(inventario>v.unidades?' · Faltan '+(inventario-v.unidades)+' vagones':inventario<v.unidades?' · '+(v.unidades-inventario)+' en reserva':'')+'</div>'+
   ayuda('El frente llena los juegos disponibles mientras las mulas viajan. La mula que vuelve deja el vacío y engancha un conjunto cargado. En el ingenio hace el cambio inverso. Si el juego todavía no está listo, espera.')+
   tabla('Municipio|En ruta|Frente|Ingenio|Conjuntos|Vagones|Reserva de cargue t|Autonomía min|Sin mula min/día|Cargadas sin mula t/día',filas)+
   ayuda('La autonomía parte de juegos de avance vacíos y bahías libres. Las dos últimas columnas miden el cargue simulado sin ninguna mula presente en el alce de esa ruta. Las toneladas ya hacen parte del plan. Un cero puede indicar que siempre hubo una mula mientras se cargaba.')+

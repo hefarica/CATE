@@ -230,6 +230,7 @@ export function alternativasTren14(c:ParamTren){
   const {cap,plan,coste,alcanza}=casoTren14({...c,mulas:m,a,i});
   items.push({k,m,a,i,activa:m===c.mulas&&a===c.a&&i===c.i,alcanza,cap:cap.media,min:cap.min,dias:cap.diasOK,
    media:plan.media,diasPlan:plan.diasOK,viajesPlan:plan.n,viajes:cap.n/c.dias,ciclo:cap.ciclo,estancia:cap.estancia,espera:cap.espera,
+   enAlce:cap.estanciaA,minSinMula:plan.avance!.minSinMula/c.dias,tSinMula:plan.avance!.tSinMula/c.dias,
    tarifa:coste.tarifa,costo:coste.total,utilidad:coste.utilidad,conductores:coste.operadores,vagones:coste.semis+coste.coleros});
  };
  add(c.mulas,c.a,c.i);add(c.mulas,c.a,c.i+1);add(c.mulas+1,c.a,c.i);
@@ -295,6 +296,7 @@ export function diagnosticoTren14(c:ParamTren){
  const planes=alternativasTren14(c);
  const fila=(m:number,a:number,i:number)=>planes.items.find(x=>x.m===m&&x.a===a&&x.i===i);
  const sin=fila(c.mulas,c.a,0),con=fila(c.mulas,c.a,1),mas=fila(c.mulas+1,c.a,0);
+ const iguales=[fila(c.mulas,0,0),fila(c.mulas,c.a||1,0),fila(c.mulas,0,c.i||1),fila(c.mulas,c.a||1,c.i||1)];
  const mejor=planes.mejor??planes.media;
  const activo=planes.items[0];
  const extra=con.cap-sin.cap;
@@ -318,5 +320,5 @@ export function diagnosticoTren14(c:ParamTren){
   return {...x,cumple:listaTren14(propuesta).every(t=>normaTren14(c,t.v).ok)&&g.alcanza&&g.plan.diasOK===c.dias,tarifa:g.coste.tarifa,cap:g.cap.media};
  }).sort((x,y)=>Number(y.cumple)-Number(x.cumple)||x.tarifa-y.tarifa||y.neta-x.neta);
  const permisos=listaTren14(c).every(x=>normaTren14(c,x.v).ok);
- return {planes,mejor,activo,sin,con,mas,extra,activa,candidata,motivo,mix,validadas,permisos,ahorro,topeManiobra};
+ return {planes,iguales,mejor,activo,sin,con,mas,extra,activa,candidata,motivo,mix,validadas,permisos,ahorro,topeManiobra};
 }
