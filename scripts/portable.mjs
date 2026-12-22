@@ -40,14 +40,14 @@ function modulo(nombre) {
 }
 // Congelar las claves de la sábana. Los valores de las celdas siguen siendo
 // numéricos a precisión completa. El formato muestra pesos con dos decimales.
-editar('const widths=[];let data=',`const staff=['Sábana de personal','Resumen de personal','Vínculos de apoyo','Jornales por franja','Detalle de planta','Operadores integrales','Detalle dentro del paquete','Del salario al jornal','Criterios de nómina','Guardavías 8 y 12 h','Rubros guardavías','Jornales por demanda','Control de jornales','Precios documentados','Un puesto por turno','Calendario de turnos','Jornadas 12 h','Jornadas 8 h','Horas valorizadas','Demanda mensual','Equipos y operadores','Taller por oficio','Personal de taller','Personal del escenario'].includes(name);
+editar('const widths=[];let data=',`const staff=['Sábana de personal','Resumen de personal','Vínculos de apoyo','Jornales por franja','Detalle de planta','Operadores integrales','Detalle dentro del paquete','Del salario al jornal','Criterios de nómina','Guardavías 8 y 12 h','Rubros guardavías','Jornales del mes','Costo por franja','Decisión de apoyos','Opciones de apoyo','Rubros de apoyo','Jornales por demanda','Control de jornales','Precios documentados','Un puesto por turno','Calendario de turnos','Jornadas 12 h','Jornadas 8 h','Horas valorizadas','Demanda mensual','Equipos y operadores','Taller por oficio','Personal de taller','Personal del escenario'].includes(name);
    const widths=[];let data=`);
 editar('(j===0?1:0)',"(j===0?1:staff&&t==='n'&&(/COP|^Tarifa$|^% |medias?|Margen|promedio|^HE medias/i.test(rows[0][k])||!Number.isInteger(v))?2:0)");
 editar('<cellXfs count="2">','<cellXfs count="3">');
 editar('</cellXfs>', '<xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs>');
 editar('<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>',`<pane '+(staff?'xSplit="2" ySplit="1" topLeftCell="C2" activePane="bottomRight"':'ySplit="1" topLeftCell="A2" activePane="bottomLeft"')+' state="frozen"/>`);
 editar('</sheetData></worksheet>',`</sheetData>'+(staff&&rows.length>1?'<autoFilter ref="A1:'+letras(rows[0].length)+rows.length+'"/>':'')+'</worksheet>`);
-const modulos=['seed','ubicacion','corte14','fletes14','flota13','paquete13','calendario14','jornadas13','jornal14','guardavias14','vistaVial14','demanda14','seleccion13','diseno13','sabana14','export13','puente13','paquetes','engine','plan','proyecto','fuentepaquetes','fuenteengine','fuenteseed','archivo14','control14','integral14','ampliado14','casos14','datos14','interfaz14','excel14','panel13'];
+const modulos=['seed','ubicacion','espacio14','corte14','fletes14','flota13','paquete13','calendario14','jornadas13','jornal14','guardavias14','vistaVial14','demanda14','seleccion13','diseno13','sabana14','export13','puente13','paquetes','engine','plan','proyecto','fuentepaquetes','fuenteengine','fuenteseed','archivo14','control14','integral14','ampliado14','casos14','datos14','interfaz14','excel14','panel13'];
 const lote=modulos.map(modulo).join('\n').replace(/<\/script/gi,'<\\/script');
 
 editar('<title>CATE 12 · Control de cosecha</title>','<title>CATE 14 · Planeación y control de cosecha</title>');
@@ -123,11 +123,14 @@ editar("const old=item[col];item[col]=v;",`const old=item[col];item[col]=v;
 editar('s+=note(a.warn.length?',`if(a.servicioCorte>0)s+=note('<b>Corte tercerizado</b> · '+money(f.destajo)+'/t ponderada · '+money(a.servicioCorte)+' antes de gastos generales. El servicio está incluido una sola vez en el variable de Corte.');
  if(perfilTransporte(data(),f)?.tramos)s+=note('<b>Flete de referencia</b> · '+money(a.flete)+'/t · '+money(a.flete*a.t)+' por el período. Reabrí el diseño para ver los tramos municipales.');
  s+=note(a.warn.length?`);
+editar('spaces.map(s=>s.name),index','spaces.map(cate13.espacios.tituloEspacio14),index');
+editar("esc(space().name)+' &nbsp; / &nbsp; '","esc(cate13.espacios.tituloEspacio14(space()))+' &nbsp; / &nbsp; '");
 editar('function draw(keep=false){',`function draw(keep=false){
  $('panel13').hidden=true;
  $('zona12').hidden=$('panel').hidden=false;
  $('nuevo13').className=$('reanudar13').className='nav';
- $('reanudar13').hidden=!data().proyecto13?.entrada;`);
+ $('reanudar13').hidden=!data().proyecto13?.entrada;
+ $('ws').title=cate13.espacios.tituloEspacio14(space());`);
 editar("const html=[summary,master",`const previo13=data().proyecto13;
  const ficha13=previo13&&page===0?'<h2>Diseño guardado · V13</h2>'+kpi([['Toneladas',int(previo13.toneladas,1)+' t',int(previo13.servidas,1)+' t/d'],['Costo estimado · MM',mm(previo13.costo),'Propuesta inicial'],['Tarifa objetivo',money(previo13.tarifa)+'/t','Margen '+pct(previo13.entrada.meta)],['Resultado objetivo · MM',mm(previo13.utilidadMeta),'Sujeto a negociación']])+note('Esta propuesta se conserva al editar la maestra. La simulación calcula viajes diarios por origen y toma la tarifa de referencia del diseño. Para editar el corte o los tramos de flete, reabrí el diseño. '+button('reabrir13','Reabrir diseño')):'';
  const html=ficha13+[summary,master`);
@@ -137,7 +140,7 @@ editar('\ndraw();\n\n</script>',`
 const cate13=(()=>{
  const modulos=Object.create(null);
  ${lote}
- return Object.freeze({xlsx:modulos.excel14,fletes14:modulos.fletes14.fletes14,transporteDiario13:modulos.flota13.transporteDiario13,base:modulos.seed.modeloBase,montar13:modulos.panel13.montar13,aLocal13:modulos.puente13.aLocal13,calcular13:modulos.diseno13.calcular13,tablas13:modulos.export13.tablas13});
+ return Object.freeze({xlsx:modulos.excel14,espacios:modulos.espacio14,fletes14:modulos.fletes14.fletes14,transporteDiario13:modulos.flota13.transporteDiario13,base:modulos.seed.modeloBase,montar13:modulos.panel13.montar13,aLocal13:modulos.puente13.aLocal13,calcular13:modulos.diseno13.calcular13,tablas13:modulos.export13.tablas13});
 })();
 function ajustarJornales13(z) {
  for(const a of z.Apoyos)a.diasJornal=a.base==='Guardavías'?z.Periodo[0].dias:0;
@@ -150,13 +153,21 @@ function abrir13(reabrir=false,verCentro=false) {
  $('nuevo13').className=reabrir?'nav':'nav on';
  $('reanudar13').className=reabrir?'nav on':'nav';
  document.querySelectorAll('#nav .on').forEach(b=>b.classList.remove('on'));
+ let original=space();
  const entrada=reabrir?clone(data().proyecto13.entrada):undefined;
  cate13.montar13(target,{
   entrada,verCentro,
+  espacio(){return {...cate13.espacios.infoEspacio14(original),original};},
+  vistaNombre(nombre){
+   if(original!==space())return;
+   const select=$('ws'),opt=select.options[index],actual=cate13.espacios.tituloEspacio14(original);
+   if(opt){opt.textContent=nombre&&actual!==nombre?'Borrador · '+nombre:actual;select.title=opt.textContent;}
+  },
+  copiaAnterior(){const a=original.anterior;if(a)download(new Blob([JSON.stringify({entrada:a.entrada,...a.datos14,maestra:a.maestra})],{type:'application/json'}),'CATE-Diseno-anterior.json');},
   extra:reabrir?data().proyecto13.datos14?.extra:{},
   operacion:reabrir?{nombre:space().name,z:data(),hist:space().hist,approved:space().approved,guardados:data().proyecto13.datos14?.guardados||[]}:undefined,
   cambios(extra,guardados){
-   if(reabrir&&data().proyecto13){data().proyecto13.datos14={extra,guardados};persist();}
+   if(reabrir&&original===space()&&data().proyecto13){data().proyecto13.datos14=clone({extra,guardados});persist();}
   },
   async plantilla(m){
    const tablas=cate13.xlsx.crearPlantillaExcel(m).Sheets;
@@ -175,13 +186,22 @@ function abrir13(reabrir=false,verCentro=false) {
    const book=await crearLibro(tables);
    download(book,tables['Sábana de personal']&&tables['Resumen de personal']&&!tables.Decisión?'CATE-Personal-V14.xlsx':'CATE-Proyecto-V14.xlsx');
   },
-  guardar(plan){
+  guardar(plan,reemplazar,lugar){
+   if(original!==space()||lugar?.original!==space())throw Error('Cambió el espacio activo. Volvé a abrir el diseño.');
+   if(!reemplazar&&spaces.length>=200)throw Error('Se alcanzó el máximo de espacios. Podés actualizar el actual.');
    const next=ajustarJornales13(cate13.aLocal13(plan,fresh()));
-   next.proyecto13.datos14=plan.datos14;start(state(plan.entrada.nombre,next));
+   next.proyecto13.datos14=plan.datos14;
+   const destino=state(plan.entrada.nombre,next);
+   if(reemplazar){
+    spaces[index]=cate13.espacios.reemplazo14(original,destino);
+    switchTo(index);
+   }else start(destino);
+   original=space();reabrir=true;
    persist();draw();
-   if(!memory)say('Diseño guardado. Revisá la programación antes de aprobar el presupuesto.');
-   window.scrollTo(0,0);
-   return true;
+   zona.hidden=false;$('zona12').hidden=$('panel').hidden=true;$('reanudar13').className='nav on';
+   document.querySelectorAll('#nav .on').forEach(b=>b.classList.remove('on'));
+   if(!memory)say('Diseño actualizado. Revisá la programación antes de aprobar el presupuesto.');
+   return {operacion:{nombre:original.name,z:data(),hist:original.hist,approved:original.approved,guardados:plan.datos14.guardados}};
   }
  });
  window.scrollTo(0,0);
@@ -190,7 +210,7 @@ $('datos14').onclick=()=>abrir13(!!data().proyecto13?.entrada,true);
 $('nuevo13').onclick=()=>abrir13(false);
 $('reanudar13').onclick=()=>abrir13(true);
 draw();
-abrir13(false);
+abrir13(!!data().proyecto13?.entrada);
 
 </script>`);
 editar("JSON.parse(localStorage.getItem(KEY))","JSON.parse(localStorage.getItem(KEY)||localStorage.getItem('cate-piloto-v13.0'))");

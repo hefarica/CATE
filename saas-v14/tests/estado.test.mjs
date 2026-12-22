@@ -248,3 +248,33 @@ test('Guardavías · 8 y 12 horas vuelven de SQL con un único costo en el plan 
   }
  }finally{d.close?.()}
 });
+test('Reemplazar un solo espacio en SQL conserva ejecución, separa borrador y regenera indicadores y decisiones',async()=>{
+ const d=bd(),s=estado(),x=motor.espacio14;
+ const generar=entrada=>{
+  const p=motor.diseno13.calcular13(entrada);
+  p.entrada.nombre=x.nombreProyecto14(p.entrada);
+  return {name:p.entrada.nombre,z:motor.puente13.aLocal13(p,vacio()),approved:{},hist:[]};
+ };
+ try{
+  const anterior=generar({modo:'Mecanizado',t:400,ingenio:'INCAUCA',meta:.08,paquete:5});
+  anterior.z.Entrada=[{frente:'F1',fecha:'2026-12-11',t:25}];
+  const cambio={...anterior.z.proyecto13.entrada,modo:'Manual',ingenio:'MANUELITA',t:1000,meta:.12,municipios:['valle-palmira'],jornadaDetallada:1};
+  s.spaces.push(anterior);s.index=1;s.draft={entrada:cambio};
+  assert.equal((await api(d,'A',s,0)).status,200);
+  const leer=async()=> (await (await api(d)).json()).estado;
+  const antes=await leer();assert.equal(antes.spaces[1].z.proyecto13.entrada.t,400);
+  assert.equal(antes.draft.entrada.t,1000);
+  const guardar=structuredClone(antes);
+  guardar.spaces[1]=x.reemplazo14(antes.spaces[1],generar(cambio));guardar.draft=null;
+  assert.equal((await api(d,'A',guardar,1)).status,200);
+  assert.equal((await api(d,'A',antes,1)).status,409);
+  const nuevo=await leer(),activo=nuevo.spaces[1],p=activo.z.proyecto13;
+  assert.equal(nuevo.spaces.length,2);assert.equal(nuevo.index,1);assert.equal(nuevo.draft,null);
+  assert.deepEqual(nuevo.spaces[0],antes.spaces[0]);assert.deepEqual(activo.z.Entrada,anterior.z.Entrada);
+  assert.equal(activo.name,'F1 · Palmira · Manuelita · Manual 1.000 t/día · 12 %');
+  assert.equal(activo.name,p.entrada.nombre);assert.equal(p.toneladas,25000);assert.equal(p.ingenio.id,'MANUELITA');
+  assert.equal(activo.z.Frentes[0].meta,1000);assert.equal(activo.anterior.entrada.t,400);
+  const rec=motor.diseno13.calcular13(p.entrada);
+  assert.equal(p.costo,rec.costo);assert.equal(motor.sabana14.recomendacionesApoyo14(rec,rec.frentes[0]).filas.filter(r=>r.mejor).length,4);
+ }finally{d.close?.()}
+});

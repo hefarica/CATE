@@ -1,7 +1,7 @@
 import { CARGOS_BASE } from './seed';
 import { baseApoyo14, clavesApoyo14, guia14 } from './jornal14';
 import { resumenFranja14, tituloCargo14, demandaPuesto14, especialistas14, especialidades14 } from './demanda14';
-import { compararGuardavias14 } from './guardavias14';
+import { compararApoyo14, cargosComparables14, proyeccionMensual14 } from './guardavias14';
 import { ops13 } from './diseno13';
 
 // La dotación es una proyección de cobertura. Al no existir aún un rol nominal se
@@ -85,6 +85,60 @@ export function configuracion14(e:any,id:string){
  for(const k of ['C1','C3','C16','C10'])d.preciosJornal[k]={...e.preciosJornal?.[k],...v.preciosJornal?.[k]};
  return d;
 }
+// Un cambio de contratación se evalúa con el mismo volumen y precio de venta.
+// Una nueva cotización del piso cambiaría el denominador y ocultaría el ahorro.
+export function recomendacionesApoyo14(plan:any,f:any){
+ const e={...configuracion14(plan.entrada,f.id),turno:f.turno};
+ const ingreso=e.tarifas==='Rentable'?f.ingresoMeta:f.ingreso;
+ const proyectar=(delta:number)=>({
+   delta,utilidad:ingreso-f.costo+delta,margen:ingreso>0?(ingreso-f.costo+delta)/ingreso:null,
+   pp:ingreso>0?100*delta/ingreso:null,costoFrente:f.costo-delta,
+   piso:f.toneladas>0?(f.costo-delta)/f.toneladas/(1-e.meta):null});
+ const alternativa=(g:any)=>(g.externo?'Contratista':'Propio')+' · '+g.hTurno+' h';
+ const filas=(Object.keys(cargosComparables14) as Array<keyof typeof cargosComparables14>).map(id=>{
+  const titulo=cargosComparables14[id],p=f.personal.find((x:any)=>x.cargoId===id);
+  if(!p?.puestos)return {id,titulo,puestos:0,actual:'',actualTotal:0,opciones:[],mejor:null,economica:null,comparacion:null,
+    estado:id==='C16'&&f.modo==='Mecanizado'?'No aplica en mecanizado':id==='C16'?'Sin recogedores asignados':'Sin puestos asignados',...proyectar(0)};
+  const comparacion=compararApoyo14(e,id,p.puestos);
+  const opciones=comparacion.alternativas.map(a=>{
+   const g=a.g,activo=p.hTurno===g.hTurno&&p.externo===g.externo;
+   const precio=g.externo?(g.jornalCotizado?g.fuenteServicio||'Oferta registrada':'Estimación · validar precio'):'Nómina con relevos';
+   const motivo=g.externo&&!g.jornalApto?'Revisar precio por franja':g.hTurno===12?'Validar relevos de 12 h':
+      !g.externo&&!g.aprobable?'Revisar cobertura de planta':'';
+   return {...a,activo,precio,motivo,nombre:alternativa(g),...proyectar((p.costo-a.costo)*(1+plan.per.ggPct)),directo:a.costo};
+  });
+  // Los empates conservan el presupuesto. Una oferta insuficiente no es un ahorro.
+  const orden=opciones.filter(a=>!a.g.externo||a.g.jornalApto).sort((a,b)=>Math.abs(a.total-b.total)>.005?a.total-b.total:Number(b.activo)-Number(a.activo));
+  // Cambiar un vínculo conserva el esquema del frente. Una alternativa con otra
+  // duración exige volver a dimensionar el turno del resto del frente.
+  const mejor=orden.find(a=>a.g.hTurno===p.hTurno&&(!a.motivo||a.g.hTurno===12))||null,economica=orden[0]||null;
+  const estado=!mejor?'Revisar cobertura':(mejor.activo?'Mantener':'Evaluar cambio')+
+    (mejor.g.externo&&!mejor.g.jornalCotizado?' · confirmar tarifa':'')+(mejor.g.hTurno===12?' · validar relevos':'');
+  return {id,titulo,puestos:p.puestos,actual:alternativa(p),comparacion,opciones,mejor,economica,estado,
+   actualTotal:p.costo*(1+plan.per.ggPct),...proyectar(mejor?.delta||0)};
+ });
+ return {filas,ingreso,actual:proyectar(0),conjunto:proyectar(filas.reduce((s,x)=>s+x.delta,0)),meta:e.meta,
+  precio:e.tarifas==='Rentable'?'piso cotizado del plan':e.tarifas==='Ingresar'?'tarifa ingresada':'referencia del ingenio'};
+}
+// El presupuesto muestra las modalidades elegidas. Las otras tres posibilidades
+// de cada apoyo se exportan aparte y nunca se acumulan con el costo ejecutable.
+export function jornalesPlan14(plan:any,f:any,sim=recomendacionesApoyo14(plan,f)){
+ const e=configuracion14(plan.entrada,f.id);
+ const filas=[];
+ for(const p of f.personal){
+  if(!p.jornales)continue;
+  const r=sim.filas.find(x=>x.id===p.cargoId);
+  if(r){
+   const actual=r.opciones.find(z=>z.activo)?.mes;
+   if(!actual||Math.abs(actual.total-p.costo)>Math.max(.005,p.costo*1e-12))throw Error('Revisá el vínculo de '+p.nombre+'.');
+   filas.push({...actual,nombre:r.titulo,apoyo:true});
+  }else if(!p.externo){
+   const m=proyeccionMensual14(p,guia14(e,p.cargoId),plan.per);
+   filas.push({...m,apoyo:false});
+  }
+ }
+ return filas;
+}
 export function sabana14(plan:any,extra:any={},escenario='Plan actual'){
  const b:Record<string,(string|number)[][]>={};
  const hoja=(nombre:string,c:string)=>{
@@ -121,6 +175,11 @@ export function sabana14(plan:any,extra:any={},escenario='Plan actual'){
  const pagos=hoja('Precios documentados','Frente|Cargo|Franja|Concepto o documento|Cantidad pagada|Valor pagado COP|COP por jornal|Escenario');
  const conciliacion=hoja('Control de jornales','Frente|Servicio|Puestos por turno|Turnos por día|Jornales día|Días activos|Jornales totales|Cobertura por día h|Costo periodo COP|Costo en sábana COP|Control COP|Días inactivos|Importe inactivo COP|Escenario');
  const vias=hoja('Guardavías 8 y 12 h','Frente|Vínculo|Turno h|Puestos|Personas en planta|Turnos por día|Turnos cubiertos|Horas de cobertura|Básico mensual COP|Costo directo COP|Generales COP|Total COP|COP por hora|COP por día activo|COP por puesto|COP por turno|Uso|Escenario');
+ const periodo=hoja('Jornales del mes','Frente|Cargo|Vínculo|Uso|Mes|Días activos|Días base nómina|Puestos|Horas por turno|Plantilla|Base mensual COP|Jornales día o mañana|Promedio día o mañana COP|Jornales tarde|Promedio tarde COP|Jornales noche|Promedio noche COP|Jornales del mes|Promedio ponderado COP|Costo por puesto COP|Costo por día activo COP|Devengo planta del mes COP|Costo directo COP|Costo con GG COP|Fuente|Escenario');
+ const franjaMes=hoja('Costo por franja','Frente|Cargo|Vínculo|Uso|Mes|Franja|Calendario|Jornales|Horas cubiertas|Horas festivas|Devengo propio por turno COP|Fijo propio por turno COP|Variable propio por turno COP|Costo unitario COP|Subtotal COP|Promedio franja COP|Fechas de inicio|Fuente|Escenario');
+ const sugerencias=hoja('Decisión de apoyos','Frente|Cargo|Puestos por turno|Actual|Actual con GG COP|Recomendación|Alternativa con GG COP|Variación utilidad COP|Ingreso fijo COP|Utilidad actual COP|Utilidad proyectada COP|Margen actual %|Margen proyectado %|Variación pp|Piso nuevo COP/t|Estado|Escenario');
+ const opcionesApoyo=hoja('Opciones de apoyo','Frente|Cargo|Vínculo y jornada|Puestos|Horas cubiertas|Jornales|Personas propias|Básico COP|Directo COP|GG COP|Total con GG COP|COP por hora|COP por día|COP por turno|COP por puesto|Variación utilidad COP|Utilidad proyectada COP|Margen proyectado %|Variación pp|Precio|Validación|Escenario');
+ const rubrosApoyo=hoja('Rubros de apoyo','Frente|Cargo|Concepto|Propio 8 h COP|Contratista 8 h COP|Propio 12 h COP|Contratista 12 h COP|Escenario');
  const costosVia=hoja('Rubros guardavías','Frente|Concepto|Propio 8 h COP|Contratista 8 h COP|Propio 12 h COP|Contratista 12 h COP|Escenario');
  const reglas=hoja('Criterios de nómina','Escenario|Parámetro|Valor|Unidad y alcance');
  const nota=(k:string,v:any,txt:string)=>reglas(escenario,k,v,txt);
@@ -169,7 +228,38 @@ export function sabana14(plan:any,extra:any={},escenario='Plan actual'){
  for(const f of plan.frentes){
   const a=personal14(f,extra),e=configuracion14(plan.entrada,f.id);
   // Las alternativas se comparan para la cantidad de puestos del frente elegido.
-  const cmp=compararGuardavias14({...e,guardas:f.guardia.puestos,turno:f.turno});
+  const sim=recomendacionesApoyo14(plan,f);
+  const agregarMes=(m:ReturnType<typeof proyeccionMensual14>,estado:string)=>{
+   const buscar=(k:string)=>m.franjas.find(z=>z.id.startsWith(k));
+   const dia=buscar('D'),tarde=buscar('T'),noche=buscar('N');
+   periodo(f.id,m.nombre,m.tipo,estado,m.mes,m.dias,m.pagados,m.puestos,m.horas,m.plantilla,m.salario,
+    dia?.cantidad,dia?.medio,tarde?.cantidad,tarde?.medio,noche?.cantidad,noche?.medio,
+    m.jornales,m.medio,m.porPuesto,m.dia,m.devengado,m.total,m.conGG,m.fuente,escenario);
+   for(const v of m.franjas)for(const x of v.bloques)
+    franjaMes(f.id,m.nombre,m.tipo,estado,m.mes,v.nombre,x.clase,x.cant,x.cant*m.horas,x.horasFestivas,x.devengado,
+     x.fijo,x.recargos,x.unitario,x.importe,v.medio,x.fechas.join(' · ')||'Promedio',x.origen,escenario);
+  };
+  const demandados=jornalesPlan14(plan,f,sim);
+  for(const r of sim.filas){
+   const actual=demandados.find(m=>m.cargoId===r.id);
+   if(actual)agregarMes(actual,'Presupuestado');
+   else periodo(f.id,r.titulo,r.estado,'Sin demanda',e.mesJornal||'Promedio',e.dias,e.pagados,0,f.guardia.hTurno,0,null,0,null,0,null,0,null,0,null,0,0,null,0,0,r.estado,escenario);
+  }
+  for(const m of demandados.filter(x=>!x.apoyo))agregarMes(m,'Presupuestado');
+  for(const r of sim.filas)for(const z of r.opciones)if(!z.activo)
+    agregarMes({...z.mes,nombre:r.titulo},z===r.mejor?'Sugerido · no sumar':'Comparación · no sumar');
+  const pc=(x:number|null)=>x==null?null:x*100;
+  for(const r of sim.filas){
+   sugerencias(f.id,r.titulo,r.puestos,r.actual,r.actualTotal,r.mejor?.nombre,r.mejor?.total,r.delta,sim.ingreso,sim.actual.utilidad,r.utilidad,
+    pc(sim.actual.margen),pc(r.margen),r.pp,r.piso,r.estado,escenario);
+   for(const z of r.opciones)opcionesApoyo(f.id,r.titulo,z.nombre,r.puestos,z.g.horasCubiertas,z.g.jornales,z.g.externo?null:z.g.plantilla,
+     z.g.externo?z.g.baseServicio:z.g.salario,z.directo,z.gg,z.total,z.hora,z.porDia,z.jornal,z.porPuesto,z.delta,z.utilidad,pc(z.margen),z.pp,z.precio,
+     [z.activo?'Presupuestado':'',z===r.mejor?'Sugerido':'',z===r.economica?'Menor costo entre jornadas':'',z.motivo].filter(Boolean).join(' · '),escenario);
+   if(r.comparacion)for(const k of Object.keys(r.opciones[0].desglose))rubrosApoyo(f.id,r.titulo,k,...r.opciones.map(z=>z.desglose[k]),escenario);
+  }
+  const tot=sim.conjunto;
+  sugerencias(f.id,'Conjunto del frente',null,null,null,null,null,tot.delta,sim.ingreso,sim.actual.utilidad,tot.utilidad,pc(sim.actual.margen),pc(tot.margen),tot.pp,tot.piso,'Venta fija · '+sim.precio,escenario);
+  const cmp=sim.filas[0].comparacion!;
   for(const alt of cmp.alternativas){
    const g=alt.g,activo=f.guardia.hTurno===g.hTurno&&f.guardia.externo===g.externo;
    vias(f.id,g.externo?'Contratista':'Propio',g.hTurno,cmp.puestos,g.externo?null:g.plantilla,g.turnos,g.jornales,cmp.horas,

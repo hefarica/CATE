@@ -1,7 +1,9 @@
 import { periodoCivil14, calendario14 } from './calendario14';
 import { resumenFranja14, especialistas14, puestos14, demandaPuesto14, tituloCargo14, especialidades14 } from './demanda14';
 import { baseApoyo14, clavesApoyo14, elegirVinculo14, vinculoApoyo14, franjas14, guia14, optimizarBase14 } from './jornal14';
-import { personal14, sabana14, configuracion14 } from './sabana14';
+import { alias14, nombreProyecto14 } from './espacio14';
+import { cargosComparables14 } from './guardavias14';
+import { personal14, sabana14, configuracion14, recomendacionesApoyo14, jornalesPlan14 } from './sabana14';
 import { montar14 } from './interfaz14';
 import { calcular13, escenarios13, normalizar13, ficha13, clases13, ops13 } from './diseno13';
 import { MUNICIPIOS, INGENIOS_UBICACIONES, distanciaKm } from './ubicacion';
@@ -13,6 +15,8 @@ import { tablas13 } from './export13';
 export const estilo13=`
 :host{display:block;color:#17392d;font:14px/1.5 "IBM Plex Sans",Segoe UI,system-ui,sans-serif;--ink:#123d2d;--edge:#d6ded2;--soft:#edf3ea;--paper:#fffef9;--gold:#e9a23e;--sub:#637269}
 *{box-sizing:border-box}h1,h2,h3,p{margin:0}h1,h2,h3{font-family:"Bricolage Grotesque",Segoe UI,system-ui,sans-serif;letter-spacing:-.035em;line-height:1.14}h1{font-size:clamp(27px,3vw,39px);font-weight:735}h2{font-size:22px}h3{font-size:17px}.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.split{justify-content:space-between}.top{margin-bottom:17px}.top p,.minor{font-size:13px;color:var(--sub);margin-top:6px}.ey{font:600 10px/1.6 ui-monospace,monospace;letter-spacing:1.7px;text-transform:uppercase;color:#94601f;display:block;margin-bottom:7px}.ico{display:inline-flex;align-items:center;justify-content:center;color:#fff;background:#386749;border-radius:50%;width:25px;height:25px;font-size:12px;margin-right:8px;font-weight:500;vertical-align:middle}
+.confirmar14{color:#17392d;width:min(560px,93vw);padding:clamp(16px,3vw,26px);border:1px solid #b8c9be;border-radius:16px;background:var(--paper);box-shadow:0 20px 90px #092c1c45}.confirmar14::backdrop{background:#08281ebe}.confirmar14 p{margin:12px 0;font-size:13px;color:#45584c}.confirmar14 .viejo,.confirmar14 .nuevo{margin:8px 0;padding:11px 15px;border-radius:7px;background:#f5efe3;overflow-wrap:anywhere}.confirmar14 small{display:block;margin-bottom:3px}.confirmar14 .nuevo{background:#e5f1e4;border-left:3px solid #26734f}.confirmar14 .nuevo p{margin:4px 0 0}.confirmar14 button{font-size:14px;padding:11px;flex:auto}.confirmar14 button.main{width:100%}.confirmar14 .action{margin-top:20px}#rotulo{overflow-wrap:anywhere;font-weight:600;font-size:14px;color:#24533c;margin:5px 0 15px}
+.mes14{padding-bottom:12px;border-bottom:1px solid #d4dfd2;margin-bottom:16px}.mes14 details{margin-top:10px}.mes14 strong{color:#155438;padding:6px 9px;border-radius:6px;background:#e4efdf}.compare14 .mes14 td:nth-child(5){font-weight:700;color:#163e29}.compare14 .mes14 td:nth-child(7){font-weight:400}.compare14{background:#fcfdf9;border:1px solid #cfddce;border-radius:10px;padding:15px;margin:13px 0 20px}.compare14 details>div{padding:0 5px 15px}.compare14 details>summary{padding:10px}.compare14 td:nth-child(7){font-weight:700}.compare14 th{min-width:70px}#selectorApoyo{scroll-margin-top:18px}.mes14>.scroller td:not(:first-child){white-space:normal;min-width:87px;font-variant-numeric:tabular-nums}.mes14>.scroller td:nth-child(n+3){white-space:nowrap}.mes14>.scroller td:nth-child(3){min-width:52px}.mes14>.scroller td,.mes14>.scroller th{padding:9px 7px}
 .wrap{max-width:1530px;margin:0 auto 28px}.box{background:var(--paper);border:1px solid var(--edge);border-radius:12px;margin-bottom:14px;overflow:hidden}section,.pad{padding:18px 21px}section+section{border-top:1px solid var(--edge)}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(167px,100%),1fr));gap:13px;align-items:end}.maininputs{grid-template-columns:1.55fr .95fr 1.04fr 1fr;align-items:end}label,.field{font-size:12px;font-weight:650;display:grid;gap:5px;color:#345342}.help{font-size:12px;color:#5d6d63}.units{font-size:11px;font-weight:500;margin-left:6px;color:#708275}
 button,select,input{font:inherit;color:inherit;min-width:0;outline-offset:3px}button,select{cursor:pointer}select,input{padding:10px;border:1px solid #cdd9ca;background:white;border-radius:7px;min-height:41px;width:100%;font-size:14px;font-weight:550}input[type=number]{font-variant-numeric:tabular-nums}input:focus,select:focus,button:focus-visible{outline:2px solid #c67a1c}button{background:transparent;border:1px solid #bfcebf;padding:9px 14px;line-height:1.32;font-size:13px;font-weight:600;border-radius:7px}button:hover{background:#e8f0e6}button.main,button.sel{background:#19583e;color:white;border-color:#19583e}button.main{padding:12px 20px;font-size:14px}button:disabled{opacity:.53;cursor:wait}.segments{display:flex;gap:3px;background:#edf1e8;border-radius:8px;padding:3px}.segments button{flex:1;border-color:transparent;font-size:13px;padding:8px}.segments button.sel{background:#fff;color:#184d31;box-shadow:0 1px 5px #28342420;border-color:#bdcdb7}.search{max-width:228px;min-height:34px;padding:7px 10px;font-size:12px}.chips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}.chips button{border-radius:22px;padding:6px 12px;font-weight:500;font-size:12px}.chips button.sel{background:#205e42}.mu{max-height:237px;overflow:auto;padding:2px}.mu p{margin-top:8px}.modes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 6px}.modes button{text-align:left;padding:12px}.modes button.sel{background:#eff6ec;color:#123e29;border-color:#2b724c;box-shadow:inset 3px 0 #25734c}.modes small{display:block;font-weight:400;font-size:12px;line-height:1.48;margin-top:5px;color:#536359}details{border-top:1px solid var(--edge)}details>summary{cursor:pointer;color:#274837;font-weight:650;padding:13px 20px;font-size:14px}details>summary:hover{background:var(--soft)}details[open]>summary{background:var(--soft)}details>div{padding:16px 21px}.space{margin-top:14px}.bar{padding:15px 20px;background:#f3f6ee;border-top:1px solid var(--edge)}.hint{color:#573c13;background:#fff3d7;border:1px solid #ecd5a1;border-radius:7px;padding:11px 14px;font-size:13px;line-height:1.55}.bad{color:#9c3325!important}.ok{color:#176643!important}.badbox{background:#fff1ea;color:#983923;padding:12px 16px;border-left:3px solid #c15131;border-radius:5px}.dark{background:#123d2d;color:white;padding:20px 22px}.dark .ey{color:#ffd599}.dark .minor{color:#d5e8d9}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:22px}.metric{border-left:1px solid #ffffff40;padding:0 14px}.metric:first-child{border:0;padding-left:0}.metric span{display:block;font-size:12px;color:#d9e9db}.metric b{display:block;color:#fff;font-size:clamp(18px,2.1vw,28px);letter-spacing:-.045em;white-space:nowrap}.metric b.mark{color:#ffd08b}.metric small{color:#d9e9db;font-size:11px}.badge{display:inline-flex;align-items:center;background:#e8f3e7;color:#235237;padding:5px 10px;border-radius:24px;font-size:12px;font-weight:650}.dark .badge{color:#fcdb96;background:#ffffff16;border:1px solid #ffffff38}
 .scroller{overflow:auto;overscroll-behavior-inline:contain;margin-top:12px;border:1px solid var(--edge);border-radius:8px;scrollbar-width:thin}table{border-collapse:separate;border-spacing:0;width:100%;font-size:12.5px;white-space:nowrap;font-variant-numeric:tabular-nums}th,td{padding:10px 11px;text-align:right;border-bottom:1px solid #e1e8df}th{font-size:11.5px;font-weight:650;white-space:normal;line-height:1.35;min-width:82px;background:#ebf2e9;color:#466453}tr:last-child td{border-bottom:0}tr:nth-child(2n) td{background:#fbfbf7}tr:hover td{background:#eff5ec}th:first-child,td:first-child{position:sticky;left:0;z-index:1;text-align:left;border-right:1px solid #dae4d7;font-weight:600}td:first-child{background:var(--paper)}tr.sum td,tr.hit td{background:#e3f0e4!important;color:#15442c;font-weight:700}.num{font-variant-numeric:tabular-nums}.rowtab{display:flex;gap:7px;padding:10px 18px;overflow:auto;border-bottom:1px solid var(--edge)}.rowtab button{flex-shrink:0;border:0}.rowtab button:not(.sel){color:var(--sub)}.plano{padding:20px 21px}.subt{margin:22px 0 8px}.rule{background:#f6f5ed;border-radius:7px;padding:10px 14px;margin-top:12px;border-left:3px solid #d4963f;font-size:13px}.bars{display:grid;gap:12px;margin:16px 0}.line{display:grid;grid-template-columns:92px minmax(100px,1fr) 100px;align-items:center;gap:10px;font-size:12px}.line b{text-align:right;font-variant-numeric:tabular-nums}.trk{background:#ecf0e6;border-radius:6px;height:14px;display:flex;overflow:hidden}.trk i{display:block;height:100%;background:#216344}.trk i:nth-child(2){background:#91b67a}.trk i:nth-child(3){background:#e8b569}.legend{display:flex;flex-wrap:wrap;gap:18px;color:var(--sub);font-size:12px}.legend i{display:inline-block;border-radius:2px;width:9px;height:9px;margin-right:4px}ul{padding-left:20px;margin:8px 0}li{margin:5px 0}#alerta:empty{display:none}#alerta{margin-bottom:12px}.action{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.action button{font-size:12px}.two{display:grid;grid-template-columns:1fr 1fr;gap:20px}.tag{padding:2px 5px;color:#5c624f;background:#f2f0e7;font-size:11px;border-radius:5px}.off{opacity:.58}.result{scroll-margin-top:20px}.hero{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}.link{font-size:12px;padding:5px 9px}.condition{display:grid;grid-template-columns:1fr 1.5fr 1.2fr auto;gap:8px;align-items:end;margin:10px 0}
@@ -39,7 +43,7 @@ export function montar13(host:HTMLElement, api:any={}){
  const n=(x:any,k=0)=>Number.isFinite(x)?Number(x).toLocaleString('es-CO',{minimumFractionDigits:k,maximumFractionDigits:k}):'—';
  const cop=(x:any,k=0)=>Number.isFinite(x)?'$'+n(x,k):'—';
  const mm=(x:number)=>Number.isFinite(x)?cop(x/1e6,2):'—';
- const pct=(x:number)=>Number.isFinite(x)?n(x*100,2)+' %':'—';
+ const pct=(x:number|null)=>x!=null&&Number.isFinite(x)?n(x*100,2)+' %':'—';
  const ht=(x:string)=>x==='12x24'?'12/24':x.replace('x',' × ');
  const btn=(key:string,t:string,s=false,cl='')=>'<button type="button" data-do="'+esc(key)+'" class="'+(s?'sel ':'')+cl+'"'+(s?' aria-pressed="true"':'')+'>'+t+'</button>';
  const grid=(s:string)=>'<div class="grid">'+s+'</div>';
@@ -415,6 +419,7 @@ export function montar13(host:HTMLElement, api:any={}){
    }).join('');
  }
  let frenteVial='F1';
+ let cargoVial:keyof typeof cargosComparables14='C1';
  function actualizarVial(abrir=false){
   const destino=$('vialComparar');if(!destino)return;
   const prev=Array.from(destino.querySelectorAll<HTMLDetailsElement>('details[open]')).map(x=>x.dataset.via);
@@ -426,7 +431,19 @@ export function montar13(host:HTMLElement, api:any={}){
    opciones.innerHTML=multiple?'<label>Frente que querés comparar<select id="vialFrente">'+lista.map(id=>'<option'+(id===frenteVial?' selected':'')+'>'+id+'</option>').join('')+'</select></label>':'';
   }
   try{
-   destino.innerHTML=vistaVial14(configuracion14(e,frenteVial),abrir);
+   const conf=configuracion14(e,frenteVial);
+   $('selectorApoyo').innerHTML=Object.entries(cargosComparables14).map(([id,nombre])=>btn('compararCargo:'+id,nombre,id===cargoVial)).join('');
+   const sel=$('vialFrente') as HTMLSelectElement;if(sel)sel.value=frenteVial;
+   let puestos=cargoVial==='C1'?conf.guardas||conf.minimo:cargoVial==='C3'?conf.ayudantes:conf.despachadores;
+   let info='';
+   if(cargoVial==='C16'){
+    const porMaquina=conf.recogedores<0?conf.minimoRecogedores:conf.recogedores;
+    const unidades=conf.modo==='Manual'&&porMaquina?
+      calcular13({...e,paquete:e.paquete||5}).frentes.find((f:any)=>f.id===frenteVial)?.equipos.find((a:any)=>a.tipo==='Alzadora')?.unidades||0:0;
+    puestos=porMaquina*unidades;
+    info=conf.modo==='Manual'?(porMaquina?n(unidades)+' alzadoras × '+n(porMaquina)+' recogedores por turno.':'Se configuraron cero recogedores.')+' El alzador permanece como operador por separado.':'El frente mecanizado no requiere recogedores de alce manual.';
+   }
+   destino.innerHTML=(info?ayuda(info):'')+(puestos?vistaVial14(conf,abrir,cargoVial,puestos):nota('Sin puestos de '+cargosComparables14[cargoVial].toLowerCase()+' para comparar en '+frenteVial+'.'));
    for(const d of destino.querySelectorAll<HTMLDetailsElement>('details'))if(prev.includes(d.dataset.via))d.open=true;
   }catch(err:any){destino.innerHTML='<div class="badbox">'+esc(err.message)+'</div>';}
  }
@@ -548,9 +565,10 @@ export function montar13(host:HTMLElement, api:any={}){
    }).join('');
  }
  function form(){
+  identificar();
   const keep=Array.from(root.querySelectorAll('details[open]')).map(x=>x.id);
   const departamentos=[...new Set(MUNICIPIOS.map(x=>x.departamento))];
-  $('form').innerHTML='<section><h3><span class="ico">1</span>Operación de cosecha</h3><div class="grid maininputs space">'+
+  $('form').innerHTML='<section><h3><span class="ico">1</span>Operación de cosecha</h3><div id="rotulo">'+esc(e.nombre)+'</div><div class="grid maininputs space">'+
     '<div class="field">Modalidad<div class="segments">'+['Manual','Mecanizado'].map(x=>btn('modo:'+x,x,e.modo===x)).join('')+'</div></div>'+
     inp('t','Toneladas por día')+sel('ingenio','Ingenio de destino',INGENIOS_UBICACIONES.map(x=>[x.id,x.nombre]))+inp('meta','Margen mínimo · %',8,100)+'</div>'+inicioApoyo()+'</section>'+
     '<section><div class="row split"><h3><span class="ico">2</span>Municipios de operación</h3><input id="search" type="search" class="search" aria-label="Buscar municipio" placeholder="Buscar municipio…"></div><div class="mu">'+
@@ -562,13 +580,13 @@ export function montar13(host:HTMLElement, api:any={}){
     '<div id="cm-ui">'+opcionesCorte()+'</div>'+opcionesFlete()+
     '<div class="rule" id="cover"></div></section>'+
     col('Detalles avanzados · Período, rutas y frentes',
-    grid(inp('nombre','Nombre del proyecto','Proyecto de cosecha',1,true)+fields([['numero','Frentes'],['dias','Días con caña'],['pagados','Días pagados'],['diasSemana','Días activos · semana pico'],['horas','Horas disponibles de flota'],['tHa','Toneladas por ha'],['vagones','Vagones por tractomula'],['cortePersona','t/día por cortero']]))+
+    grid(inp('aliasProyecto','Alias opcional del proyecto','Ej. Zafra norte',1,true)+fields([['numero','Frentes'],['dias','Días con caña'],['pagados','Días pagados'],['diasSemana','Días activos · semana pico'],['horas','Horas disponibles de flota'],['tHa','Toneladas por ha'],['vagones','Vagones por tractomula'],['cortePersona','t/día por cortero']]))+
     titulo('Configuración por frente')+ayuda('Se reparten las toneladas entre los frentes según su peso. Las condiciones locales prevalecen sobre las generales.')+'<div id="frentes">'+frentes()+'</div>','r')+
     col('Turnos, guardavías y personal de apoyo',
      '<div class="row split" id="resumenApoyo"></div>'+
-     '<div class="row saltar-apoyo">'+Object.keys(clavesApoyo14).map(id=>btn('cargoApoyo:'+id,nombresApoyo[id])).join('')+'</div>'+
+     '<div class="row saltar-apoyo">'+Object.keys(clavesApoyo14).map(id=>btn('cargoApoyo:'+id,'Editar '+nombresApoyo[id].toLowerCase())).join('')+'</div>'+
      grid(campoTurno()+inp('minimo','Mínimo de puestos viales')+inp('guardas','Puestos fijados · 0 auto')+inp('semana','Horas por semana')+inp('reserva','Reserva de personal %',5,100))+
-     '<div id="vialOpciones"></div><div id="vialComparar"></div>'+
+     '<h3 class="subt">Cuatro cargos de apoyo · propio o contratista · 8 y 12 horas</h3><div id="vialOpciones"></div><div id="selectorApoyo" class="row space"></div><div id="vialComparar"></div>'+
      nota('Los puestos viales se cubren de 06:00 a 06:00 cada día con caña. En 12/24 hay tres grupos y dos turnos activos. La jornada y los descansos se revisan antes de programar.')+
      grid(sel('minimoRecogedores','Mínimo de recogedores por alzadora',[[2,'2 recogedores'],[3,'3 recogedores'],[1,'1 recogedor'],[0,'Evaluar sin recogedores']])+inp('fijas.Cortador manual','Corteros por día','Automático')+fields([['supervisores','Supervisores'],['monitores','Monitores']]))+
      ayuda('Cada alzadora lleva un alzador por turno. Solo el corte manual activa recogedores. En comparación automática se elige un tercero si su oferta cubre todas las franjas y es más económica que la planta.')+
@@ -585,7 +603,7 @@ export function montar13(host:HTMLElement, api:any={}){
     col('Salarios, productividad y capital',
       grid(([['factorUso','Uso %'],['disponibilidadMecanica','Disponibilidad %'],['eficienciaOperacional','Eficiencia %'],['ggPct','Gastos generales %'],['velKmh','Velocidad km/h'],['tViaje','t por viaje'],['tCargaDescarga','Carga y espera h'],['horasMesCanon','Horas de posesión'],['camionetaTallerMes','Movilidad del taller'],['smmlv','Salario mínimo'],['auxilioTransporte','Auxilio mensual'],['horasOrdinariasMes','Horas ordinarias/mes']] as string[][]).map(([k,l])=>inp('ajustes.'+k,l,(PERIODO_BASE as any)[k],l.includes('%')?100:1)).join('')+inp('capital','Caja inicial COP')+inp('plazo','Días para cobrar'))+
       titulo('Salario base por cargo · COP al mes')+ayuda('Los básicos de guardavías, ayudantes, despachadores y recogedores se configuran en Turnos, guardavías y personal de apoyo.')+salar()+titulo('Aportes, recargos y prestaciones · %')+grid([['saludPct','Salud'],['pensionPct','Pensión'],['arlPct','ARL'],['cajaPct','Caja'],['icbfPct','ICBF'],['senaPct','SENA'],['cesantiasPct','Cesantías'],['interesesCesantiasPct','Intereses'],['primaPct','Prima'],['vacacionesPct','Vacaciones'],['recargoNocturno','Noche'],['horaExtraDiurna','Extra día'],['horaExtraNocturna','Extra noche'],['dominicalFestivo','Descanso obligatorio']].map(([k,l])=>inp('ajustes.'+k,l,(PERIODO_BASE as any)[k],100)).join('')),'s')+
-    '<div class="bar row split">'+btn('calcular','Generar proyecto completo &nbsp; →',false,'main')+'<span class="help" id="dirty">El proyecto se guarda solo cuando lo confirmás.</span></div>';
+    '<div class="bar row split"><div class="action">'+btn('previa','Simular sin guardar')+btn('calcular','Generar proyecto completo &nbsp; →',false,'main')+'</div><span class="help" id="dirty">El proyecto se guarda solo cuando lo confirmás.</span></div>';
   for(const id of keep){if($(id))($(id) as HTMLDetailsElement).open=true;} cobertura();vistaCorte();vistaFlete();verGuias();
  }
  function cobertura(){
@@ -701,29 +719,136 @@ export function montar13(host:HTMLElement, api:any={}){
    return '<h2>Validación de la simulación</h2>'+tabla('Control|Modelo|Reconstruido|Estado',lista.map(([k,a,b])=>[k,n(a,2),n(b,2),check(a,b)]))+
     titulo('Condiciones antes de contratar')+'<ul>'+q.alertas.map((x:string)=>'<li>'+esc(x)+'</li>').join('')+'</ul>'+ayuda('Se priorizan capacidad, cobertura y jornada. Entre candidatos admisibles se minimiza el costo del frente y se calcula el piso de venta. La aprobación comercial exige confirmar el alcance de las tarifas, incluso el de los servicios a todo costo.');
  }
+ function presupuestoJornales(f:any,m:ReturnType<typeof recomendacionesApoyo14>){
+  const datos=jornalesPlan14(q,f,m);
+  const filas=datos.map(p=>{
+   const corte=(k:string)=>{
+    const x=p.franjas.find(z=>z.id.startsWith(k));
+    return x?n(x.cantidad)+' × '+cop(x.medio,2):'—';
+   };
+   return [p.nombre,p.tipo+' · '+p.horas+' h',n(p.jornales),cop(p.medio,2),cop(p.total),corte('D'),corte('T'),corte('N'),cop(p.porPuesto),p.plantilla?n(p.plantilla):'Por demanda',cop(p.salario),p.fuente];
+  });
+  const total=datos.reduce((a,p)=>a+p.total,0),jornales=datos.reduce((a,p)=>a+p.jornales,0);
+  const marco=q.per.calCATE?(q.per.calCATE.mes+(q.per.calCATE.auto?' · primeras fechas del mes':' · días activos seleccionados')):('Promedio · '+pct(q.per.pctDominicalFestivo)+' de descanso y festivo');
+  const head='Cargo|Vínculo y turno|Jornales|Ponderado COP|Costo mensual COP|Día o mañana|Tarde|Noche|Por puesto COP|Plantilla|Básico COP|Fuente';
+  const apoyo=m.filas.map(r=>{
+   const pos=datos.findIndex(p=>p.cargoId===r.id);
+   return pos>=0?filas[pos].slice(0,8):[r.titulo,r.estado,'0','—',cop(0),'—','—','—'];
+  }),otros=filas.filter((r,i)=>!datos[i].apoyo);
+  const cubiertos=datos.reduce((a,p)=>a+(p.apoyo?p.jornales:0),0);
+  const franjaTotal=(letra:string)=>{
+   const xs=datos.filter(p=>p.apoyo).flatMap(p=>p.franjas.filter(z=>z.id.startsWith(letra)));
+   const cantidad=xs.reduce((a,z)=>a+z.cantidad,0);
+   return cantidad?n(cantidad)+' × '+cop(xs.reduce((a,z)=>a+z.total,0)/cantidad,2):'—';
+  };
+  const subtotal=datos.reduce((a,p)=>a+(p.apoyo?p.total:0),0);
+  return '<div class="mes14"><div class="row split"><div><span class="ey">'+esc(marco)+'</span><h3>Jornales del mes · '+esc(f.id)+'</h3></div><strong>'+mm(subtotal)+' MM COP en apoyos</strong></div>'+
+   ayuda(n(e.dias)+' días activos · '+n(e.pagados)+' días de nómina. Se muestran los cuatro cargos y la cantidad de puestos que exige cada uno. Cada franja muestra cantidad × precio promedio. El ponderado es el costo directo del cargo dividido entre sus jornales cubiertos.')+
+   tabla(head.split('|').slice(0,8).join('|'),[...apoyo,['Total apoyos',n(m.filas.reduce((s,r)=>s+r.puestos,0))+' puestos por turno',n(cubiertos),cop(cubiertos?subtotal/cubiertos:null,2),cop(subtotal),franjaTotal('D'),franjaTotal('T'),franjaTotal('N')]],(_,i)=>i===apoyo.length)+
+   ayuda('En 12 h se cubren 06–18 y 18–06. En 8 h, 06–14, 14–22 y 22–06. Planta incluye relevos y días pagados sin caña. El equivalente por turno distribuye la nómina y sus cargas. El contratista factura solo la cobertura activa.')+
+   '<details><summary>Otros cargos propios y detalle del calendario</summary><div>'+
+   ayuda('Total de planta y jornales del frente · '+n(jornales)+' coberturas por '+cop(total)+' directos. Los servicios por tonelada, hora o incluidos en paquetes se consultan por separado en la sábana de personal.')+
+   tabla('Cargo|Plazas propias|Básico COP|Devengado de planta COP|Costo por puesto COP|Origen',datos.map(p=>[p.nombre,p.plantilla?n(p.plantilla):'Por demanda',cop(p.salario),cop(p.devengado),cop(p.porPuesto),p.fuente]))+
+   (otros.length?tabla(head,otros):'')+
+   tabla('Cargo|Franja|Hábiles|Festivos completos|Mixtos|Horas festivas|Cantidad|Promedio COP|Costo COP',datos.flatMap(p=>p.franjas.map(z=>[p.nombre,z.nombre,n(z.habiles,2),n(z.festivos,2),n(z.mixtos,2),n(z.hFestivas,2),n(z.cantidad),cop(z.medio,2),cop(z.total,2)])))+
+   ayuda('Las franjas que cambian de condición a medianoche cuentan una sola vez. El mes sin calendario usa cantidades equivalentes según el porcentaje configurado. Los gastos generales se agregan en la decisión por cargo.')+
+   '</div></details></div>';
+ }
+ function decisionApoyos(f:any){
+  const m=recomendacionesApoyo14(q,f),s=m.conjunto;
+  const signo=(x:number)=>Math.abs(x)<.005?'':x>0?'+':'';
+  const plata=(x:number)=>signo(x)+mm(x);
+  const puntos=(p:number|null)=>p===null?'—':signo(p)+n(p,2)+' pp';
+  const lineas=m.filas.map(r=>r.mejor?
+   [r.titulo,r.puestos,r.actual,mm(r.actualTotal),r.mejor.nombre,mm(r.mejor.total),plata(r.delta),puntos(r.pp),pct(r.margen),r.estado]
+   :[r.titulo,r.puestos,r.actual||'—',r.puestos?mm(r.actualTotal):'—','—','—','—','—','—',r.estado]);
+  const base=m.filas.reduce((s,r)=>s+r.actualTotal,0);
+  lineas.push(['Total apoyos','','Presupuesto',mm(base),'Con sugerencias',mm(base-s.delta),plata(s.delta),puntos(s.pp),pct(s.margen),s.margen==null?'Sin ingreso':s.margen+1e-9>=m.meta?'Cubre meta':'Bajo meta']);
+  return '<section class="compare14">'+presupuestoJornales(f,m)+'<div class="row split"><div><span class="ey">Personal de apoyo · '+esc(f.id)+'</span><h3>Qué conviene contratar por cargo</h3></div>'+
+    '<b class="'+(s.delta>=0?'ok':'bad')+'">'+plata(s.delta)+' MM de utilidad · '+puntos(s.pp)+'</b></div>'+
+    ayuda('A igual volumen y precio de venta ('+m.precio+'), el margen del frente pasa de '+pct(m.actual.margen)+' a '+pct(s.margen)+'. Utilidad de '+mm(m.actual.utilidad)+' a '+mm(s.utilidad)+' MM COP. Meta '+pct(m.meta)+'.')+
+    tabla('Cargo|Puestos por turno|Actual|Actual MM|Sugerencia|Sugerido MM|Δ utilidad MM|Δ margen|Margen del frente|Acción',lineas,(_,i)=>i===lineas.length-1)+
+    ayuda('La sugerencia conserva el turno de '+n(f.guardia.hTurno)+' horas y compara ambos vínculos. '+(f.guardia.hTurno===12?'Validá los relevos antes de programar. ':'')+'Cada fila cambia solo ese cargo. El total reúne los cambios con gastos generales incluidos una vez. El ahorro exige poder liberar el costo anterior. Las sugerencias dejan intacto el presupuesto.')+
+    '<div class="row space">'+m.filas.filter(x=>x.puestos).map(x=>btn('detalleCargo:'+x.id,'Comparar '+x.titulo.toLowerCase(),false,'link')).join('')+'</div>'+
+    '<details class="space"><summary>Las cuatro opciones de cada cargo y su impacto</summary><div>'+
+     tabla('Cargo|Menor costo entre jornadas|Costo MM|Δ utilidad MM|Δ margen|Verificación',m.filas.flatMap(r=>r.economica?[[r.titulo,r.economica.nombre,mm(r.economica.total),plata(r.economica.delta),puntos(r.economica.pp),[r.economica.g.hTurno!==f.guardia.hTurno?'Cambio de turno':'Turno actual',r.economica.motivo,r.economica.precio].filter(Boolean).join(' · ')]]:[]))+
+     ayuda('Se conserva la cobertura de 24 h. El menor costo entre jornadas sirve para evaluar un cambio de turno del apoyo. Antes de aplicarlo al frente, simulá de nuevo el resto de la operación. Un valor estimado requiere confirmar la oferta.')+
+     tabla('Cargo|Opción|Jornales|Horas|Costo con GG MM|Δ utilidad MM|Utilidad frente MM|Margen|Δ margen|Piso nuevo COP/t|Precio|Condición',m.filas.flatMap(r=>r.opciones.map(z=>[r.titulo,z.nombre,n(z.g.jornales),n(z.g.horasCubiertas),mm(z.total),plata(z.delta),mm(z.utilidad),pct(z.margen),puntos(z.pp),cop(z.piso),z.precio,z.motivo||(z===r.mejor?'Sugerida':'Alternativa')])),r=>r[11]==='Sugerida')+
+     ayuda('El piso nuevo es la tarifa total del frente para recuperar la meta si se vuelve a cotizar. Los recogedores apoyan a la alzadora y se calculan por máquina. El alzador que la opera sigue asignado.')+'</div></details></section>';
+ }
  function render(){
   if(!q)return;
   const f=q.frentes[ix];
   const screens=[decision,contrato,equipos,turnosUI,costos,escala,checks,listaPersonal];
-  $('result').innerHTML='<div class="dark"><div class="row split"><div><span class="ey">'+esc(q.ingenio.nombre)+' · '+n(q.toneladas,1)+' t del período</span><h2>'+esc(e.nombre)+'</h2></div><span class="badge">'+esc(q.estado)+'</span></div>'+
+  $('result').innerHTML='<div class="dark"><div class="row split"><div><span class="ey">'+esc(q.ingenio.nombre)+' · '+n(q.toneladas,1)+' t del período</span><h2>'+esc(nombreProyecto14(q.entrada))+'</h2></div><span class="badge">'+esc(q.estado)+'</span></div>'+
    '<div class="metrics">'+M('Volumen realizable',n(q.servidas,1)+' t/d',n(e.dias)+' días de operación')+M('Costo del período',mm(q.costo)+' MM',cop(q.toneladas?q.costo/q.toneladas:null,2)+' por tonelada')+M('Piso de venta por t',cop(q.tarifa,2),pct(e.meta)+' de margen objetivo',true)+M('Utilidad · '+(e.tarifas==='Rentable'?'piso':'referencia'),mm(q.utilidadSeleccionada)+' MM',pct(q.margenSeleccionado)+' sobre ventas')+
    '</div><p class="minor">Con la referencia del ingenio · ingreso '+mm(q.ingreso)+' MM · utilidad '+mm(q.utilidad)+' MM · margen '+pct(q.margen)+' · '+n(q.evaluados)+' evaluaciones.</p></div>'+
-   '<div class="bar row split"><div class="row">'+q.frentes.map((a:any,j:number)=>btn('front:'+j,a.id+' · '+n(a.t,1)+' t/d',ix===j)).join('')+'</div><div class="action">'+btn('centro','Simulaciones y datos',false,'main')+btn('xlsx','Excel del plan')+btn('json','Guardar diseño')+(api.guardar?btn('guardar','Crear proyecto',false,'main'):'')+'</div></div>'+
+   '<div class="bar row split"><div class="row">'+q.frentes.map((a:any,j:number)=>btn('front:'+j,a.id+' · '+n(a.t,1)+' t/d',ix===j)).join('')+'</div><div class="action">'+btn('centro','Simulaciones y datos',false,'main')+btn('xlsx','Excel del plan')+btn('json','Guardar diseño')+(api.espacio?.().original?.anterior?.entrada?btn('anterior','Descargar diseño anterior'):'')+(api.guardar?btn('guardar',api.espacio?.()?.existe?'Actualizar espacio':'Crear proyecto',false,'main'):'')+'</div></div>'+
    '<div class="rowtab">'+tabs.map((t,i)=>btn('tab:'+i,t,tab===i)).join('')+'</div>'+
    '<div class="plano"><p class="ey">'+esc(f.id)+' · '+esc(f.modo)+' · '+ht(f.turno)+' · '+n(f.km,1)+' km · '+n(f.plazasTotales)+' plazas y coberturas'+(f.porDemanda?.puestosDia?' · '+n(f.porDemanda.puestosDia)+' por jornal al día':'')+(f.corteManual?' · '+n(f.flota.corteros)+' de corte por t':'')+'</p>'+
    (!q.aptoOperativo?'<div class="hint" style="margin-bottom:14px"><b>'+(q.presupuestoPosible?'Presupuesto calculado. Revisá la programación.':'Revisá las condiciones de la simulación.')+'</b> '+esc(f.alertas.filter((x:string)=>/jornada|guardavías|incumple|requiere |sin capacidad|recogedores/.test(x)).join(' ')||'Revisá los controles de capacidad y jornada antes de programar.')+'</div>':'')+
+   ((tab===0||tab===3||tab===7)?decisionApoyos(f):'')+
    ((tab===0||tab===3||tab===1&&(!lab||lab==='Alce'))?roles(f):'')+screens[tab](f)+
    (tab===0||tab===3||tab===4||tab===1&&lab==='Corte'?resumenCorte(f):'')+
    (tab===0||tab===2||tab===4||tab===1&&lab==='Transporte'?titulo('Flete de referencia por municipio')+resumenFlete(f.flete,f.rutas):'')+
    '<div class="row split space"><span class="help">Valores simulados · '+n(e.pagados)+' días pagados · '+n(e.dias)+' días con caña</span>'+btn('tab:6','Ver controles y supuestos',false,'link')+'</div></div>';
  }
+ function identificar(){
+  e.aliasProyecto=alias14(e);
+  e.nombre=nombreProyecto14(e);
+  const rotulo=$('rotulo');if(rotulo)rotulo.textContent=e.nombre;
+  api.vistaNombre?.(e.nombre);
+ }
+ async function generar(confirmarExistente:boolean){
+  if(e.t==null)throw Error('Ingresá las toneladas del proyecto.');
+  identificar();
+  if(!confirmarExistente||!api.guardar){calcular(true);return;}
+  const lugar=api.espacio?.();
+  // Validar el candidato completo antes de presentar una decisión de reemplazo.
+  const plan=calcular13(e);
+  let decision='nuevo';
+  if(lugar?.existe){
+   const anterior=lugar.original?.z?.proyecto13;
+   const foto=(p:any)=>p?.entrada?'<p>'+n(p.entrada.dias)+' días · '+n(p.toneladas,1)+' t realizables · '+mm(p.costo)+' MM COP de costo<br>'+
+    'Turnos '+esc([...new Set((p.frentes||[]).map((f:any)=>ht(String(f.turno))))].join(' / '))+' · '+n(p.plazasTotales)+' plazas y coberturas</p>':'';
+   const dlg=document.createElement('dialog');
+   dlg.className='confirmar14';dlg.setAttribute('aria-labelledby','pregunta14');
+   dlg.innerHTML='<span class="ey">Confirmá el destino del proyecto</span><h2 id="pregunta14">¿Sobrescribir el espacio actual?</h2>'+
+    '<p>Este espacio de trabajo será sobrescrito con la configuración que estás preparando.</p>'+
+    '<div class="viejo"><small>Espacio guardado</small><strong>'+esc(lugar.nombre)+'</strong>'+foto(anterior)+'</div>'+
+    '<div class="nuevo"><small>Nueva configuración</small><strong>'+esc(plan.entrada.nombre)+'</strong>'+
+    foto(plan)+'</div>'+
+    '<p>Se regenerarán frentes, rutas, tarifas, equipos, personal y presupuesto. Se conservan el historial y los '+n(lugar.registros)+' registros de ejecución. Las aprobaciones anteriores quedan en el historial. Revisá las asignaciones antes de aprobar de nuevo.</p>'+
+    '<div class="action"><button type="button" autofocus value="cancelar">Cancelar</button><button type="button" value="nuevo">Crear en otro espacio</button>'+
+    '<button type="button" class="main" value="reemplazar">Sobrescribir y generar proyecto completo</button></div>';
+   root.append(dlg);
+   decision=await new Promise<string>(resolve=>{
+    dlg.addEventListener('close',()=>{dlg.remove();resolve(dlg.returnValue);},{once:true});
+    dlg.querySelectorAll('button').forEach(b=>b.onclick=()=>dlg.close(b.value));
+    dlg.showModal();
+   });
+   if(decision!=='reemplazar'&&decision!=='nuevo'){
+    api.vistaNombre?.(null);
+    $('dirty').textContent='Cancelado. El espacio guardado se conserva y podés seguir editando el borrador.';
+    return;
+   }
+  }
+  plan.escenarios=escenarios13(plan.entrada);
+  const resultado=await api.guardar({...plan,datos14:structuredClone({extra,guardados})},decision==='reemplazar',lugar);
+  if(resultado===false)return;
+  if(resultado?.operacion)api.operacion=resultado.operacion;
+  calcular(true,plan);
+  $('dirty').textContent=decision==='reemplazar'?'Espacio actualizado. Revisá el estado del guardado en el menú.':'Proyecto creado. Revisá el estado del guardado en el menú.';
+ }
  function invalidate(){
+   identificar();
    q=null;$('result').innerHTML='';$('result').hidden=true;$('alerta').innerHTML='';$('dirty').textContent='Hay cambios. Generá el plan para actualizar el resultado.';cobertura();
  }
- function calcular(scroll:boolean){
-  const plan=calcular13(e);
-  plan.escenarios=escenarios13(plan.entrada);
-  q=plan;e=plan.entrada;ix=tab=0;lab='';tipo='Todos';buscar='';pagina=0;$('alerta').innerHTML='';$('result').hidden=false;
+ function calcular(scroll:boolean,listo?:any){
+  identificar();
+  const plan=listo||calcular13(e);
+  if(!listo)plan.escenarios=escenarios13(plan.entrada);
+  q=plan;e=plan.entrada;identificar();ix=tab=0;lab='';tipo='Todos';buscar='';pagina=0;$('alerta').innerHTML='';$('result').hidden=false;
   $('dirty').textContent='Plan calculado · revisá las condiciones antes de contratar.';render();
   if(scroll)$('result').scrollIntoView({block:'start',behavior:'instant' as ScrollBehavior});
  }
@@ -751,7 +876,7 @@ export function montar13(host:HTMLElement, api:any={}){
    if(key==='mesJornal'&&event.type!=='change')return;
    const isText=target.type==='text'||key.includes('basePorApoyo.')||['modo','turno','ingenio','pago','fleteCalculo','fleteTabla','vinculoRec','vinculoAyu','vinculoDes','tarifaOperador','tarifaTaller','turnoTaller','mesJornal','estCargo','baseJornal','frente','cargo','franja'].includes(key.split('.').pop()!);
    const v=target.value===''?null:isText?target.value:Number(target.value)/Number(target.dataset.factor||1);
-   poner(key,v);
+   if(key==='aliasProyecto')e.aliasProyecto=String(v??'');else poner(key,v);
    if(Object.values(clavesApoyo14).includes(key.split('.').pop()!)||key.endsWith('baseJornal')||key.includes('basePorApoyo.')){
     const partes=key.split('.');
     if(partes.at(-1)==='pago'||key.endsWith('baseJornal'))(partes[0]==='frentes'?e.frentes[partes[1]]:e).porFranjaApoyo=1;
@@ -791,7 +916,17 @@ export function montar13(host:HTMLElement, api:any={}){
   const [a,v]=(b.dataset.do||'').split(':');
   try{
    // El formulario se puede consultar aun cuando editar un dato haya invalidado q.
+   if((a==='compararCargo'||a==='detalleCargo')&&Object.hasOwn(cargosComparables14,v)){
+    cargoVial=v as keyof typeof cargosComparables14;
+    if(a==='detalleCargo'&&q)frenteVial=q.frentes[ix].id;
+    ($('dt') as HTMLDetailsElement).open=true;
+    actualizarVial(true);
+    $('selectorApoyo').querySelector<HTMLButtonElement>('button.sel')?.focus({preventScroll:true});
+    $('selectorApoyo').scrollIntoView({block:'start'});
+    return;
+   }
    if(a==='configNomina'){
+    if(q)frenteVial=q.frentes[ix].id;
     const seccion=$('dt') as HTMLDetailsElement;
     seccion.open=true;
     actualizarVial(true);
@@ -800,6 +935,7 @@ export function montar13(host:HTMLElement, api:any={}){
     return;
    }
    if(a==='cargoApoyo'&&Object.hasOwn(clavesApoyo14,v)){
+    cargoVial=v as keyof typeof cargosComparables14;actualizarVial();
     const area=$('persona-'+v);
     area.focus({preventScroll:true});
     area.scrollIntoView({block:'start',behavior:'instant' as ScrollBehavior});
@@ -852,7 +988,10 @@ export function montar13(host:HTMLElement, api:any={}){
     }
     form();invalidate();return;
    }
-   if(a==='calcular'){if(e.t==null)throw Error('Ingresá las toneladas del proyecto.');calcular(true);return;}
+   if(a==='calcular'||a==='guardar'||a==='previa'){
+    busy=true;b.disabled=true;
+    await generar(a!=='previa');return;
+   }
    if(!q)return;
    if(a==='plazas'){centro('Personal y equipos');return;}
    if(a==='pag'){pagina+=+v;$('listaPlazas').innerHTML=grilla(q.frentes[ix]);return;}
@@ -863,6 +1002,7 @@ export function montar13(host:HTMLElement, api:any={}){
    if(['tab','lab','front'].includes(a)){
     render();if(a==='lab')$('result').scrollIntoView({block:'start'});return;
    }
+   if(a==='anterior'){api.copiaAnterior?.();return;}
    if(a==='json'){
     const u=URL.createObjectURL(new Blob([JSON.stringify({entrada:e,extra,guardados},null,2)],{type:'application/json'}));
     const link=document.createElement('a');link.href=u;link.download='CATE-Diseno-V14.json';link.click();setTimeout(()=>URL.revokeObjectURL(u),1000);return;
@@ -870,7 +1010,7 @@ export function montar13(host:HTMLElement, api:any={}){
    busy=true;b.disabled=true;
    if(a==='personas')await api.excel(sabana14(q,extra));
    if(a==='xlsx')await api.excel(tablas13(q,extra));
-   if(a==='guardar')await api.guardar({...q,datos14:{extra,guardados}});
+
   }catch(err){error(err);}finally{b.disabled=false;busy=false;}
  }
  async function load(event:Event){

@@ -1,4 +1,4 @@
-import { compararGuardavias14 } from './guardavias14';
+import { compararApoyo14 } from './guardavias14';
 
 // La vista también se utiliza en el comparativo autónomo sin datos del proyecto.
 export const estiloVial14=`
@@ -28,17 +28,21 @@ export const estiloVial14=`
 @media print{.via-cate details>div.via-tabla{overflow:visible}.via-cate .via-tabla table{min-width:0;font-size:9px}.via-cate .via-tabla td,.via-cate .via-tabla th{padding:4px}.via-cate tr,.via-cate .via-fila{break-inside:avoid}}
 `;
 
-export function vistaVial14(e:any,abrir=false){
- const v=compararGuardavias14(e),z=v.alternativas;
+export function vistaVial14(e:any,abrir=false,id:'C1'|'C3'|'C16'|'C10'='C1',puestos=e.guardas||e.minimo){
+ const v=compararApoyo14(e,id,puestos),z=v.alternativas;
  const [pl8,ct8,pl12,ct12]=z;
  const num=(a:number,f=0)=>a.toLocaleString('es-CO',{minimumFractionDigits:f,maximumFractionDigits:f});
  const cop=(a:number,f=0)=>'$'+num(a,f),pct=(a:number)=>num(a*100,2)+' %';
  const html=(t:string)=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
  const maxi=Math.max(...z.map(x=>x.costo),1);
- const comparar=ct8.costo<=pl8.costo?'Contratista':'Propio';
- const precio=!ct8.g.jornalApto?'Revisá la oferta de 8 h antes de compararla con la nómina.':
-  Math.abs(v.ahorro)<.005?'A 8 h ambas alternativas cuestan lo mismo.':
-  '<b>'+comparar+' · 8 h</b> cuesta <b>'+cop(Math.abs(v.ahorro))+' menos</b> que '+(v.ahorro>0?'la planta':'el contratista')+' en el período.';
+ const lectura=(pl:typeof pl8,ct:typeof ct8)=>{
+  const h=ct.g.hTurno,ahorro=pl.costo-ct.costo;
+  const precio=!ct.g.jornalApto?'Revisá el precio ofrecido antes de contratar.':
+   Math.abs(ahorro)<.005?'Ambas alternativas cuestan lo mismo.':
+    '<b>'+(ahorro>0?'Contratista':'Propio')+'</b> cuesta <b>'+cop(Math.abs(ahorro))+' menos</b> en el período.';
+  return '<p><b>'+h+' h</b> · '+precio+' Equilibrio por jornal <b>'+cop(pl.costo/ct.g.jornales,2)+'</b>.'+(h===12?' Validá los relevos.':'')+'</p>';
+ };
+ const largo=['12x24','2x12'].includes(e.turno),precio=largo?lectura(pl12,ct12)+lectura(pl8,ct8):lectura(pl8,ct8)+lectura(pl12,ct12);
  const nomina=z.map(a=>a.g.externo?'Contratista':'Propio');
  const cols=['Concepto',...z.map((r,i)=>nomina[i]+' '+r.g.hTurno+' h')];
  const tabla=(enc:string[],filas:string[][])=>'<div class="via-tabla"><table><thead><tr>'+enc.map(t=>'<th>'+html(t)+'</th>').join('')+'</tr></thead><tbody>'+filas.map(r=>'<tr class="'+(r[0]==='Costo directo'?'via-total':r[0].startsWith('Total ')?'via-suma':'')+'">'+r.map(t=>'<td>'+html(t)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
@@ -53,20 +57,36 @@ export function vistaVial14(e:any,abrir=false){
   linea('Total con generales',r=>r.total,2),linea('Directo por día activo',r=>r.porDia,2),
   linea('Directo por puesto · período',r=>r.porPuesto,2),linea('Directo por hora cubierta',r=>r.hora,2),
   linea('Directo por turno cubierto',r=>r.jornal,2)]);
+ const tipoElegido=({C1:e.pago,C3:e.vinculoAyu,C10:e.vinculoDes,C16:e.vinculoRec})[id];
+ const marca=tipoElegido==='Propio'?0:tipoElegido==='Tercero'?1:-1;
+ const elegido=marca===-1||!e.turno||e.turno==='Auto'?null:z[(largo?2:0)+marca].mes;
+ const mensual=tabla(['Vínculo','Jornales','Ponderado COP','Total directo COP','Día o mañana','Tarde','Noche'],z.map((x,i)=>{
+   const tarifa=(k:string)=>{
+    const a=x.mes.franjas.find(f=>f.id.startsWith(k));return a?num(a.cantidad)+' × '+cop(a.medio,2):'—';
+   };
+   return [nomina[i]+' · '+x.g.hTurno+' h',num(x.g.jornales),cop(x.mes.medio,2),cop(x.mes.total),tarifa('D'),tarifa('T'),tarifa('N')];
+ }));
+ const calendario=tabla(['Opción','Franja','Hábiles','Festivos','Mixtos','Promedio COP','Total COP'],
+   z.flatMap((x,i)=>x.mes.franjas.map(a=>[nomina[i]+' '+x.g.hTurno+' h',a.nombre,num(a.habiles,2),num(a.festivos,2),num(a.mixtos,2),cop(a.medio,2),cop(a.total,2)])));
  const franjas=tabla(['Franja','Turnos','Hábil','Festivo completo','Promedio','Período','Fuente'],
   v.franjas.map(f=>[f.turno,num(f.cantidad),cop(f.ord),cop(f.fest),cop(f.valor,2),cop(f.costo,2),f.origen]));
  const equipos=(q:typeof pl8)=>num(q.g.base)+' de base + '+num(q.g.reserva)+' de reserva + '+num(q.g.relevos)+' de relevo';
 
- return '<div class="via-cate"><div class="via-top"><h3>Guardavías · propio o contratista</h3><span>'+num(v.puestos)+' puestos × 24 h × '+num(v.dias)+' días = '+num(v.horas)+' h</span></div>'+
+ return '<div class="via-cate"><div class="via-top"><h3>'+v.cargo+' · propio o contratista</h3><span>'+num(v.puestos)+' puestos × 24 h × '+num(v.dias)+' días = '+num(v.horas)+' h</span></div>'+
   '<p>Básico mensual de planta <b>'+cop(v.basePlanta)+'</b> · Base del servicio <b>'+cop(v.baseServicio)+'</b> · Utilidad sobre costo '+(v.detallado?pct(v.utilidad):'del esquema anterior')+'.</p>'+
+  '<h4>Jornales del mes · '+(v.per.calCATE?html(v.per.calCATE.mes):'promedio de descanso y festivos '+pct(v.per.pctDominicalFestivo))+'</h4>'+
+  '<p>Cantidad × valor promedio de cada franja. En planta se distribuyen el básico, las cargas y los relevos de '+num(v.pagados)+' días pagados y se asignan las extras y los recargos según el horario. El proveedor cobra los '+num(v.dias)+' días activos.</p>'+
+  (elegido?'<p class="via-lectura"><b>'+elegido.tipo+' · '+elegido.horas+' h · '+num(elegido.jornales)+' jornales</b> · '+cop(elegido.medio,2)+' en promedio · <b>'+cop(elegido.total)+' al mes</b></p>':'')+
+  mensual+'<details data-via="mes"><summary>Jornales hábiles, festivos y mixtos por modalidad</summary>'+
+  '<p>12 h · 06–18 y 18–06. 8 h · 06–14, 14–22 y 22–06. Un turno que cambia de condición a medianoche se cuenta una vez. El ponderado equivale a la suma de los costos de las franjas dividida por los turnos cubiertos.</p>'+calendario+'</details>'+
   '<div class="via-filas">'+z.map((r,i)=>'<div class="via-fila '+(r.g.hTurno===12?'largo':r.g.externo?'externo':'')+'"><b>'+nomina[i]+' · '+r.g.hTurno+' h</b><small>'+(r.g.externo?num(r.g.jornales)+' jornales':num(r.g.plantilla)+' personas')+'</small><i style="width:'+(100*r.costo/maxi).toFixed(3)+'%"></i><strong>'+cop(r.costo)+'</strong></div>').join('')+'</div>'+
-  '<div class="via-lectura">'+precio+' El punto de igualdad con la planta de 8 h es <b>'+cop(v.umbral,2)+'</b> por jornal promedio de 8 h.</div>'+
+  '<div class="via-lectura">'+precio+'</div>'+
   '<p>Costos directos en COP. '+(ct8.g.jornalCotizado&&ct12.g.jornalCotizado?'Precios de servicio registrados.':'Los precios faltantes se estiman desde el básico. Validá la oferta del proveedor.')+' El umbral supone que se puede evitar el costo completo de planta.</p>'+
   '<p class="via-nota">La tarifa de 12 h contempla '+b12+' horas extra por franja. Exigí un esquema de relevos para la cobertura. '+(b8?'En 8 h se considera una hora extra por turno.':'El turno de 8 h se calcula sin extras.')+'</p>'+
   '<details data-via="componentes"'+(abrir?' open':'')+'><summary>Desglose de costos y relevos</summary>'+
   '<p>Planta de '+v.pagados+' días pagados · Semana pico de '+v.pico+' días. En 8 h se presupuestan '+equipos(pl8)+'. En 12 h, '+equipos(pl12)+'.</p>'+
   '<p>El servicio externo se descompone para explicar su precio. Si se cotizó, el ajuste reemplaza la estimación y solo se suma el precio final.</p>'+detalle+
   '<p>La hora extra incluye la hora base. El recargo de descanso se detalla aparte. El servicio se redondea al peso superior por franja antes de ponderar. Los gastos generales se muestran una sola vez.</p></details>'+
-  '<details data-via="precios"><summary>Tarifa y cantidad por franja</summary>'+
+  '<details data-via="precios"><summary>Contratista · tarifa y cantidad por franja</summary>'+
   '<p>'+(v.per.calCATE?'Calendario de '+html(e.mesJornal)+' con los días elegidos.':'Promedio de descanso obligatorio o festivo de '+pct(v.per.pctDominicalFestivo)+'.')+' En cada franja se cubren '+v.puestos+' puestos durante '+v.dias+' días.</p>'+franjas+'</details></div>';
 }

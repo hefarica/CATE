@@ -6,9 +6,13 @@ El módulo web de CATE corre con Vinext y un Worker con almacenamiento SQL D1. E
 
 1. Abrí el sitio con la cuenta autorizada. La primera apertura muestra un diseño de referencia. Elegí modalidad, meta, toneladas, ingenio y rutas.
 2. Revisá los supuestos antes de contratar. Generá el proyecto y abrí Simulaciones y datos. Guardá versiones, revisá plazas y unidades y exportá las tablas a Excel.
-3. Usá Crear proyecto para pasar a ejecución. Si ya existe, elegí el espacio en el menú lateral. Para migrar un espacio de la edición anterior, usá su respaldo JSON en Maestra Excel. La muestra del formulario no representa registros de producción.
+3. Usá **Simular sin guardar** para revisar la propuesta sin cambiar el espacio. El borrador se conserva aparte. Al elegir **Generar proyecto completo** o **Actualizar espacio**, compará el nombre guardado con el que surge de los municipios, el ingenio, la modalidad, las toneladas y el margen vigentes. Si hay un proyecto, podés cancelar, crearlo en otro espacio o confirmar el reemplazo. Para migrar un espacio de la edición anterior, usá su respaldo JSON en Maestra Excel. La muestra del formulario no representa registros de producción.
 4. En Operación y taller cargá la entrada real y sustituí el precio de referencia por la tarifa acordada. La fecha contable cambia a las 06:00 de Colombia. Registrá jornadas e insumos. En Facturas y caja vinculá pagos y recaudos por documento. Control presupuestal compara con el diseño guardado.
 5. Esperá el rótulo Guardado y el número de revisión. Si aparece una edición concurrente, descargá una copia, recargá la vigente y revisá las diferencias. La importación de la copia agrega espacios. La aplicación no combina ediciones en conflicto.
+
+### Qué se conserva al sobrescribir
+
+El reemplazo confirmado mantiene el índice del espacio, los registros de ejecución y el historial. Las aprobaciones previas se archivan. Si se elimina un frente con registros asociados, creá otro espacio o conservá el identificador. Para recuperar el diseño inmediatamente anterior, usá **Descargar diseño anterior**, importalo en el generador y revisá el resultado antes de guardar. La copia se renueva con cada reemplazo. Un cambio concurrente en otra pestaña se controla por revisión de la cuenta.
 
 ## Reproducción
 
@@ -96,6 +100,15 @@ En Turnos, guardavías y personal de apoyo, un jornal externo cubre un puesto du
 5. En **Equipos** se configura la tarifa del operador y el taller por máquina. Un operador contratado por hora se valora por uso con las franjas ponderadas o con su tarifa contractual. Si el paquete incluye el operador, su salario es informativo. La retención de planta propia es un rubro independiente.
 6. Cada oficio del taller tiene horas por preventivo vencido y horas por 1.000 h para correctivos. El conteo de preventivos usa horómetro inicial y final por unidad. La referencia 2 mecánicos, 1 soldador y 1 eléctrico se puede sustituir con horas de cada rutina. En modo por demanda se refuerza el oficio cuya capacidad queda corta. El externo se paga solo por el trabajo requerido o por el contrato por hora máquina. En paquetes integrales queda como referencia sin cobro adicional.
 7. **Generar proyecto completo → Turnos y jornales** muestra la cobertura y el costo incremental. En **Sábana de personal → Excel de personal** revisá **Un puesto por turno** para comparar alternativas, **Demanda mensual** para el vínculo seleccionado, **Personal de taller** para el costo fijo y **Control de jornales** para el cierre. Los archivos de Excel son cortes de la simulación. Para cambiar supuestos usá el diseño en CATE.
+
+### Comparativo de apoyos y costo mensual
+
+En **Turnos y detalle por cargo**, seleccioná el frente y el cargo. Cada alternativa cubre el mismo número de puestos. Los recogedores se multiplican por las alzadoras del frente manual y se calculan aparte del operador. Si falta una oferta, el simulador identifica los precios estimados.
+
+- **Jornales del mes** muestra la cantidad de turnos y el costo medio de día, tarde y noche según el esquema. Para 12/24 se cuentan dos coberturas diarias. El tercer grupo rota. En planta se reparten el básico con reservas, relevos, auxiliares y cargas entre los turnos efectivamente cubiertos. Los recargos y las extras se asignan por hora civil. El costo equivalente por turno incluye la parte fija y no es el devengo de una persona.
+- Para contratistas, el valor por franja y fecha respeta los precios cargados. El promedio ponderado de los dos vínculos se obtiene al dividir el costo directo del período por todos los jornales cubiertos. Los días sin servicio no producen jornales facturables. Seleccioná las fechas activas para usar el calendario civil o usá el porcentaje promedio.
+- **Qué conviene contratar por cargo** conserva el turno elegido y compara la utilidad de cada cambio con el presupuesto a venta constante. Los gastos generales se incluyen una vez. La alternativa más económica entre las cuatro se muestra aparte. Un cambio de jornada del frente exige recalcular también los demás cargos. La oferta, los relevos y la liberación efectiva de nómina requieren verificación.
+- **Excel de personal** incluye **Jornales del mes**, **Costo por franja**, **Decisión de apoyos**, **Opciones de apoyo** y **Rubros de apoyo**. Para totalizar el presupuesto, filtrá las primeras dos hojas por **Presupuestado** y por escenario. Las demás filas son comparaciones. Los operadores incluidos en paquetes y los servicios por hora o tonelada mantienen sus bases de cobro.
 
 ### Guardavías por frente
 
