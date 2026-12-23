@@ -242,6 +242,51 @@ export default function Capacidad() {
                 {capacidad.alerta}
               </p>
             )}
+            <div className="mt-4 rounded-md border border-border p-3">
+              <p className="placa text-xs text-muted-foreground">
+                Transporte · libro CapacidadFrentes V11 (ciclo por distancia)
+              </p>
+              <div className="mt-2 grid grid-cols-2 gap-3 md:grid-cols-5">
+                <Kpi
+                  etiqueta="Ciclo V11"
+                  valor={t(capacidad.transporte.cicloMin, 1)}
+                  unidad="min"
+                  nota={`${t(capacidad.transporte.viajesEquipoDia, 2)} viajes/TM/día · ${t(capacidad.transporte.toneladasEquipoDia, 0)} t/TM`}
+                />
+                <Kpi
+                  etiqueta="Flota requerida"
+                  valor={t(capacidad.transporte.equiposRequeridos, 2)}
+                  unidad="TM"
+                  nota={`asignadas ${t(capacidad.transporte.flotaAsignada, 0)}`}
+                />
+                <Kpi
+                  etiqueta="Capacidad de flota"
+                  valor={t(capacidad.transporte.capacidadTDia, 0)}
+                  unidad="t/día"
+                  nota={`${t(capacidad.transporte.tHTractomula, 1)} t/h por TM`}
+                />
+                <Kpi
+                  etiqueta="Cubrimiento"
+                  valor={t(capacidad.transporte.cubrimiento, 2)}
+                  unidad="×"
+                  tono={
+                    capacidad.transporte.flotaAsignada > 0 &&
+                    capacidad.transporte.cubrimiento < 1
+                      ? "alerta"
+                      : "ok"
+                  }
+                />
+                <Kpi
+                  etiqueta="Falta / ociosas"
+                  valor={t(capacidad.transporte.deficitTDia, 0)}
+                  unidad="t/día"
+                  tono={
+                    capacidad.transporte.equiposOciosos > 0 ? "alerta" : "ok"
+                  }
+                  nota={`${t(capacidad.transporte.equiposOciosos, 0)} TM ociosas`}
+                />
+              </div>
+            </div>
             <div className="mt-4 grid gap-3 md:grid-cols-3">
               <CampoNum
                 etiqueta="Distancia frente → ingenio"

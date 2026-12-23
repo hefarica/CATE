@@ -10,6 +10,8 @@ import {
   calcularJornalLegal,
   calcularMantenimiento,
   calcularSensibilidad,
+  cicloTransporte,
+  flotaRequerida,
   capitalCajaFrente,
   capacidadLabor,
   costoPropioMensual,
@@ -482,5 +484,61 @@ describe("planificación V11", () => {
     expect(
       evaluarDatoCampo({ ...base, valorHipotesis: 0, valorMedido: 0 }).estado
     ).toBe("OK");
+  });
+});
+
+describe("Transporte según el libro CapacidadFrentes V11", () => {
+  it("reproduce la hoja JUEVES 26: F1 Pichichi 5 km, 22 h, 53 t por viaje", () => {
+    const c = cicloTransporte({
+      km: 5,
+      toneladasPorViaje: 53,
+      horasDisponiblesDia: 22,
+      minutosEsperaIngenio: 60,
+      minutosManiobraFrente: 30,
+      minutosPorKmVacio: 1.99,
+      minutosPorKmCargado: 2.5,
+    });
+    expect(c.cicloMin).toBeCloseTo(112.45, 6);
+    expect(c.viajesEquipoDia).toBeCloseTo(11.7386, 3);
+    expect(c.toneladasEquipoDia).toBeCloseTo(622.14, 1);
+    const f = flotaRequerida(1400, c, 3, 22, 53);
+    expect(f.capacidadTDia).toBeCloseTo(1866.43, 1);
+    expect(f.deficitTDia).toBe(0);
+  });
+
+  it("F2 La Negra (45 km, 5 TM) queda corta y usa la maniobra de 45 min", () => {
+    const c = cicloTransporte({
+      km: 45, toneladasPorViaje: 53, horasDisponiblesDia: 22,
+      minutosEsperaIngenio: 60,
+      minutosPorKmVacio: 1.99, minutosPorKmCargado: 2.5,
+    });
+    expect(c.minutosManiobraFrente).toBe(45); // regla del libro: > 10 km
+    expect(c.cicloMin).toBeCloseTo(307.05, 6);
+    const f = flotaRequerida(1400, c, 5, 22, 53);
+    expect(f.capacidadTDia).toBeCloseTo(1139.23, 1);
+    expect(f.deficitTDia).toBeCloseTo(260.77, 1);
+    expect(f.alerta).toMatch(/Falta flota/);
+  });
+
+  it("sin flota asignada calcula la requerida hacia arriba y marca ociosas", () => {
+    const c = cicloTransporte({ km: 5, toneladasPorViaje: 58.28 });
+    const f = flotaRequerida(1900, c);
+    expect(f.flotaAsignada).toBe(Math.ceil(f.equiposRequeridos));
+    expect(f.deficitTDia).toBe(0);
+    const ociosa = flotaRequerida(300, c, 3);
+    expect(ociosa.equiposOciosos).toBeGreaterThan(0);
+    expect(ociosa.alerta).toMatch(/ociosas/);
+  });
+
+  it("calcularCapacidadFrente expone el ciclo por distancia y la flota", () => {
+    const r = calcularCapacidadFrente(frente, frenteTresLabores, m.periodo, { km: 45 });
+    expect(r.transporte.km).toBe(45);
+    expect(r.transporte.cicloMin).toBeCloseTo(
+      70 + 45 * 1.99 + 45 + 45 * 2.5,
+      6
+    );
+    expect(r.transporte.viajesEquipoDia).toBeGreaterThan(0);
+    expect(r.transporte.capacidadTDia).toBeGreaterThan(0);
+    expect(r.transporte.cubrimiento).toBeGreaterThanOrEqual(0);
   });
 });

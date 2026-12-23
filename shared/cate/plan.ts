@@ -275,6 +275,8 @@ export interface CapacidadFrente {
   tarifaCOP: number;
   facturacionDia: number;
   alerta: string;
+  /** Libro V11: ciclo por distancia (ida y vuelta) y flota requerida/ociosa por frente. */
+  transporte: ResultadoCiclo & ResultadoFlota & { km: number };
 }
 export interface OpcionesCapacidad {
   uso: number;
@@ -287,6 +289,117 @@ export interface OpcionesCapacidad {
   personasAlce: number;
   personasCadeneo: number;
   personasTransporte: number;
+  /** Horas útiles de tractomula al día (libro: 17 = 24 − 7 de mtto/varada). */
+  horasTransporte?: number;
+  minutosEsperaIngenio?: number;
+  minutosPorKmVacio?: number;
+  minutosPorKmCargado?: number;
+}
+/* --------------------- Transporte (libro CapacidadFrentes V11) ---------------------
+ * Ciclo = espera en ingenio + km×min/km vacío + maniobra en el frente + km×min/km cargado.
+ * Valida contra la hoja "JUEVES 26": F1 5 km → 112,45 min, 11,74 viajes, 622,1 t/TM/día. */
+export const PARAMS_TRANSPORTE = {
+  minutosEsperaIngenio: 70, // ESCENARIO: 23 cargue + 22 descargue + 5 muestreo + 5 revisión + 5 tanqueo + 10 calibración
+  minutosManiobraFrente: 30,
+  minutosManiobraFrenteLargo: 45, // el libro lo usa cuando km > 10
+  kmFrenteLargo: 10,
+  minutosPorKmVacio: 1.99, // hoja diaria: ≈30 km/h real
+  minutosPorKmCargado: 2.5, // hoja diaria: ≈24 km/h real
+  horasDisponiblesDia: 17, // ESCENARIO: 24 h − 7 h de mantenimiento y varada
+  cubrimientoMinimo: 1.1, // margen por averías en frentes medios (análisis UMAP)
+};
+export interface ParametrosCiclo {
+  km: number;
+  toneladasPorViaje: number;
+  horasDisponiblesDia?: number;
+  minutosEsperaIngenio?: number;
+  minutosManiobraFrente?: number;
+  minutosPorKmVacio?: number;
+  minutosPorKmCargado?: number;
+}
+export interface ResultadoCiclo {
+  cicloMin: number;
+  horasCiclo: number;
+  minutosManiobraFrente: number;
+  viajesEquipoDia: number;
+  toneladasEquipoDia: number;
+}
+export function cicloTransporte(c: ParametrosCiclo): ResultadoCiclo {
+  const km = noNeg(c.km);
+  const t = PARAMS_TRANSPORTE;
+  const maniobra = finito(
+    c.minutosManiobraFrente ?? NaN,
+    km > t.kmFrenteLargo ? t.minutosManiobraFrenteLargo : t.minutosManiobraFrente
+  );
+  const minVacio = c.minutosPorKmVacio ?? t.minutosPorKmVacio;
+  const minCargado = c.minutosPorKmCargado ?? t.minutosPorKmCargado;
+  const cicloMin =
+    noNeg(c.minutosEsperaIngenio ?? t.minutosEsperaIngenio) +
+    km * minVacio +
+    maniobra +
+    km * minCargado;
+  const horasCiclo = cicloMin / 60;
+  const viajes = cociente(
+    c.horasDisponiblesDia ?? t.horasDisponiblesDia,
+    Math.max(1e-6, horasCiclo)
+  );
+  return {
+    cicloMin,
+    horasCiclo,
+    minutosManiobraFrente: maniobra,
+    viajesEquipoDia: viajes,
+    toneladasEquipoDia: viajes * noNeg(c.toneladasPorViaje),
+  };
+}
+export interface ResultadoFlota {
+  viajesFrenteDia: number;
+  equiposRequeridos: number;
+  flotaAsignada: number;
+  capacidadTDia: number;
+  cubrimiento: number;
+  deficitTDia: number;
+  equiposOciosos: number;
+  tHTractomula: number;
+  alerta: string;
+}
+/** Flota hacia atrás desde la cuota. flotaAsignada 0/undefined = la calculada (redondeo hacia arriba). */
+export function flotaRequerida(
+  cuotaTDia: number,
+  ciclo: ResultadoCiclo,
+  flotaAsignada?: number,
+  horasDisponiblesDia = PARAMS_TRANSPORTE.horasDisponiblesDia,
+  toneladasPorViaje?: number
+): ResultadoFlota {
+  const cuota = noNeg(cuotaTDia);
+  const tEq = ciclo.toneladasEquipoDia;
+  const tViaje =
+    toneladasPorViaje && toneladasPorViaje > 0
+      ? toneladasPorViaje
+      : cociente(tEq, Math.max(1e-6, ciclo.viajesEquipoDia));
+  const viajesFrenteDia = cociente(cuota, Math.max(1e-6, tViaje));
+  const req = cociente(viajesFrenteDia, Math.max(1e-6, ciclo.viajesEquipoDia));
+  const flota = flotaAsignada && flotaAsignada > 0 ? Math.round(flotaAsignada) : Math.ceil(req - 1e-9);
+  const capacidad = flota * tEq;
+  const cubrimiento = cociente(capacidad, cuota);
+  const deficit = Math.max(0, cuota - capacidad);
+  const ociosos = Math.max(0, flota - Math.ceil(req - 1e-9));
+  const alerta =
+    deficit > 0
+      ? `Falta flota: ${deficit.toFixed(0)} t/día sin cubrir (${req.toFixed(2)} TM requeridas, ${flota} asignadas).`
+      : ociosos > 0
+        ? `${ociosos} tractomula(s) ociosas: capacidad ${cubrimiento.toFixed(2)}× la cuota.`
+        : "";
+  return {
+    viajesFrenteDia,
+    equiposRequeridos: req,
+    flotaAsignada: flota,
+    capacidadTDia: capacidad,
+    cubrimiento,
+    deficitTDia: deficit,
+    equiposOciosos: ociosos,
+    tHTractomula: cociente(capacidad, Math.max(1e-6, horasDisponiblesDia)),
+    alerta,
+  };
 }
 export function capacidadLabor(
   eq: Equipo,
@@ -443,6 +556,27 @@ export function calcularCapacidadFrente(
   const viajes = Math.floor(cuota / Math.max(0.01, noNeg(p.tViaje) * 0.9));
   const transportes = filas.filter(f => f.labor === "Transporte");
   const unidades = suma(transportes, f => f.unidades);
+  // Transporte según el libro CapacidadFrentes V11: ciclo por distancia y flota requerida hacia atrás.
+  const transporte = {
+    km: noNeg(opciones?.km ?? 0),
+    ...cicloTransporte({
+      km: noNeg(opciones?.km ?? 0),
+      toneladasPorViaje: noNeg(p.tViaje),
+      horasDisponiblesDia: opciones?.horasTransporte,
+      minutosEsperaIngenio: opciones?.minutosEsperaIngenio,
+      minutosPorKmVacio: opciones?.minutosPorKmVacio,
+      minutosPorKmCargado: opciones?.minutosPorKmCargado,
+    }),
+  };
+  const flota = flotaRequerida(
+    cuota,
+    transporte,
+    unidades,
+    opciones?.horasTransporte ?? PARAMS_TRANSPORTE.horasDisponiblesDia,
+    noNeg(p.tViaje)
+  );
+  const alertaFlota =
+    unidades > 0 && flota.alerta && cuota > 0 && cuota >= frente.tDia ? flota.alerta : "";
   const hUnidad = cociente(
     cuota,
     unidades *
@@ -497,6 +631,7 @@ export function calcularCapacidadFrente(
     labores: operativas,
     viajesDia: viajes,
     cicloH: ciclo,
+    transporte: { ...transporte, ...flota },
     horasUnidadDia: hUnidad,
     dieselGalDia: suma(operativas, f => f.dieselGalDia),
     diasAnio: (noNeg(p.diasOperacion) * 365) / 30,
@@ -507,7 +642,7 @@ export function calcularCapacidadFrente(
         ? "Sin capacidad: revisa unidades, rendimiento y las cuatro labores."
         : cuota < frente.tDia
           ? `Faltan ${(frente.tDia - cuota).toLocaleString("es-CO")} t/día para la demanda.`
-          : "",
+          : alertaFlota,
   };
 }
 function capacidadPorEtapa(
