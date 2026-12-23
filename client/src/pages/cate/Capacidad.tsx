@@ -40,6 +40,7 @@ export default function Capacidad() {
   const [opciones, setOpciones] = useState<
     Record<string, Partial<OpcionesCapacidad>>
   >({});
+  const [minutosTraslado,setMinutosTraslado]=useState(0);
   const [verReasignacion, setVerReasignacion] = useState(false);
   const capacidades = useMemo(
     () =>
@@ -89,18 +90,18 @@ export default function Capacidad() {
   );
   const reasignacion = useMemo(() => {
     const frentes: FrenteFlota[] = capacidades
-      .filter(f => f.capacidad.transporte.flotaAsignada > 0)
       .map(f => ({
         frenteId: f.frente.id,
         nombre: f.frente.nombre,
-        cuotaTDia: f.capacidad.cuotaTDia,
+        cuotaTDia: f.frente.tDia,
+        grupo: f.opciones.km > 0 ? [f.frente.ingenio,f.frente.modalidad,p.tViaje].join("|") : "",
         ciclo: f.capacidad.transporte,
         flota: f.capacidad.transporte.flotaAsignada,
-        horasDisponiblesDia: PARAMS_TRANSPORTE.horasDisponiblesDia,
+        horasDisponiblesDia: f.capacidad.transporte.horasUtiles ?? PARAMS_TRANSPORTE.horasDisponiblesDia,
         toneladasPorViaje: p.tViaje,
       }));
-    return reasignarFlota(frentes);
-  }, [capacidades, p.tViaje]);
+    return reasignarFlota(frentes,minutosTraslado);
+  }, [capacidades, p.tViaje,minutosTraslado]);
   const totalCuota = capacidades.reduce((s, f) => s + f.capacidad.cuotaTDia, 0);
   const totalDemanda = capacidades.reduce(
     (s, f) => s + f.capacidad.demandaTDia,
@@ -224,10 +225,9 @@ export default function Capacidad() {
           />
         </div>
         <p className="mt-2 text-xs text-muted-foreground">
-          Solo se ceden tractomulas ociosas: el frente donante conserva al menos
-          la flota que exige su cuota. Se prioriza el frente con más t/día por
-          tractomula. Es una propuesta del plan; no mueve equipos ni personal.
+          Se protege la cuota del donante con viajes completos y se priorizan las toneladas recuperables entre frentes del mismo ingenio y modalidad. Confirmá trenes, permisos y capacidad de campo antes del despacho. Con cero minutos se muestra el máximo teórico.
         </p>
+        <CampoNum etiqueta="Tiempo perdido por traslado" valor={minutosTraslado} step={1} sufijo="min" onChange={v=>setMinutosTraslado(Math.min(1440,Math.max(0,v||0)))}/>
         {verReasignacion && (
           <div className="mt-3 grid gap-4 lg:grid-cols-2">
             <div className="overflow-x-auto">
@@ -361,7 +361,7 @@ export default function Capacidad() {
             )}
             <div className="mt-4 rounded-md border border-border p-3">
               <p className="placa text-xs text-muted-foreground">
-                Transporte · libro CapacidadFrentes V11 (ciclo por distancia)
+                Transporte · libro CapacidadFrentes V11 · {capacidad.transporte.perfil} · {capacidad.transporte.horasUtiles} h
               </p>
               <div className="mt-2 grid grid-cols-2 gap-3 md:grid-cols-5">
                 <Kpi
@@ -371,13 +371,13 @@ export default function Capacidad() {
                   nota={`${t(capacidad.transporte.viajesEquipoDia, 2)} viajes/TM/día · ${t(capacidad.transporte.toneladasEquipoDia, 0)} t/TM`}
                 />
                 <Kpi
-                  etiqueta="Flota requerida"
+                  etiqueta="Flota media"
                   valor={t(capacidad.transporte.equiposRequeridos, 2)}
                   unidad="TM"
-                  nota={`asignadas ${t(capacidad.transporte.flotaAsignada, 0)}`}
+                  nota={`Enteras ${capacidad.transporte.mulasEnteras ?? "sin ciclo"} · asignadas ${capacidad.transporte.flotaAsignada}`}
                 />
                 <Kpi
-                  etiqueta="Capacidad de flota"
+                  etiqueta="Capacidad media"
                   valor={t(capacidad.transporte.capacidadTDia, 0)}
                   unidad="t/día"
                   nota={`${t(capacidad.transporte.tHTractomula, 1)} t/h por TM`}
@@ -394,17 +394,31 @@ export default function Capacidad() {
                   }
                 />
                 <Kpi
-                  etiqueta="Falta / ociosas"
-                  valor={t(capacidad.transporte.deficitTDia, 0)}
+                  etiqueta="Faltante con viajes completos"
+                  valor={t(capacidad.transporte.deficitEntero, 0)}
                   unidad="t/día"
                   tono={
-                    capacidad.transporte.equiposOciosos > 0 ? "alerta" : "ok"
+                    capacidad.transporte.deficitEntero > 0 || capacidad.transporte.equiposOciosos > 0 ? "alerta" : "ok"
                   }
-                  nota={`${t(capacidad.transporte.equiposOciosos, 0)} TM ociosas`}
+                  nota={`${t(capacidad.transporte.equiposOciosos, 0)} TM a revisar`}
                 />
               </div>
             </div>
+            <p className="my-2 text-sm">{capacidad.transporte.viajesCompletos} ciclos por mula · {capacidad.transporte.viajesNecesarios} viajes de flota para la cuota · {t(capacidad.transporte.capacidadEntera,1)} t/día en viajes completos.</p>
             <div className="mt-4 grid gap-3 md:grid-cols-3">
+              <label>Referencia del ciclo
+                <select className="block w-full border p-2" value={opts.perfilTransporte??"Mensual"} onChange={ev=>{
+                  const perfilTransporte=ev.target.value as OpcionesCapacidad["perfilTransporte"];
+                  setOpciones(x=>({...x,[frente.id]:{...x[frente.id],perfilTransporte,minutosManiobraFrente:undefined,minutosEsperaIngenio:undefined,horasTransporte:undefined}}));
+                }}>
+                  <option value="Mensual">Mes · 70 min en total y 21,9 km/h</option>
+                  <option value="Diario">Día · 60 min más maniobra</option>
+                  <option value="Distancia">Sensibilidad · 45 min a más de 10 km</option>
+                </select>
+              </label>
+              <CampoNum etiqueta="Horas útiles" valor={capacidad.transporte.horasUtiles??17} step={0.5} sufijo="h" onChange={v=>setOpciones(x=>({...x,[frente.id]:{...x[frente.id],perfilTransporte:opts.perfilTransporte??"Mensual",horasTransporte:Math.min(24,Math.max(0,v))}}))}/>
+              <CampoNum etiqueta={(opts.perfilTransporte??'Mensual')==='Mensual'?'Fijos totales, incluye cargue':'Estancia en el ingenio'} valor={opts.minutosEsperaIngenio??((opts.perfilTransporte??'Mensual')==='Mensual'?70:60)} step={1} sufijo="min" onChange={v=>setOpciones(x=>({...x,[frente.id]:{...x[frente.id],perfilTransporte:opts.perfilTransporte??"Mensual",minutosEsperaIngenio:Math.max(0,v)}}))}/>
+              {opts.perfilTransporte&&opts.perfilTransporte!=="Mensual"&&<CampoNum etiqueta="Maniobra en el frente" valor={capacidad.transporte.minutosManiobraFrente} step={1} sufijo="min" onChange={v=>setOpciones(x=>({...x,[frente.id]:{...x[frente.id],minutosManiobraFrente:Math.max(0,v)}}))}/>}
               <CampoNum
                 etiqueta="Distancia frente → ingenio"
                 valor={opts.km}

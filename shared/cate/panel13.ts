@@ -595,6 +595,32 @@ export function montar13(host:HTMLElement, api:any={}){
     (metodo==='Referencia'?nota('Referencia de flota completa · '+cop(referenciaRuta14,2)+' por sentido. El modelo económico CATE 2026 presupuestó $540.721.241 al año en dos frentes manuales. Se divide por 301 días, dos frentes, dos cambios y dos trayectos. Es una sensibilidad, no una cotización por bus.'):
     metodo==='Pendiente'?nota('Mientras falte el precio, los márgenes y tarifas son parciales. No se recomienda el tercer cambio.'):metodo==='Extra'?nota('Usalo cuando los dos primeros cambios ya estén pagados en otra partida. Solo se suma el tercero.'):''));
  }
+ function edicionBalance14(){
+  return grid(inp('balance.inicial','Caña en patio al inicio · t','Medida a las 06:00')+
+    inp('balance.minimo','Reserva de seguridad · t',0)+inp('balance.molienda','Molienda objetivo · t por jornada','Por programar')+
+    inp('balance.traslado','Tiempo perdido por traslado · min','Sin dato · límite teórico'))+
+    ayuda('Cada fila reemplaza una jornada activa de 06:00 a 06:00. Separá con punto y coma el día, la meta de molienda y la caña disponible de F1 a F'+esc(e.numero)+'. Las demás jornadas usan las cuotas del proyecto. Cero significa sin caña. Dejá la meta vacía entre dos separadores para usar la general.')+
+    '<label>Programa diario opcional · día, molienda y toneladas por frente<textarea rows="4" style="width:100%;font:inherit;line-height:1.6;padding:10px;border:1px solid #bac8ba;border-radius:6px" data-key="balance.programa" maxlength="16000" placeholder="1;'+[e.t,...Array.from({length:Math.min(32,Math.max(1,e.numero||1))},()=>Math.round(e.t/e.numero))].map(esc).join(';')+'">'+esc(e.balance?.programa??'')+'</textarea></label>'+
+    ayuda('El traslado incluye todas las maniobras y desplazamientos que restan tiempo al nuevo recorrido. La tarifa, la dotación y la flota contratada permanecen en el presupuesto original.');
+ }
+ function vistaBalance14(b:any){
+  if(!b?.dias?.length)return '';
+  const fmt=(v:any)=>v==null?'—':n(v,1);
+  const total=(key:string)=>b.dias.reduce((s:number,r:any)=>s+r[key],0);
+  const filas=b.dias.flatMap((r:any)=>r.movimientos.map((m:any)=>[r.dia,m.de,m.a,m.unidades,b.traslado??'Sin medir',m.viajes,fmt(m.toneladasRecuperadas)]));
+  const faltan=b.base.reduce((s:number,d:any)=>s+d.faltante,0), siguen=b.propuesta.reduce((s:number,d:any)=>s+d.faltante,0);
+  const alerta=b.base.find((a:any)=>a.faltante>1e-7||a.reserva>1e-7);
+  return '<section class="relevos14"><div class="row split"><h3>Balance de caña y reasignación diaria · operación completa</h3>'+btn('configBalance','Programar molienda')+'</div>'+
+   grid('<div><b>'+fmt(total('antes'))+' t</b><br>Recepción base</div><div><b>+'+fmt(total('recuperada'))+' t</b><br>Potencial de traslado</div><div><b>'+fmt(total('despues'))+' t</b><br>Con la propuesta</div><div><b>'+(b.completo?fmt(faltan)+' → '+fmt(siguen)+' t':'Sin programa')+'</b><br>Molienda sin cubrir</div>')+
+   ayuda((b.completo?alerta?'Primera alerta en la jornada '+alerta.dia+'. ':'La base cubre la meta y la reserva al cierre de cada jornada. ':'Ingresá el inventario inicial y la molienda para calcular el saldo. ')+(b.traslado==null?'Traslado sin medir. La ganancia es un máximo teórico. ':'Se descuentan '+n(b.traslado,1)+' minutos por traslado. ')+'Antes de mover una mula con su equipo, confirmá el conductor, los permisos, el contrato y la disponibilidad del tren. Los avances se mantienen en campo y patio. Se conserva la mezcla municipal. Si fallan varias rutas del mismo frente, se requiere reprogramarlas en conjunto. En trenes con permiso verificado y un origen se prueba una mula adicional por jornada.')+
+   (filas.length?col('Traslados sugeridos · '+filas.length+' movimientos por ruta y día',tabla('Día|Origen|Destino|Mulas|Min por unidad|Viajes extra|t recuperadas',filas),'movimientos14'):ayuda('Sin traslado compatible que mejore la entrega con la flota y las restricciones actuales.'))+
+   col('Corte, transporte y molienda por día · 06:00 a 06:00',
+    ayuda('El saldo del programa acumula el desvío contra la meta. El inventario físico nunca baja de cero. Las toneladas de molienda incumplidas quedan identificadas en su día. Sin entradas en días inactivos, proyectá los días calendario como jornadas con oferta cero para incluirlos.')+
+    tabla('Día|Oferta t|Tras corte y alce|Ingreso base|Con traslado|Meta|Molienda base|Falta base|Falta propuesta|Patio base|Patio propuesta|Saldo programa base|Reserva faltante base',
+     b.dias.map((d:any,i:number)=>{const a=b.base[i],p=b.propuesta[i];return [d.dia,...[d.campo,d.preparada,d.antes,d.despues,d.meta,a?.atendida,a?.faltante,p?.faltante,a?.fisico,p?.fisico,a?.saldo,a?.reserva].map(fmt)];}),(_,i)=>(b.base[i]?.faltante||b.base[i]?.reserva)>1e-7),'diario14')+
+   col('Demanda de tractomulas por origen y jornada',tabla('Día|Frente y origen|Caña lista t|Mulas|Viajes por unidad|Cede|Recibe|Faltan t|Tras propuesta t',
+    b.dias.flatMap((d:any)=>d.filas.map((r:any)=>[d.dia,r.id,fmt(r.meta),r.mulas,r.ciclo>0?Math.floor(60*r.horas/r.ciclo+1e-9):0,r.cedidas,r.recibidas,fmt(r.falta),fmt(r.pendiente)]))),'ofertas14')+'</section>';
+ }
  function administracionUI(){
   const lineas=(e.administracion||[]).map((a:any,i:number)=>{
    const k='administracion.'+i+'.';
@@ -624,6 +650,9 @@ export function montar13(host:HTMLElement, api:any={}){
    tabla('Origen|t/viaje|Cargado min|Vacío min|Servicios y espera min|Ciclo min|Viajes requeridos|Viajes del plan|t/día',m.rutas.map((x:any)=>[x.nombre,n(x.peso,2),n(x.cargado,1),n(x.vacio,1),n(x.servicios,1),n(x.ciclo,1),n(x.viajesNecesarios),n(x.viajes),n(x.servidas,2)]))+
    tabla('Origen|Cuota de viajes por mula¹|Minutos máximos por ciclo|Holgura min/ciclo|Vueltas posibles por tiempo',m.rutas.map((x:any)=>[x.nombre,n(x.vueltasMin),x.maxMin==null?'Sin mula':n(x.maxMin,1),x.holgura==null?'—':n(x.holgura,1),n(x.viajesEnteros)]))+
    ayuda('¹ Carga de la mula más exigida al repartir viajes enteros. Una holgura negativa indica los minutos a recuperar por ciclo. Las bahías, el abastecimiento de vagones y el rendimiento pueden restringir más la entrega.')+
+   titulo('Cobertura de transporte por origen')+
+   tabla('Origen|Cobertura vial|Mulas en ruta|A revisar¹|Faltan t/d por ruta|Faltan t/d en el plan|Faltan t en 15 días²|Faltan t período',m.rutas.map((x:any)=>[x.nombre,pct(x.cobertura),n(x.mulas),n(x.revisar),n(x.ventanas[0].faltaRuta,2),n(x.ventanas[0].faltante,2),n(x.ventanas[1].faltante,2),n(x.ventanas[2].faltante,2)]))+
+   ayuda('¹ Candidatas a reasignación si se mantiene la productividad por mula. Antes de retirarlas, volvé a simular el tren y los avances. La brecha del plan incluye las demás labores y el reparto por origen. ² Hasta 15 días activos, limitados al período.')+
    titulo('Referencia V11 · misma cuota y carga')+
    ayuda('Comparación independiente con 17 h útiles, 21,9 km/h en ambos sentidos y 70 min de paradas por viaje. La flota entera exige completar cada retorno dentro de la ventana. El presupuesto usa el ciclo activo con sus propios tiempos y avances.')+
    tabla('Origen|t/día objetivo|Ciclo min|Viajes medios|Horas de flota/día|Mulas promedio|Viajes completos por mula|Mulas enteras',m.rutas.map((x:any)=>{const v=x.referencia;return [x.nombre,n(x.meta,1),n(v.ciclo,1),n(v.viajes,2),n(v.horas,2),n(v.continuas,2),n(v.posibles),v.enteras==null?'Sin ciclo completo':n(v.enteras)];}))+
@@ -687,6 +716,7 @@ export function montar13(host:HTMLElement, api:any={}){
     grid(inp('aliasProyecto','Alias opcional del proyecto','Ej. Zafra norte',1,true)+fields([['numero','Frentes'],['dias','Días con caña'],['pagados','Días pagados'],['diasSemana','Días activos · semana pico'],['horas','Horas disponibles de flota'],['tHa','Toneladas por ha'],['vagones','Vagones por tractomula'],['cortePersona','t/día por cortero']]))+
     titulo('Configuración por frente')+ayuda('Se reparten las toneladas entre los frentes según su peso. Las condiciones locales prevalecen sobre las generales.')+'<div id="frentes">'+frentes()+'</div>','r')+
     col('Transporte y administración · relevos y planta por frente',rutaUI()+administracionUI(),'movilidad')+
+    col('Balance de caña y reasignación diaria',edicionBalance14(),'balance14')+
     col('Turnos, guardavías y personal de apoyo',
      '<div class="row split" id="resumenApoyo"></div>'+
      '<div class="row saltar-apoyo">'+Object.keys(clavesApoyo14).map(id=>btn('cargoApoyo:'+id,'Editar '+nombresApoyo[id].toLowerCase())).join('')+'</div>'+
@@ -907,7 +937,7 @@ export function montar13(host:HTMLElement, api:any={}){
    (!q.aptoOperativo?'<div class="hint" style="margin-bottom:14px"><b>'+(q.presupuestoPosible?'Presupuesto calculado. Revisá la programación.':'Revisá las condiciones de la simulación.')+'</b> '+esc(f.alertas.filter((x:string)=>/jornada|guardavías|incumple|requiere |sin capacidad|recogedores/.test(x)).join(' ')||'Revisá los controles de capacidad y jornada antes de programar.')+'</div>':'')+
    ([0,2,11].includes(tab)?propuestaTrenes14(f,uiCiclo):'')+
    (tab===0||tab===3||tab===4||tab>=8&&tab<=11?transporteUI(f):'')+
-   (tab===0||tab===2?resumenFlota14(q,f,uiCiclo):'')+
+   (tab===0||tab===2?resumenFlota14(q,f,uiCiclo)+vistaBalance14(q.balance):'')+
    (tab===0?organigrama14(q,f,extra).html+estructura14(q,f,extra).html+compararRelevos(f)+presupuestoJornales(f,recomendacionesApoyo14(q,f)):'')+
    ((tab===3||tab===7)?decisionApoyos(f):'')+
    ((tab===0||tab===3||tab===1&&(!lab||lab==='Alce'))?roles(f):'')+screens[tab](f)+
@@ -996,7 +1026,7 @@ export function montar13(host:HTMLElement, api:any={}){
    }
    const key=target.dataset.key;if(!key)return;
    if(key==='mesJornal'&&event.type!=='change')return;
-   const isText=target.type==='text'||key.includes('basePorApoyo.')||['modo','turno','ingenio','pago','fleteCalculo','fleteTabla','vinculoRec','vinculoAyu','vinculoDes','tarifaOperador','tarifaTaller','turnoTaller','mesJornal','estCargo','baseJornal','frente','cargo','franja','cobroRuta','politicaRuta','vinculo'].includes(key.split('.').pop()!);
+   const isText=key==='balance.programa'||target.type==='text'||key.includes('basePorApoyo.')||['modo','turno','ingenio','pago','fleteCalculo','fleteTabla','vinculoRec','vinculoAyu','vinculoDes','tarifaOperador','tarifaTaller','turnoTaller','mesJornal','estCargo','baseJornal','frente','cargo','franja','cobroRuta','politicaRuta','vinculo'].includes(key.split('.').pop()!);
    const v=target.value===''?null:isText?target.value:Number(target.value)/Number(target.dataset.factor||1);
    if(key==='aliasProyecto')e.aliasProyecto=String(v??'');else poner(key,v);
    if(key.startsWith('trenes.')||key.includes('.trenes.')){
@@ -1080,6 +1110,7 @@ export function montar13(host:HTMLElement, api:any={}){
     $('selectorApoyo').scrollIntoView({block:'start'});
     return;
    }
+   if(a==='configBalance'){const sec=$('dbalance14') as HTMLDetailsElement;sec.open=true;sec.scrollIntoView({block:'start'});return;}
    if(a==='configRuta'||a==='nuevoAdm'||a==='quitarAdm'||a==='baseAdm'){
     if(a!=='configRuta'){
      const ar=e.administracion??=[];

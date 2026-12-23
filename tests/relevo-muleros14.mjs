@@ -21,6 +21,9 @@ test('Dos tractomulas, 20 vagones, cero rutas adicionales y 50 ventanas para 100
  const x=tablas13(q);
  assert.equal(x['Relevos de muleros'].length,3);
  assert.equal(x['Contraste de transporte'][1][12],2);
+ assert.deepEqual(x['Cobertura de transporte'].slice(1).map(w=>[w[3],w[4],w[6],w[12]]),[[1,400,400,4],[15,6000,6000,60],[25,10000,10000,100]]);
+ assert.equal(r.revisar,1);assert.equal(r.cobertura,2);
+ assert.equal(plan({dias:10}).frentes[0].relevosMuleros.rutas[0].ventanas[1].dias,10);
  assert.deepEqual(calcular13(JSON.parse(JSON.stringify(q.entrada))).frentes[0].relevosMuleros,m);
  cerca(q.costo,plan({cobroRuta:'Pendiente'}).costo);
 });

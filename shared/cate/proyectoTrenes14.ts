@@ -176,6 +176,21 @@ export function opcionesProyecto14(e:any,p:any,rutas:any[],tractor:any,perfil:an
  return escenarios;
 }
 
+// Al retirar o agregar un conjunto completo se repite el ciclo de patio y alce.
+// Se mantiene la composición, los avances, la ruta y las restricciones originales.
+export function nuevaCapacidad14(e:any,per:any,f:any,r:any,mulas:number){
+ const t=f.ciclos.propuesta,s=r.vial.tren14;
+ if(mulas===0)return 0;
+ if(mulas===r.tractos)return r.capacidad;
+ if(!t.permitida||mulas>24||mulas<0)return 0;
+ const c=baseRuta({...e,modo:f.modo},per,r,t.ajustes);
+ const horas=f.flota.horasUtiles;
+ const tractor=f.flota.filas.find((x:any)=>x.tipo==='Tractomula');
+ const limite=f.ciclos.limitarTH?tractor.nominal*horas*per.eficienciaOperacional:Infinity;
+ const resultado=estudiar(c,r,t.mezcla,s.a,s.i,horas,limite,mulas);
+ return Math.min(resultado.limite,t.slots*s.peso);
+}
+
 export function compararTrenes14(opciones:any[],e:any,calcular:(p:any)=>any) {
  // Poda por recursos para no repetir el cruce de los diez paquetes de cada
  // máquina. Entran al mismo presupuesto los finalistas con y sin avance.

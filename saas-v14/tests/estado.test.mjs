@@ -402,3 +402,16 @@ test('SQL · apoyo del supervisor con turnos de conducción de 12 h. Recuperar p
  assert.equal(Math.round(plan.costo),Math.round(sim.cost));
  assert.equal(Math.round(p.utilidad),Math.round(sim.profit));
 })
+test('SQL · recuperar programa, saldo y propuesta por jornada sin cambiar las cantidades aceptadas',async()=>{
+ const d=bd(),s=estado(),entrada={meta:.08,t:800,numero:2,dias:2,frentes:{F1:{fijas:{Tractomula:4}},F2:{fijas:{Tractomula:1}}},balance:{inicial:0,minimo:25,molienda:800,programa:'1;;400;400\n2;400;0;400',traslado:15}};
+ const plan=motor.diseno13.calcular13(entrada);
+ s.spaces[0].z=motor.puente13.aLocal13(plan,vacio());
+ assert.equal((await api(d,'A',s)).status,200);
+ const z=(await (await api(d)).json()).estado.spaces[0].z;
+ const p=motor.diseno13.calcular13(z.proyecto13.entrada);
+ assert.equal(p.costo,plan.costo);
+ assert.equal(p.balance.dias[0].movimientos[0].unidades,1);
+ assert.equal(p.balance.dias[1].filas[1].mulas,1);
+ assert.equal(p.balance.base[1].meta,400);
+ assert.equal(JSON.stringify(p.balance),JSON.stringify(plan.balance));
+});

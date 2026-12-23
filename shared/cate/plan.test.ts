@@ -508,13 +508,13 @@ describe("Transporte según el libro CapacidadFrentes V11", () => {
     expect(f.deficitTDia).toBe(0);
   });
 
-  it("F2 La Negra (45 km, 5 TM) queda corta y usa la maniobra de 45 min", () => {
+  it("Sensibilidad por distancia con maniobra de 45 min en F2", () => {
     const c = cicloTransporte({
-      km: 45, toneladasPorViaje: 53, horasDisponiblesDia: 22,
+      perfil:"Distancia", km: 45, toneladasPorViaje: 53, horasDisponiblesDia: 22,
       minutosEsperaIngenio: 60,
       minutosPorKmVacio: 1.99, minutosPorKmCargado: 2.5,
     });
-    expect(c.minutosManiobraFrente).toBe(45); // regla del libro: > 10 km
+    expect(c.minutosManiobraFrente).toBe(45); // sensibilidad opcional
     expect(c.cicloMin).toBeCloseTo(307.05, 6);
     const f = flotaRequerida(1400, c, 5, 22, 53);
     expect(f.capacidadTDia).toBeCloseTo(1139.23, 1);
@@ -536,7 +536,7 @@ describe("Transporte según el libro CapacidadFrentes V11", () => {
     const r = calcularCapacidadFrente(frente, frenteTresLabores, m.periodo, { km: 45 });
     expect(r.transporte.km).toBe(45);
     expect(r.transporte.cicloMin).toBeCloseTo(
-      70 + 45 * 1.99 + 45 + 45 * 2.5,
+      70 + 90 * 60 / 21.9,
       6
     );
     expect(r.transporte.viajesEquipoDia).toBeGreaterThan(0);
@@ -558,21 +558,21 @@ describe("Reasignación de tractomulas ociosas hacia frentes con déficit", () =
     ...extra,
   });
 
-  it("JUEVES 26: Pichichi con la flota del día fuerte cede a La Negra", () => {
+  it("Escenario hipotético con una cuarta mula en Pichichí para apoyar La Negra", () => {
     const r = reasignarFlota([
       libro(5, 1400, 4, { frenteId: "F1", nombre: "Pichichi" }),
       libro(45, 1400, 5, { frenteId: "F2", nombre: "La Negra" }),
     ]);
-    expect(r.deficitAntesTDia).toBeCloseTo(260.77, 1);
+    expect(r.deficitAntesTDia).toBeCloseTo(340, 1);
     expect(r.movimientos).toHaveLength(1);
     expect(r.movimientos[0]).toMatchObject({ de: "F1", a: "F2", unidades: 1 });
-    expect(r.movimientos[0].toneladasRecuperadas).toBeCloseTo(227.85, 1); // 1 TM a 45 km
-    expect(r.deficitDespuesTDia).toBeCloseTo(32.92, 1);
+    expect(r.movimientos[0].toneladasRecuperadas).toBeCloseTo(212, 1); // 1 TM a 45 km
+    expect(r.deficitDespuesTDia).toBeCloseTo(128, 1);
     const f1 = r.frentes.find(f => f.frenteId === "F1")!;
     const f2 = r.frentes.find(f => f.frenteId === "F2")!;
     expect(f1.cedidas).toBe(1);
     expect(f1.deficitTDia).toBe(0); // el donante no queda por debajo de su cuota
-    expect(f1.capacidadTDia).toBeCloseTo(1866.43, 1);
+    expect(f1.capacidadTDia).toBeCloseTo(1749, 1);
     expect(f2.recibidas).toBe(1);
     expect(r.alertas).toHaveLength(1);
     expect(r.alertas[0]).toMatch(/La Negra/);
@@ -631,4 +631,23 @@ describe("Reasignación de tractomulas ociosas hacia frentes con déficit", () =
     expect(r.ociosasDespues).toBeLessThanOrEqual(r.ociosasAntes);
     expect(r.toneladasRecuperadas).toBeCloseTo(r.deficitAntesTDia - r.deficitDespuesTDia, 6);
   });
+});
+
+describe('Parámetros diarios observados y alternativa V11 mensual',()=>{
+ it("F2 a 45 km mantiene los 30 minutos de la hoja y separa las fracciones",()=>{
+  const c=cicloTransporte({perfil:"Diario",km:45,toneladasPorViaje:53,minutosManiobraFrente:30});
+  const r=flotaRequerida(1400,c,5);
+  expect(c.cicloMin).toBeCloseTo(292.05,6);
+  expect(r.deficitTDia).toBeCloseTo(202.26,2);
+  expect(r.deficitEntero).toBe(340);
+  expect(r.mulasEnteras).toBe(7);
+  expect(r.tHTractomula).toBeCloseTo(53*60/292.05,5);
+  expect(flotaRequerida(1400,c,0).flotaAsignada).toBe(0);
+  expect(flotaRequerida(1400,c).flotaAsignada).toBe(7);
+ });
+ it("No inventa una mula ni ofrece reservas cuando el ciclo no cabe",()=>{
+  const c=cicloTransporte({km:100,toneladasPorViaje:80,horasDisponiblesDia:1});
+  const r=flotaRequerida(900,c,3);expect(r.mulasEnteras).toBe(null);expect(r.equiposOciosos).toBe(0);
+  expect(r.deficitEntero).toBe(900);
+ });
 });

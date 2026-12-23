@@ -1,6 +1,7 @@
 /** Diseño de un frente nuevo. El objeto de entrada normalizado se puede volver a utilizar.
  * Los precios de oferta son propuestas, nunca ingresos reales ni compromisos.
  */
+import { simularBalance14 } from './balance14';
 import { validarMovilidad14, planRelevo14, rutaPersonal14, administracion14 } from './movilidad14';
 import { PERIODO_BASE, INGENIOS_BASE, CARGOS_BASE, EQUIPOS_BASE, MIX_BASE } from './seed';
 import { MUNICIPIOS, INGENIOS_UBICACIONES, distanciaKm } from './ubicacion';
@@ -14,7 +15,7 @@ import { seleccion13 } from './seleccion13';
 import { fletes14, ruta14 } from './fletes14';
 import { calcularCorte14 } from './corte14';
 import { perfilCiclo14 } from './ciclo14';
-import { opcionesProyecto14, compararTrenes14 } from './proyectoTrenes14';
+import { opcionesProyecto14, compararTrenes14, nuevaCapacidad14 } from './proyectoTrenes14';
 import { flota13 } from './flota13';
 export const clases13=['Cosechadora','Alzadora','Tractor cadeneo','Tractomula','Vagón cañero'];
 export const turnos13=['3x8','12x24','2x12'];
@@ -440,7 +441,7 @@ export function calcular13(datos:any):any{
  const presupuestoPosible=frentes.every(f=>f.presupuestoPosible)&&metaValida&&(e.tarifas==='Rentable'||referenciaCubre);
  const aprueba=aptoOperativo&&metaValida&&(e.tarifas==='Rentable'||referenciaCubre);
  const ingresoSeleccionado=e.tarifas==='Rentable'?ingresoMeta:ingreso;
- return {version:13,presupuestoPosible,entrada:e,per,ingenio,frentes,rutas:frentes.flatMap(f=>f.rutas),toneladas,costo,ingreso,ingresoMeta,tarifa,utilidad:ingreso-costo,utilidadMeta:ingresoMeta-costo,margen:ingreso?(ingreso-costo)/ingreso:null,margenVenta:!sinBase&&ingresoMeta?(ingresoMeta-costo)/ingresoMeta:null,alertas,capital,
+ return {version:13,balance:simularBalance14(e,frentes,(f,r,m)=>nuevaCapacidad14(e,per,f,r,m)),presupuestoPosible,entrada:e,per,ingenio,frentes,rutas:frentes.flatMap(f=>f.rutas),toneladas,costo,ingreso,ingresoMeta,tarifa,utilidad:ingreso-costo,utilidadMeta:ingresoMeta-costo,margen:ingreso?(ingreso-costo)/ingreso:null,margenVenta:!sinBase&&ingresoMeta?(ingresoMeta-costo)/ingresoMeta:null,alertas,capital,
    brechaCaja:Math.max(0,capital-e.capital),servidas:toneladas/e.dias,plazasTotales:total('plazasTotales'),plantilla:total('plantilla'),evaluados:total('probados'),factible,aprueba,metaValida,
    ingresoSeleccionado,utilidadSeleccionada:ingresoSeleccionado-costo,tarifaSeleccionada:sinBase?null:ingresoSeleccionado/toneladas,margenSeleccionado:ingresoSeleccionado&&!sinBase?1-costo/ingresoSeleccionado:null,aptoOperativo,referenciaCubre,
    estado:sinBase?'Sin volumen':!factible?'Capacidad insuficiente':frentes.some(f=>!f.transportePersonal.permitida)?'Turno solo comparativo':frentes.some(f=>f.transportePersonal.pendiente)?'Falta cotizar la ruta':!aptoOperativo?'Revisar condiciones':!referenciaCubre?'Negociar tarifa':'Referencia cubre meta'};

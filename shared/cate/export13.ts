@@ -220,6 +220,21 @@ export function tablas13(plan:any,extra:any=plan.datos14?.extra??{}):Record<stri
     (out[nombre]??=[]).push(...filas.map(r=>r.map(cell)));
   };
   const relevos=sheet('Relevos de muleros','Frente|Origen|Puestos en ruta|Turno|Días|Base a relevo km|Vel. ida km/h|Vel. regreso km/h|Ida min|Regreso min|Anticipo min|Salida de base|Cambio|Regreso a base|Trayecto de apoyo|Costo adicional COP');
+  if(plan.balance?.dias){
+    const b=plan.balance;
+    const diario=sheet('Balance diario','Día activo 06 a 06|Oferta t|Lista en campo t|Escenario|Recepción t|Patio inicial t|Molienda objetivo t|Atendida t|Incumplida t|Patio final t|Saldo acumulado contra plan t|Reserva objetivo t|Alerta de reserva t|Origen');
+    const mueve=sheet('Traslados diarios','Día|Frente y origen|Frente y destino|Mulas|Min perdidos por unidad|Viajes adicionales|t recuperadas|Estado');
+    const detalle=sheet('Flota por jornada','Día|Frente|Origen|Caña lista t|Ciclo min|h útiles|t por viaje|Viajes completos por mula|Mulas iniciales|Cede|Recibe|Mulas al cierre|Capacidad t|Faltante t|Capacidad propuesta t|Faltante propuesta t');
+    for(const [i,r] of b.dias.entries()){
+      for(const k of ['base','propuesta']){
+        const a=b[k][i];
+        diario(r.dia,r.campo,r.preparada,k==='base'?'Base':'Sugerencia',k==='base'?r.antes:r.despues,a?.apertura,r.meta,a?.atendida,a?.faltante,a?.fisico,a?.saldo,b.minimo,a?.reserva,r.manual?'Programa':'Cuota del frente');
+      }
+      for(const v of r.movimientos)mueve(r.dia,v.de,v.a,v.unidades,b.traslado,v.viajes,v.toneladasRecuperadas,b.traslado==null?'Máximo teórico sin tiempo medido':'Confirmar corredor, permiso y operación');
+      for(const v of r.filas)detalle(r.dia,v.frente,v.nombre,v.meta,v.ciclo,v.horas,v.peso,v.ciclo>0?Math.floor(60*v.horas/v.ciclo+1e-9):0,v.mulas,v.cedidas,v.recibidas,v.mulas-v.cedidas+v.recibidas,v.antes,v.falta,v.despues,v.pendiente);
+    }
+  }
+  const coberturaRuta=sheet('Cobertura de transporte','Frente|Origen|Ventana|Días activos|Meta t|Capacidad vial t|Entrega del plan t|Faltan por transporte t|Faltan en el plan t|Cobertura vial %|Mulas en ruta|Candidatas a revisar por turno|Viajes del plan|Horas de flota|t·km del plan');
   const paralelo=sheet('Contraste de transporte','Frente|Origen|Meta t/d|km a ingenio|t/viaje|Min cargado|Min vacío|Min servicios|Ciclo min|Horas útiles plan|Viajes plan/d|t plan/d|Mulas en ruta|V11 h útiles|V11 km/h|V11 fijos min|V11 ciclo min|V11 viajes medios|V11 h flota/d|V11 mulas medias|V11 viajes enteros/mula|V11 mulas enteras|Viajes/mula exigidos|Máx. min/ciclo del plan|Holgura min/ciclo del plan');
   const adm=sheet('Planta administrativa','Frente|Cargo|Plazas|Modalidad|Básico COP/mes|Fuente|Precio por día COP|Días|Costo COP|Proveedor');
   for(const f of list){
@@ -233,6 +248,7 @@ export function tablas13(plan:any,extra:any=plan.datos14?.extra??{}):Record<stri
      resumen(f.id+' · relevos de muleros',m.cambios,'Cambios de turno compartidos con supervisión y apoyo. Sin ruta adicional.');
      for(const x of m.rutas){
       const v=x.referencia;
+      for(const w of x.ventanas)coberturaRuta(f.id,x.nombre,w.nombre,w.dias,w.objetivo,w.capacidad,w.entrega,w.faltaRuta,w.faltante,100*x.cobertura,x.mulas,x.revisar,w.viajes,w.horas,w.tonKm);
       for(const h of x.franjas)relevos(f.id,x.nombre,x.mulas,h.turno,m.dias,x.km,x.vIda,x.vRegreso,x.ida,x.regreso,x.margen,h.salir,h.cambio,h.retorno,x.estimado?'Estimado':'Ingresado',m.costoAdicional);
       paralelo(f.id,x.nombre,x.meta,x.kmCana,x.peso,x.cargado,x.vacio,x.servicios,x.ciclo,m.utiles,x.viajes,x.servidas,x.mulas,17,21.9,v.fijos,v.ciclo,v.viajes,v.horas,v.continuas,v.posibles,v.enteras??'Sin ciclo',x.vueltasMin,x.maxMin??'',x.holgura??'');
      }

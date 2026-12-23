@@ -95,7 +95,18 @@ export function planRelevo14(e:any,per:any,flota:any){
   const maxMin=vueltasMin>0?60*flota.horasUtiles/vueltasMin:null;
   const holgura=maxMin==null?null:maxMin-60*r.ciclo;
   const cargado=60*(r.vial?.hC??r.km/per.velKmh),vacio=60*(r.vial?.hV??r.km/per.velKmh);
-  return {nombre:r.nombre,estimado:a.km==null||a.ida==null||a.regreso==null,
+  const cobertura=r.capacidad/r.tDia;
+  // Cota con el ciclo observado. Cuando cambia la flota se debe volver a
+  // simular el intercambio, las bahías, los vagones y la demanda de la ruta.
+  const minimo=r.capacidadUnidad>0?Math.ceil(r.tDia/r.capacidadUnidad-1e-10):null;
+  const revisar=minimo!=null&&cobertura>=1-1e-9?Math.max(0,r.tractos-minimo):0;
+  const ventanas=[['Día',1],['15 días',Math.min(15,dias)],['Período',dias]].map(([nombre,d])=>{
+   const n=Number(d);
+   return {nombre,dias:n,objetivo:n*r.tDia,capacidad:n*r.capacidad,entrega:n*r.tServidas,
+     faltaRuta:n*Math.max(0,r.tDia-r.capacidad),faltante:n*Math.max(0,r.tDia-r.tServidas),
+     viajes:n*r.viajes,horas:n*r.horasDiaFlota,tonKm:n*r.tServidas*r.km};
+  });
+  return {cobertura,minimo,revisar,ventanas,nombre:r.nombre,estimado:a.km==null||a.ida==null||a.regreso==null,
    km,vIda,vRegreso,ida,regreso,margen,franjas,horasTraslado:(ida+regreso)/60,kmCana:r.km,
    mulas:r.tractos,cargado,vacio,servicios:Math.max(0,r.ciclo*60-cargado-vacio),
    alce:z?.alce??null,patio:z?.patio??null,ciclo:r.ciclo*60,peso,viajes:r.viajes,

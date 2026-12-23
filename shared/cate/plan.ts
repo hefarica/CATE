@@ -1,3 +1,4 @@
+import { mover14 } from "./balance14";
 /** Reglas de planificación V11. Son hipótesis editables, no mediciones de campo. */
 import { costoCargo, evaluarModelo } from "./engine";
 import type {
@@ -291,6 +292,8 @@ export interface OpcionesCapacidad {
   personasTransporte: number;
   /** Horas útiles de tractomula al día (libro: 17 = 24 − 7 de mtto/varada). */
   horasTransporte?: number;
+  perfilTransporte?: ParametrosCiclo["perfil"];
+  minutosManiobraFrente?: number;
   minutosEsperaIngenio?: number;
   minutosPorKmVacio?: number;
   minutosPorKmCargado?: number;
@@ -299,18 +302,18 @@ export interface OpcionesCapacidad {
  * Ciclo = espera en ingenio + km×min/km vacío + maniobra en el frente + km×min/km cargado.
  * Valida contra la hoja "JUEVES 26": F1 5 km → 112,45 min, 11,74 viajes, 622,1 t/TM/día. */
 export const PARAMS_TRANSPORTE = {
-  minutosEsperaIngenio: 70, // ESCENARIO: 23 cargue + 22 descargue + 5 muestreo + 5 revisión + 5 tanqueo + 10 calibración
-  minutosManiobraFrente: 30,
-  minutosManiobraFrenteLargo: 45, // el libro lo usa cuando km > 10
-  kmFrenteLargo: 10,
-  minutosPorKmVacio: 1.99, // hoja diaria: ≈30 km/h real
-  minutosPorKmCargado: 2.5, // hoja diaria: ≈24 km/h real
-  horasDisponiblesDia: 17, // ESCENARIO: 24 h − 7 h de mantenimiento y varada
-  cubrimientoMinimo: 1.1, // margen por averías en frentes medios (análisis UMAP)
+  minutosEsperaIngenio: 70, // Total fijo de ESCENARIO, ya incluye el cargue.
+  velocidadMensual: 21.9,
+  esperaDiaria: 60, horasDiarias: 22,
+  minutosManiobraFrente: 30, minutosManiobraFrenteLargo: 45,
+  kmFrenteLargo: 10, // solo para la sensibilidad por distancia
+  minutosPorKmVacio: 1.99, minutosPorKmCargado: 2.5,
+  horasDisponiblesDia: 17, cubrimientoMinimo: 1.1
 };
 export interface ParametrosCiclo {
   km: number;
   toneladasPorViaje: number;
+  perfil?: "Mensual" | "Diario" | "Distancia";
   horasDisponiblesDia?: number;
   minutosEsperaIngenio?: number;
   minutosManiobraFrente?: number;
@@ -318,38 +321,29 @@ export interface ParametrosCiclo {
   minutosPorKmCargado?: number;
 }
 export interface ResultadoCiclo {
+  perfil?: ParametrosCiclo["perfil"];
   cicloMin: number;
   horasCiclo: number;
+  horasUtiles?: number;
+  pesoViaje?: number;
   minutosManiobraFrente: number;
   viajesEquipoDia: number;
   toneladasEquipoDia: number;
 }
 export function cicloTransporte(c: ParametrosCiclo): ResultadoCiclo {
-  const km = noNeg(c.km);
   const t = PARAMS_TRANSPORTE;
-  const maniobra = finito(
-    c.minutosManiobraFrente ?? NaN,
-    km > t.kmFrenteLargo ? t.minutosManiobraFrenteLargo : t.minutosManiobraFrente
-  );
-  const minVacio = c.minutosPorKmVacio ?? t.minutosPorKmVacio;
-  const minCargado = c.minutosPorKmCargado ?? t.minutosPorKmCargado;
-  const cicloMin =
-    noNeg(c.minutosEsperaIngenio ?? t.minutosEsperaIngenio) +
-    km * minVacio +
-    maniobra +
-    km * minCargado;
-  const horasCiclo = cicloMin / 60;
-  const viajes = cociente(
-    c.horasDisponiblesDia ?? t.horasDisponiblesDia,
-    Math.max(1e-6, horasCiclo)
-  );
-  return {
-    cicloMin,
-    horasCiclo,
-    minutosManiobraFrente: maniobra,
-    viajesEquipoDia: viajes,
-    toneladasEquipoDia: viajes * noNeg(c.toneladasPorViaje),
-  };
+  const perfil = c.perfil ?? ([c.minutosPorKmVacio,c.minutosPorKmCargado,c.minutosManiobraFrente,c.minutosEsperaIngenio].some(v=>v!=null) ? "Diario" : "Mensual");
+  const mensual = perfil === "Mensual";
+  const horas = c.horasDisponiblesDia ?? (mensual ? t.horasDisponiblesDia : t.horasDiarias);
+  const maniobra = c.minutosManiobraFrente ?? (mensual ? 0 : perfil==="Distancia" && c.km > t.kmFrenteLargo ? t.minutosManiobraFrenteLargo : t.minutosManiobraFrente);
+  const fijo=c.minutosEsperaIngenio ?? (mensual?t.minutosEsperaIngenio:t.esperaDiaria);
+  const ida=c.minutosPorKmVacio ?? (mensual?60/t.velocidadMensual:t.minutosPorKmVacio);
+  const vuelta=c.minutosPorKmCargado ?? (mensual?60/t.velocidadMensual:t.minutosPorKmCargado);
+  if(![c.km,c.toneladasPorViaje,horas,maniobra,fijo,ida,vuelta].every(v=>Number.isFinite(v)&&v>=0)||horas>24)throw Error("Revisá los tiempos, la carga y la distancia del ciclo.");
+  const cicloMin=fijo+maniobra+c.km*(ida+vuelta);
+  const viajes=cicloMin>0?horas*60/cicloMin:0;
+  return {perfil,cicloMin,horasCiclo:cicloMin/60,horasUtiles:horas,pesoViaje:c.toneladasPorViaje,
+    minutosManiobraFrente:maniobra,viajesEquipoDia:viajes,toneladasEquipoDia:viajes*c.toneladasPorViaje};
 }
 export interface ResultadoFlota {
   viajesFrenteDia: number;
@@ -360,51 +354,38 @@ export interface ResultadoFlota {
   deficitTDia: number;
   equiposOciosos: number;
   tHTractomula: number;
+  viajesCompletos: number;
+  viajesNecesarios: number;
+  mulasEnteras: number|null;
+  capacidadEntera: number;
+  deficitEntero: number;
   alerta: string;
 }
-/** Flota hacia atrás desde la cuota. flotaAsignada 0/undefined = la calculada (redondeo hacia arriba). */
-export function flotaRequerida(
-  cuotaTDia: number,
-  ciclo: ResultadoCiclo,
-  flotaAsignada?: number,
-  horasDisponiblesDia = PARAMS_TRANSPORTE.horasDisponiblesDia,
-  toneladasPorViaje?: number
-): ResultadoFlota {
-  const cuota = noNeg(cuotaTDia);
-  const tEq = ciclo.toneladasEquipoDia;
-  const tViaje =
-    toneladasPorViaje && toneladasPorViaje > 0
-      ? toneladasPorViaje
-      : cociente(tEq, Math.max(1e-6, ciclo.viajesEquipoDia));
-  const viajesFrenteDia = cociente(cuota, Math.max(1e-6, tViaje));
-  const req = cociente(viajesFrenteDia, Math.max(1e-6, ciclo.viajesEquipoDia));
-  const flota = flotaAsignada && flotaAsignada > 0 ? Math.round(flotaAsignada) : Math.ceil(req - 1e-9);
-  const capacidad = flota * tEq;
-  const cubrimiento = cociente(capacidad, cuota);
-  const deficit = Math.max(0, cuota - capacidad);
-  // Ociosa = tractomula que no hace falta ni parcialmente (la fracción que completa la cuota sigue siendo necesaria).
-  const ociosos = Math.max(0, Math.floor(flota - req + 1e-9));
-  const alerta =
-    deficit > 0
-      ? `Falta flota: ${deficit.toFixed(0)} t/día sin cubrir (${req.toFixed(2)} TM requeridas, ${flota} asignadas).`
-      : ociosos > 0
-        ? `${ociosos} tractomula(s) ociosas: capacidad ${cubrimiento.toFixed(2)}× la cuota.`
-        : "";
-  return {
-    viajesFrenteDia,
-    equiposRequeridos: req,
-    flotaAsignada: flota,
-    capacidadTDia: capacidad,
-    cubrimiento,
-    deficitTDia: deficit,
-    equiposOciosos: ociosos,
-    tHTractomula: cociente(capacidad, Math.max(1e-6, horasDisponiblesDia)),
-    alerta,
-  };
+/** El promedio reproduce el libro. Para despachar, contar exclusivamente ciclos completados. */
+export function flotaRequerida(cuotaTDia:number,ciclo:ResultadoCiclo,flotaAsignada?:number,
+ horasDisponiblesDia=ciclo.horasUtiles??PARAMS_TRANSPORTE.horasDisponiblesDia,toneladasPorViaje?:number):ResultadoFlota{
+ const cuota=noNeg(cuotaTDia), tViaje=toneladasPorViaje??ciclo.pesoViaje??cociente(ciclo.toneladasEquipoDia,ciclo.viajesEquipoDia);
+ if(!Number.isFinite(horasDisponiblesDia)||horasDisponiblesDia<0||horasDisponiblesDia>24||!Number.isFinite(tViaje)||tViaje<0)throw Error("Revisá la ventana de transporte y la carga útil.");
+ const ciclos=ciclo.cicloMin>0?60*horasDisponiblesDia/ciclo.cicloMin:0;
+ const viajesCompletos=Math.floor(ciclos+1e-9);
+ const viajesFrenteDia=tViaje>0?cuota/tViaje:0;
+ const viajesNecesarios=Math.ceil(viajesFrenteDia-1e-9);
+ const tEq=ciclos*tViaje, req=tEq>0?cuota/tEq:0;
+ const mulasEnteras=!cuota?0:viajesCompletos&&tViaje>0?Math.ceil(viajesNecesarios/viajesCompletos):null;
+ const flota=flotaAsignada??mulasEnteras??0;
+ if(!Number.isInteger(flota)||flota<0)throw Error("La cantidad de tractomulas debe ser entera.");
+ const capacidad=flota*tEq,capacidadEntera=flota*viajesCompletos*tViaje;
+ const deficitEntero=Math.max(0,cuota-capacidadEntera);
+ const ociosos=mulasEnteras==null?0:Math.max(0,flota-mulasEnteras);
+ const alerta=mulasEnteras==null?"Sin viaje completo o sin carga útil. Revisá la ventana y el tren.":deficitEntero>1e-6?
+  "Falta flota para "+deficitEntero.toFixed(1)+" t/día. Se requieren "+mulasEnteras+" tractomulas para viajes completos.":
+  ociosos>0?ociosos+" tractomula(s) potencialmente ociosas. Verificá reservas, traslados y contratos.":"";
+ return {viajesFrenteDia,equiposRequeridos:req,flotaAsignada:flota,capacidadTDia:capacidad,cubrimiento:cociente(capacidad,cuota),
+  deficitTDia:Math.max(0,cuota-capacidad),equiposOciosos:ociosos,tHTractomula:cociente(tEq,horasDisponiblesDia),
+  viajesCompletos,viajesNecesarios,mulasEnteras,capacidadEntera,deficitEntero,alerta};
 }
-/* --------------------- Reasignación diaria de flota entre frentes ---------------------
- * Hallazgo UMAP del libro V11: 26 TM faltantes en frentes largos vs 36 ociosas en frentes cercanos.
- * Mover solo unidades ociosas (no rompe la cuota del donante) al receptor con más t/TM por día. */
+
+
 export interface FrenteFlota {
   frenteId: string;
   nombre?: string;
@@ -414,6 +395,7 @@ export interface FrenteFlota {
   horasDisponiblesDia?: number;
   toneladasPorViaje?: number;
   /** Unidades máximas que puede recibir (restricción de vía, hacienda, patio). */
+  grupo?: string;
   maxExtra?: number;
   /** Unidades que no puede ceder (piso operativo). */
   minFlota?: number;
@@ -446,96 +428,33 @@ export interface ResultadoReasignacion {
   cubrimientoPromedioDespues: number;
   alertas: string[];
 }
-export function reasignarFlota(frentes: FrenteFlota[]): ResultadoReasignacion {
-  const base = frentes.map(f => {
-    const flotaInicial = Math.max(0, Math.round(noNeg(f.flota)));
-    const horas = f.horasDisponiblesDia ?? PARAMS_TRANSPORTE.horasDisponiblesDia;
-    const r = flotaRequerida(f.cuotaTDia, f.ciclo, flotaInicial, horas, f.toneladasPorViaje);
-    return { f, horas, flota: flotaInicial, minFlota: Math.max(0, Math.round(f.minFlota ?? 0)) };
-  });
-  const estado = base.map(b => ({
-    ...b,
-    antes: flotaRequerida(b.f.cuotaTDia, b.f.ciclo, b.flota, b.horas, b.f.toneladasPorViaje),
-    recibidas: 0,
-    cedidas: 0,
-  }));
-  const movimientos: MovimientoFlota[] = [];
-  const promedio = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
-  const capacidadDe = (e: (typeof estado)[number]) => e.flota * e.f.ciclo.toneladasEquipoDia;
-  // Repetir hasta que no haya traslados útiles (cada traslado mueve 1 unidad; máx. unidades en juego).
-  const limite = estado.reduce((s, e) => s + e.flota, 0) + 1;
-  for (let paso = 0; paso < limite; paso++) {
-    const receptores = estado
-      .filter(e => {
-        const falta = noNeg(e.f.cuotaTDia) - capacidadDe(e);
-        const tope = e.f.maxExtra ?? Infinity;
-        return falta > 1e-9 && e.recibidas < tope && e.f.ciclo.toneladasEquipoDia > 0;
-      })
-      .sort((a, b) =>
-        b.f.ciclo.toneladasEquipoDia - a.f.ciclo.toneladasEquipoDia ||
-        a.f.frenteId.localeCompare(b.f.frenteId)
-      );
-    const donantes = estado
-      .filter(e => e.flota - 1 >= Math.ceil(e.f.cuotaTDia > 0 ? e.antes.equiposRequeridos - 1e-9 : 0) && e.flota - 1 >= e.minFlota)
-      .sort((a, b) =>
-        a.f.ciclo.toneladasEquipoDia - b.f.ciclo.toneladasEquipoDia ||
-        a.f.frenteId.localeCompare(b.f.frenteId)
-      );
-    const a = receptores[0];
-    const d = donantes.find(x => x !== a);
-    if (!a || !d) break;
-    const faltaA = noNeg(a.f.cuotaTDia) - capacidadDe(a);
-    const ganancia = Math.min(a.f.ciclo.toneladasEquipoDia, faltaA);
-    d.flota -= 1;
-    d.cedidas += 1;
-    a.flota += 1;
-    a.recibidas += 1;
-    movimientos.push({
-      de: d.f.frenteId,
-      a: a.f.frenteId,
-      unidades: 1,
-      toneladasRecuperadas: ganancia,
-    });
-  }
-  const filas: FilaReasignacion[] = estado.map(e => {
-    const despues = flotaRequerida(e.f.cuotaTDia, e.f.ciclo, e.flota, e.horas, e.f.toneladasPorViaje);
-    return {
-      ...despues,
-      frenteId: e.f.frenteId,
-      nombre: e.f.nombre ?? e.f.frenteId,
-      flotaInicial: e.antes.flotaAsignada,
-      recibidas: e.recibidas,
-      cedidas: e.cedidas,
-      deficitAntes: e.antes.deficitTDia,
-      cubrimientoAntes: e.antes.cubrimiento,
-      capacidadAntes: e.antes.capacidadTDia,
-    };
-  });
-  const deficitAntes = filas.reduce((s, f) => s + f.deficitAntes, 0);
-  const deficitDespues = filas.reduce((s, f) => s + f.deficitTDia, 0);
-  const alertas = filas
-    .filter(f => f.deficitTDia > 1e-6)
-    .map(
-      f =>
-        `${f.nombre}: siguen faltando ${f.deficitTDia.toFixed(0)} t/día; no hay tractomulas ociosas que ceder o se alcanzó maxExtra.`
-    );
-  return {
-    frentes: filas,
-    movimientos,
-    deficitAntesTDia: deficitAntes,
-    deficitDespuesTDia: deficitDespues,
-    ociosasAntes: estado.reduce((s, e) => s + e.antes.equiposOciosos, 0),
-    ociosasDespues: filas.reduce((s, f) => s + f.equiposOciosos, 0),
-    toneladasRecuperadas: movimientos.reduce((s, m) => s + m.toneladasRecuperadas, 0),
-    cubrimientoPromedioAntes: promedio(
-      filas.map(f => cociente(f.capacidadAntes, f.deficitAntes + f.capacidadAntes))
-    ),
-    cubrimientoPromedioDespues: promedio(
-      filas.map(f => cociente(f.capacidadTDia, f.deficitTDia + f.capacidadTDia))
-    ),
-    alertas,
-  };
+export function reasignarFlota(frentes: FrenteFlota[],trasladoMin=0): ResultadoReasignacion {
+ const data=frentes.map(f=>{
+  const horas=f.horasDisponiblesDia??f.ciclo.horasUtiles??PARAMS_TRANSPORTE.horasDisponiblesDia;
+  const peso=f.toneladasPorViaje??f.ciclo.pesoViaje??cociente(f.ciclo.toneladasEquipoDia,f.ciclo.viajesEquipoDia);
+  const inicial=flotaRequerida(f.cuotaTDia,f.ciclo,f.flota,horas,peso);
+  return {f,inicial,horas,peso};
+ });
+ const plan=mover14(data.map(({f,horas,peso,inicial})=>({
+  id:f.frenteId,frente:f.frenteId,nombre:f.nombre??f.frenteId,grupo:f.grupo??String(peso),meta:f.cuotaTDia,
+  mulas:f.flota,capacidad:inicial.viajesCompletos*peso,ciclo:f.ciclo.cicloMin,horas,peso,piso:f.minFlota,maxExtra:f.maxExtra
+ })),trasladoMin);
+ const filas=plan.filas.map((r,j)=>{
+  const {f,inicial,horas,peso}=data[j];
+  const despues=flotaRequerida(f.cuotaTDia,f.ciclo,r.mulas-r.cedidas+r.recibidas,horas,peso);
+  return {...despues,frenteId:r.id,nombre:r.nombre,flotaInicial:r.mulas,recibidas:r.recibidas,cedidas:r.cedidas,
+    deficitAntes:r.falta,cubrimientoAntes:cociente(r.antes,r.meta),capacidadAntes:r.antes,capacidadTDia:r.despues,
+    capacidadEntera:r.despues,deficitEntero:r.pendiente,deficitTDia:r.pendiente,cubrimiento:cociente(r.despues,r.meta),
+    alerta:r.pendiente>1e-6?r.nombre+": siguen faltando "+r.pendiente.toFixed(1)+" t/día con viajes completos.":""};
+ });
+ const total=frentes.reduce((s,f)=>s+f.cuotaTDia,0);
+ return {frentes:filas,movimientos:plan.movimientos,deficitAntesTDia:Math.max(0,total-plan.antes),
+   deficitDespuesTDia:Math.max(0,total-plan.despues),ociosasAntes:plan.filas.reduce((a,b)=>a+b.ofrece,0),
+   ociosasDespues:plan.filas.reduce((a,b)=>a+b.ofrece-b.cedidas,0),
+   toneladasRecuperadas:plan.despues-plan.antes,cubrimientoPromedioAntes:cociente(plan.antes,total),
+   cubrimientoPromedioDespues:cociente(plan.despues,total),alertas:filas.map(f=>f.alerta).filter(Boolean)};
 }
+
 export function capacidadLabor(
   eq: Equipo,
   p: Periodo,
@@ -689,7 +608,7 @@ export function calcularCapacidadFrente(
     noNeg(p.tCargaDescarga) +
     (2 * noNeg(opciones?.km ?? 0)) / Math.max(1, finito(p.velKmh));
   const viajes = Math.floor(cuota / Math.max(0.01, noNeg(p.tViaje) * 0.9));
-  const transportes = filas.filter(f => f.labor === "Transporte");
+  const transportes = filas.filter(f => f.labor === "Transporte" && !/vag[oó]n|colero|cuadrilla|remolque|persona/i.test(f.origen));
   const unidades = suma(transportes, f => f.unidades);
   // Transporte según el libro CapacidadFrentes V11: ciclo por distancia y flota requerida hacia atrás.
   const transporte = {
@@ -698,20 +617,22 @@ export function calcularCapacidadFrente(
       km: noNeg(opciones?.km ?? 0),
       toneladasPorViaje: noNeg(p.tViaje),
       horasDisponiblesDia: opciones?.horasTransporte,
+      perfil: opciones?.perfilTransporte,
+      minutosManiobraFrente: opciones?.minutosManiobraFrente,
       minutosEsperaIngenio: opciones?.minutosEsperaIngenio,
       minutosPorKmVacio: opciones?.minutosPorKmVacio,
       minutosPorKmCargado: opciones?.minutosPorKmCargado,
     }),
   };
   const flota = flotaRequerida(
-    cuota,
+    frente.tDia,
     transporte,
     unidades,
-    opciones?.horasTransporte ?? PARAMS_TRANSPORTE.horasDisponiblesDia,
+    transporte.horasUtiles,
     noNeg(p.tViaje)
   );
   const alertaFlota =
-    unidades > 0 && flota.alerta && cuota > 0 && cuota >= frente.tDia ? flota.alerta : "";
+    frente.tDia > 0 ? flota.alerta : "";
   const hUnidad = cociente(
     cuota,
     unidades *
