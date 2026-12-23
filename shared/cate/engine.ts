@@ -171,7 +171,7 @@ export function demandaLabor(frente: Frente, labor: Labor, equipos: Equipo[]): n
  * El operador se valora una vez en el equipo y se clasifica al consolidar. */
 type Contrato13 = {
   cargo: string; idCargo?: string; salario: number; retenido: number; tenencia: number;
-  diasSemana: number; reserva: number; horas: number; ordinarias?:number; hTransporte: number;
+  diasSemana: number; reserva: number; horas: number; netas?:number; turnoMulero?:boolean; ordinarias?:number; hTransporte: number;
   paquetes: Record<number, number>; seleccionado: number; alquilerBase: number;
   grupoRuta?: { vagon:boolean;relacion:number;carga:number;recorridos:Array<{nombre:string;km:number;tDia:number;vial:any}> };
 };
@@ -210,7 +210,7 @@ export function costoEquipo(eq: Equipo, mix: MixEquipo | undefined, paqueteId: s
       const remolque=grupo.find(x=>contrato13(x)?.grupoRuta?.vagon);
       const avances=g.recorridos.reduce((s,r)=>s+(r.vial?.tren14?.a??0)+(r.vial?.tren14?.i??0),0);
       const habilitados=Math.min(camion?.unidades??0,Math.max(0,Math.floor((remolque?.unidades??0)/g.relacion)-avances));
-      const motor=transporteDiario13({recorridos:g.recorridos,horasUtiles:acuerdo.horas*p.factorUso*p.disponibilidadMecanica,
+      const motor=transporteDiario13({recorridos:g.recorridos,horasUtiles:acuerdo.netas??(acuerdo.horas*p.factorUso*p.disponibilidadMecanica),
         efectivo:(camion?.rendTH??0)*p.factorUso*p.disponibilidadMecanica*p.eficienciaOperacional,
         horas:acuerdo.horas,velocidad:p.velKmh,cola:p.tCargaDescarga,tViaje:g.carga});
       const limite=motor.asignar(habilitados),diario=motor.despachar(Math.min(limite,demanda),p.diasConCaña??p.diasOperacion);
@@ -224,7 +224,7 @@ export function costoEquipo(eq: Equipo, mix: MixEquipo | undefined, paqueteId: s
     const horas = hMes * unidades;
     const operador = acuerdo.idCargo && cargos?.find(c => c.id === acuerdo.idCargo);
     const plantilla = jornadas13({puestos:acuerdo.cargo ? unidades : 0,
-      esquema:frente.turno === "12/24" ? "12x24" : frente.turno,per:p,
+      esquema:frente.turno === "12/24" || (acuerdo.turnoMulero && frente.turno==="3x8") ? "12x24" : frente.turno,per:p,
       semana:p.jornadaMaxSemanal,dias:p.diasConCaña ?? p.diasOperacion,pagados:p.diasPagados,
       diasSemana:acuerdo.diasSemana,reserva:acuerdo.reserva,horasOrdinariasDia:acuerdo.ordinarias,
       salario:operador ? operador.salarioBase : acuerdo.salario,auxilio:operador ? operador.auxilio : undefined});

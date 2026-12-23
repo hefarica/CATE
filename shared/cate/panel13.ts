@@ -580,10 +580,18 @@ export function montar13(host:HTMLElement, api:any={}){
   const her=p?[['','Heredar']]:[],metodo=leer(p+'cobroRuta')??e.cobroRuta;
   const conPrecio=['Cambio','Trayecto','Extra'].includes(metodo);
   return grid(sel(p+'politicaRuta','Cambios de turno diarios',[...her,['DosCambios','Máximo 2 · 8 h solo para comparar'],['Comparar','Permitir 3 con transporte valorado']])+
-   sel(p+'cobroRuta','Transporte de personal',[...her,['Pendiente','Por cotizar'],['Referencia','Promedio de flota · CATE 2026'],['Trayecto','Por trayecto de un vehículo'],['Cambio','Por ida y regreso de un vehículo'],['Extra','Solo trayectos del tercer cambio'],['Incluido','Incluido en otra tarifa']])+
-   inp(p+'vehiculosRuta','Vehículos por cambio',p?e.vehiculosRuta:1)+
+   sel(p+'cobroRuta','Ruta adicional para la cuadrilla',[...her,['Apoyo','Sin ruta adicional · supervisión y apoyo'],['Pendiente','Por cotizar'],['Referencia','Promedio de flota · CATE 2026'],['Trayecto','Por trayecto de un vehículo'],['Cambio','Por ida y regreso de un vehículo'],['Extra','Solo trayectos del tercer cambio'],['Incluido','Incluido en otra tarifa']])+
+   (metodo==='Apoyo'?'':inp(p+'vehiculosRuta','Vehículos por cambio de la cuadrilla',p?e.vehiculosRuta:1))+
    (conPrecio?inp(p+'precioRuta',metodo==='Cambio'?'COP por ida y regreso':'COP por trayecto adicional o sencillo',p?e.precioRuta:0):''))+
-   (p?'':ayuda('Cada cambio necesita entrada y salida. En 25 días, dos cambios requieren 100 trayectos por vehículo y tres requieren 150. Se liquida una sola ruta por frente, aparte del transporte de caña, el auxilio de nómina y la camioneta del taller.')+
+   titulo('Conductores de tractomula · 06–18 y 18–06')+
+   ayuda('Los muleros viajan con supervisión y apoyo. Solo cotizá arriba una ruta adicional para la cuadrilla cuando se contrate. Los cambios del resto del personal son independientes.')+
+   grid(inp(p+'relevo.km','Base al punto de relevo · km',e.relevo?.km??'Estimado según origen')+
+    inp(p+'relevo.ida','Apoyo de ida · km/h',e.relevo?.ida??'Media del proyecto')+
+    inp(p+'relevo.regreso','Apoyo de regreso · km/h',e.relevo?.regreso??'Media del proyecto')+
+    inp(p+'relevo.margen','Llegar antes del relevo · min',e.relevo?.margen??0)+
+    inp(p+'relevo.netas','Tractomula · horas útiles/día',e.relevo?.netas??'Automático'))+
+   ayuda('Si ingresás horas útiles, ya deben descontar paradas por mantenimiento y varadas. El cálculo automático aplica uso y disponibilidad. Ejemplo del programa V11, 17 h útiles en 24 h. Esta variable solo afecta el transporte de caña.')+
+   (p?'':
     (metodo==='Referencia'?nota('Referencia de flota completa · '+cop(referenciaRuta14,2)+' por sentido. El modelo económico CATE 2026 presupuestó $540.721.241 al año en dos frentes manuales. Se divide por 301 días, dos frentes, dos cambios y dos trayectos. Es una sensibilidad, no una cotización por bus.'):
     metodo==='Pendiente'?nota('Mientras falte el precio, los márgenes y tarifas son parciales. No se recomienda el tercer cambio.'):metodo==='Extra'?nota('Usalo cuando los dos primeros cambios ya estén pagados en otra partida. Solo se suma el tercero.'):''));
  }
@@ -601,12 +609,33 @@ export function montar13(host:HTMLElement, api:any={}){
    lineas+'<div class="row space">'+btn('nuevoAdm','+ Agregar cargo')+btn('baseAdm','Agregar jefatura y auxiliar de referencia')+'</div>'+
    ayuda('Básicos de referencia del modelo económico CATE 2026 · Jefe de operaciones $5.000.000 y auxiliar $2.000.000 al mes. Se agregan a F1 y quedan editables. Marcá “Incluido en generales” si ya están cubiertos.');
  }
+ function mulerosUI(f:any){
+  const m=f.relevosMuleros;
+  if(!m?.rutas.length)return '';
+  const filas=m.rutas.map((x:any)=>[x.nombre,n(x.mulas),n(x.km,2),n(x.ida,1),n(x.regreso,1),n(x.margen,0),
+   x.franjas[0].salir+' → 06:00 → '+x.franjas[0].retorno,x.franjas[1].salir+' → 18:00 → '+x.franjas[1].retorno]);
+  return '<section class="relevos14"><div class="row split"><h3>Relevos de tractomula · '+esc(f.id)+'</h3>'+btn('configRuta','Ajustar tiempos')+'</div>'+
+   '<b>06–18 y 18–06 · '+n(m.puestos)+' puestos por turno · '+n(m.cambios)+' cambios en '+n(m.dias)+' días · $0 de ruta adicional</b>'+
+   ayuda('Viajan con el supervisor y vehículos de apoyo. Cada horario indica salida de la base, relevo y regreso a la base. Los turnos de 12 h cubren '+n(m.coberturas)+' turnos de conducción en el período. El pago del conductor sigue en la nómina o en el paquete de transporte.')+
+   tabla('Origen|Mulas en ruta|km al relevo|Ida min|Regreso min|Anticipo min|Mañana|Tarde',filas)+
+   ayuda((m.rutas.some((x:any)=>x.estimado)?'Estimación. Los datos vacíos usan como referencia los kilómetros al ingenio o la velocidad media del proyecto. Confirmá el recorrido de apoyo. ':'')+'Cada fila es un recorrido de referencia. Si comparten vehículo, coordiná la secuencia de paradas. El traslado no inmoviliza la tractomula.')+
+   '<details><summary>Capacidad y tiempos de caña · '+n(m.utiles,2)+' h útiles por mula y día</summary>'+
+   ayuda((m.netasManuales?'Ventana neta ingresada. Sustituye los factores de uso y disponibilidad para los viajes.':'Ventana del frente × uso × disponibilidad.')+' El ciclo puede cruzar las 18:00. La operación diaria va de 06:00 a 06:00.')+
+   tabla('Origen|t/viaje|Cargado min|Vacío min|Servicios y espera min|Ciclo min|Viajes requeridos|Viajes del plan|t/día',m.rutas.map((x:any)=>[x.nombre,n(x.peso,2),n(x.cargado,1),n(x.vacio,1),n(x.servicios,1),n(x.ciclo,1),n(x.viajesNecesarios),n(x.viajes),n(x.servidas,2)]))+
+   tabla('Origen|Cuota de viajes por mula¹|Minutos máximos por ciclo|Holgura min/ciclo|Vueltas posibles por tiempo',m.rutas.map((x:any)=>[x.nombre,n(x.vueltasMin),x.maxMin==null?'Sin mula':n(x.maxMin,1),x.holgura==null?'—':n(x.holgura,1),n(x.viajesEnteros)]))+
+   ayuda('¹ Carga de la mula más exigida al repartir viajes enteros. Una holgura negativa indica los minutos a recuperar por ciclo. Las bahías, el abastecimiento de vagones y el rendimiento pueden restringir más la entrega.')+
+   titulo('Referencia V11 · misma cuota y carga')+
+   ayuda('Comparación independiente con 17 h útiles, 21,9 km/h en ambos sentidos y 70 min de paradas por viaje. La flota entera exige completar cada retorno dentro de la ventana. El presupuesto usa el ciclo activo con sus propios tiempos y avances.')+
+   tabla('Origen|t/día objetivo|Ciclo min|Viajes medios|Horas de flota/día|Mulas promedio|Viajes completos por mula|Mulas enteras',m.rutas.map((x:any)=>{const v=x.referencia;return [x.nombre,n(x.meta,1),n(v.ciclo,1),n(v.viajes,2),n(v.horas,2),n(v.continuas,2),n(v.posibles),v.enteras==null?'Sin ciclo completo':n(v.enteras)];}))+
+   '</details></section>';
+ }
  function transporteUI(f:any){
   const r=f.transportePersonal;
   const parcial=r.pendiente,limitado=!r.permitida;
-  return '<section class="ruta14"><div class="row split"><h3>Transporte del personal · '+esc(f.id)+'</h3>'+btn('configRuta','Revisar transporte y administración')+'</div>'+
+  if(r.modo==='Apoyo')return mulerosUI(f)+ayuda('Cuadrilla sin ruta adicional. Si se contrata un vehículo aparte, indicá su cobro en Transporte y administración.');
+  return mulerosUI(f)+'<section class="ruta14"><div class="row split"><h3>Ruta adicional de la cuadrilla · '+esc(f.id)+'</h3>'+btn('configRuta','Revisar transporte y administración')+'</div>'+
    '<div class="row"><b>'+r.cambios+' cambios/día × ida y regreso × '+r.dias+' días</b><span> · '+n(r.cambios*2*r.dias)+' trayectos de flota · '+n(r.vehiculos)+' vehículo(s) por cambio</span></div>'+
-   ayuda((parcial?'Falta la cotización. El margen y el piso excluyen este transporte.':r.modo==='Incluido'?'Ruta cubierta en otra partida. No se vuelve a cobrar.':r.unidad+' · '+n(r.facturados)+' × '+cop(r.precio,2)+' = '+cop(r.costo)+' directos · '+cop(r.costo*(1+q.per.ggPct))+' con generales.')+
+   ayuda((parcial?'Falta la cotización de la cuadrilla. Si el único traslado es el de los muleros, elegí «Sin ruta adicional» en Transporte y administración.':r.modo==='Incluido'?'Ruta cubierta en otra partida. No se vuelve a cobrar.':r.unidad+' · '+n(r.facturados)+' × '+cop(r.precio,2)+' = '+cop(r.costo)+' directos · '+cop(r.costo*(1+q.per.ggPct))+' con generales.')+
    (r.modo==='Referencia'?' Estimación anual prorrateada, no precio pactado.':'')+
    (limitado?' Turno de 8 h fuera de las alternativas disponibles.':e.politicaRuta==='DosCambios'?' El turno de 8 h se conserva como comparación.':''))+'</section>';
  }
@@ -618,11 +647,11 @@ export function montar13(host:HTMLElement, api:any={}){
   return '<section class="relevos14"><div class="row split"><h3>Seis escenarios con cobertura de 24 horas</h3><span class="ey">MM COP del período</span></div>'+
    ayuda('Los jornales se facturan en '+e.dias+' días activos. El servicio tercerizado y la nómina propia cubren '+e.pagados+' días de pago. La planta incluye cargas y relevos. Cada columna muestra el costo directo de un cargo.')+
    tabla('Cargo|Puestos|Propio 8 h|Jornal 8 h|Tercerizado 8 h|Propio 12 h|Jornal 12 h|Tercerizado 12 h',directos,(_,j)=>j===4)+
-   titulo('Resultado de todo el frente · venta constante')+ayuda('Ingreso de referencia '+mm(f.ingreso)+' MM COP. Se recalculan la supervisión, los equipos y el transporte del personal. Los costos de ruta ya están en el total. 8 h requiere tres cambios por día. En 12 h se usan dos cambios.')+
+   titulo('Resultado de todo el frente · venta constante')+ayuda('Ingreso de referencia '+mm(f.ingreso)+' MM COP. Se recalculan la supervisión, los equipos y el transporte del personal. Los costos de ruta ya están en el total. La cuadrilla requiere tres cambios en 8 h y dos en 12 h. Los muleros mantienen sus dos cambios con apoyo.')+
    tabla('Alternativa|Planta o jornales|Apoyos MM|Ruta MM|Costo frente MM|Utilidad MM|Margen|Piso COP/t|Revisión',sim.casos.map(x=>[etiqueta(x),x.personas?n(x.personas)+' personas':n(x.jornales)+' jornales',mm(x.directo),r.pendiente?'Por cotizar':mm(x.ruta.costo),mm(x.costo),mm(x.utilidad),pct(x.margen),cop(x.piso,2),x.condicion]))+
-   nota('<b>Tercer cambio por jornal · '+n(sim.extra)+' trayectos adicionales de la flota en el período</b><br>'+
+   (r.modo==='Apoyo'?nota('Los cambios de muleros se coordinan con supervisión y apoyo. Si el tercer cambio de la cuadrilla requiere una ruta extra, cotizala antes de elegir esa alternativa.'):nota('<b>Tercer cambio de la cuadrilla · '+n(sim.extra)+' trayectos adicionales de la flota en el período</b><br>'+
     (sim.umbral>0?'Si cada trayecto adicional supera '+cop(sim.umbral,2)+' antes de generales, 12 h cuesta menos en el frente completo. ':'El tercer cambio no genera ahorro en el frente, aun sin costo de ruta. ')+
-    (r.pendiente?'Falta cotizar el recorrido para cerrar el margen.':(Math.abs(sim.diferencia)<.005?'Los dos turnos empatan.':(sim.diferencia>0?'12 h':'8 h')+' deja '+cop(Math.abs(sim.diferencia))+' más al período con este precio.')))+
+    (r.pendiente?'Falta cotizar el recorrido para cerrar el margen.':(Math.abs(sim.diferencia)<.005?'Los dos turnos empatan.':(sim.diferencia>0?'12 h':'8 h')+' deja '+cop(Math.abs(sim.diferencia))+' más al período con este precio.'))))+
    ayuda('La comparación mide el costo de cubrir franjas. Los turnos de 12 h requieren revisar relevos y descansos de cada persona antes de contratar. Una alternativa excluida por transporte se muestra solo como referencia.')+
    tabla('Cargo|Alternativa para este turno|Directo MM|Δ utilidad con GG MM|Δ margen (pp)',sim.cargos.map(c=>[c.nombre,c.mejor?c.mejor.vinculo+' · '+c.mejor.horas+' h':c.puestos?'Solo comparación':'No aplica',c.mejor?mm(c.mejor.costo):'—',c.mejor?mm(c.ahorro):'—',c.mejor?n(c.pp,3):'—']))+'</section>';
  }
@@ -877,7 +906,7 @@ export function montar13(host:HTMLElement, api:any={}){
    '<div class="plano"><p class="ey">'+esc(f.id)+' · '+esc(f.modo)+' · '+ht(f.turno)+' · '+n(f.km,1)+' km · '+n(f.plazasTotales)+' plazas y coberturas'+(f.porDemanda?.puestosDia?' · '+n(f.porDemanda.puestosDia)+' por jornal al día':'')+(f.corteManual?' · '+n(f.flota.corteros)+' de corte por t':'')+'</p>'+
    (!q.aptoOperativo?'<div class="hint" style="margin-bottom:14px"><b>'+(q.presupuestoPosible?'Presupuesto calculado. Revisá la programación.':'Revisá las condiciones de la simulación.')+'</b> '+esc(f.alertas.filter((x:string)=>/jornada|guardavías|incumple|requiere |sin capacidad|recogedores/.test(x)).join(' ')||'Revisá los controles de capacidad y jornada antes de programar.')+'</div>':'')+
    ([0,2,11].includes(tab)?propuestaTrenes14(f,uiCiclo):'')+
-   (tab===0||tab===3||tab===4||tab>=8&&tab<=10?transporteUI(f):'')+
+   (tab===0||tab===3||tab===4||tab>=8&&tab<=11?transporteUI(f):'')+
    (tab===0||tab===2?resumenFlota14(q,f,uiCiclo):'')+
    (tab===0?organigrama14(q,f,extra).html+estructura14(q,f,extra).html+compararRelevos(f)+presupuestoJornales(f,recomendacionesApoyo14(q,f)):'')+
    ((tab===3||tab===7)?decisionApoyos(f):'')+

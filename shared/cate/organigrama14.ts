@@ -159,7 +159,7 @@ export function organigrama14(plan:any,f:any,extra:any={}){
  // Los importes de referencia de los servicios integrales se excluyen de la suma.
  const total=suma(filas,'total'),nomina=suma(filas,'propia'),servicios=suma(filas,'contrato'),retenido=suma(filas,'retenido');
  const transporte=f.transportePersonal?.costo??0;
- const movilidad=f.transportePersonal?.pendiente?'transporte de personal por cotizar':f.transportePersonal?.modo==='Incluido'?'transporte de personal incluido':cop(transporte)+' de transporte de personal';
+ const movilidad=f.transportePersonal?.modo==='Apoyo'?'relevos con supervisión y apoyo, sin cobro adicional':f.transportePersonal?.pendiente?'transporte de personal por cotizar':f.transportePersonal?.modo==='Incluido'?'transporte de personal incluido':cop(transporte)+' de transporte de personal';
  const otros=base.fueraPersonal-suma(admin,'total')-suma(taller.filas,'total')-transporte;
  const diferencia=f.costo-(total+otros+transporte+base.gg);
  if(!Number.isFinite(diferencia)||Math.abs(diferencia)>.01||Math.abs(nomina+servicios+retenido-total)>.01)

@@ -134,7 +134,7 @@ export function aCRM13(plan:any):ModeloInput {
    const n=paq13(row), cl=clase13(row.tipo);
    const labor:Labor=cl==='Cosechadora'?'Corte mecanico':cl==='Tractor'?'Cadeneo':cl==='Alzadora'?'Alce':'Transporte';
    const op=dotacion13(f,claseCargo13[cl]);
-   const operacion13={cargo:claseCargo13[cl]||'',idCargo:idsCargo[claseCargo13[cl]],porTurno:op?row.unidades:0,grupos:num13(op?.grupos),
+   const operacion13={netas:f.relevosMuleros?.netasManuales?f.flota.horasUtiles:undefined,turnoMulero:cl==='Tractomula'&&op?.hTurno===12,cargo:claseCargo13[cl]||'',idCargo:idsCargo[claseCargo13[cl]],porTurno:op?row.unidades:0,grupos:num13(op?.grupos),
       plantilla:num13(op?.plantilla),nomina:num13(op?.costoPropio),ordinarias:op?.horasOrdinariasDia,salario:num13(op?.salario),
       retenido:num13(e.retenido),tenencia:num13(e.tenencia),diasSemana:num13(e.diasSemana,7),
       reserva:num13(e.reserva),horas:num13(e.frentes?.[f.id]?.horas,num13(e.horas,24)),
@@ -181,7 +181,7 @@ export function aLocal13(plan:any,z:any) {
    cadMec:ing.cadeneoMecanico,alce:ing.alce,flete:ing.fleteFijo,fleteKm:ing.fleteKm,cana:0,costoCana:0});
   local.Rutas.push({frente,ingenio:ing.id,km:rutasKm13(f)});
   local.Frentes.push({id:frente,ingenio:ing.id,modo:manual?'Manual':'Mecánico',pctManual:manual?1:0,
-   rotacion13:turno13(f),grupos13:turno13(f)==='2x12'?2:3,horasPorTurno13:24/turnos,
+   ...(f.relevosMuleros?.netasManuales?{horasNetasRuta:f.flota.horasUtiles}:{}),rotacion13:turno13(f),grupos13:turno13(f)==='2x12'?2:3,horasPorTurno13:24/turnos,
    ha:num13(f.hectareas,tch>0?f.t*e.dias/tch:0),tch,meta:f.t,turnos,horas:num13(e.frentes?.[frente]?.horas,num13(f.horas,num13(e.horas,p.horasPorDia))),diasSemana:num13(e.diasSemana,7),
    destinoValidado:'No',ciclo:'Completos',destajo,corteros:f.flota.corteros,tCortero:num13(e.cortePersona),
    relevos:'No',rutaPropia:'Sí',velocidad:p.velKmh,espera:p.tCargaDescarga,carga:f.ciclos?.tViaje??p.tViaje});

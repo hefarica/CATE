@@ -219,6 +219,8 @@ export function tablas13(plan:any,extra:any=plan.datos14?.extra??{}):Record<stri
     const filas=out[nombre]?tabla.slice(1):tabla;
     (out[nombre]??=[]).push(...filas.map(r=>r.map(cell)));
   };
+  const relevos=sheet('Relevos de muleros','Frente|Origen|Puestos en ruta|Turno|Días|Base a relevo km|Vel. ida km/h|Vel. regreso km/h|Ida min|Regreso min|Anticipo min|Salida de base|Cambio|Regreso a base|Trayecto de apoyo|Costo adicional COP');
+  const paralelo=sheet('Contraste de transporte','Frente|Origen|Meta t/d|km a ingenio|t/viaje|Min cargado|Min vacío|Min servicios|Ciclo min|Horas útiles plan|Viajes plan/d|t plan/d|Mulas en ruta|V11 h útiles|V11 km/h|V11 fijos min|V11 ciclo min|V11 viajes medios|V11 h flota/d|V11 mulas medias|V11 viajes enteros/mula|V11 mulas enteras|Viajes/mula exigidos|Máx. min/ciclo del plan|Holgura min/ciclo del plan');
   const adm=sheet('Planta administrativa','Frente|Cargo|Plazas|Modalidad|Básico COP/mes|Fuente|Precio por día COP|Días|Costo COP|Proveedor');
   for(const f of list){
     for(const [k,rows] of Object.entries(tablasCiclo14(plan,f)))anexar(k,rows);
@@ -226,6 +228,15 @@ export function tablas13(plan:any,extra:any=plan.datos14?.extra??{}):Record<stri
     anexar('Plantilla por puesto',plantilla.tabla);
     anexar('Tarifas por rubro',tarifas.filas);
     anexar('Cierre por tarifa',tarifas.resumen);
+    if(f.relevosMuleros){
+     const m=f.relevosMuleros;
+     resumen(f.id+' · relevos de muleros',m.cambios,'Cambios de turno compartidos con supervisión y apoyo. Sin ruta adicional.');
+     for(const x of m.rutas){
+      const v=x.referencia;
+      for(const h of x.franjas)relevos(f.id,x.nombre,x.mulas,h.turno,m.dias,x.km,x.vIda,x.vRegreso,x.ida,x.regreso,x.margen,h.salir,h.cambio,h.retorno,x.estimado?'Estimado':'Ingresado',m.costoAdicional);
+      paralelo(f.id,x.nombre,x.meta,x.kmCana,x.peso,x.cargado,x.vacio,x.servicios,x.ciclo,m.utiles,x.viajes,x.servidas,x.mulas,17,21.9,v.fijos,v.ciclo,v.viajes,v.horas,v.continuas,v.posibles,v.enteras??'Sin ciclo',x.vueltasMin,x.maxMin??'',x.holgura??'');
+     }
+    }
     if(f.transportePersonal){
      const t=tablasRelevos14(plan,f);
      anexar('Rutas de personal',t.rutas);anexar('Modalidades y turnos',t.opciones);

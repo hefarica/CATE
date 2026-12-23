@@ -1,7 +1,7 @@
 /** Diseño de un frente nuevo. El objeto de entrada normalizado se puede volver a utilizar.
  * Los precios de oferta son propuestas, nunca ingresos reales ni compromisos.
  */
-import { validarMovilidad14, rutaPersonal14, administracion14 } from './movilidad14';
+import { validarMovilidad14, planRelevo14, rutaPersonal14, administracion14 } from './movilidad14';
 import { PERIODO_BASE, INGENIOS_BASE, CARGOS_BASE, EQUIPOS_BASE, MIX_BASE } from './seed';
 import { MUNICIPIOS, INGENIOS_UBICACIONES, distanciaKm } from './ubicacion';
 import { clavesApoyo14, basesApoyo14, baseApoyo14, clavesJornal14, guia14, vincular14, validarSoportes14, servicioRotativo14 } from './jornal14';
@@ -35,7 +35,7 @@ export function normalizar13(x:any){
  dias:25,pagados:30,horas:24,semana:42,diasSemana:7,reserva:.05,turno:'Auto',pago:'Auto',paquete:0,guardas:0,minimo:5,
  cobertura:1,jornal8:0,jornal12:0,turnosGuardas:0,diasGuardas:null,numero:1,tHa:115,vagones:1,cortePersona:3.5,ayudantes:3,
  supervisores:1,despachadores:1,monitores:0,recogedores:-1,minimoRecogedores:2,vinculoRec:"Auto",rec8:0,rec12:0,vinculoAyu:"Auto",ayu8:0,ayu12:0,baseJornal:'Cargo',basePorApoyo:{},soportesJornal:[],vinculoDes:'Propio',des8:0,des12:0,utilidadJornal:0,mesJornal:'',descansoJornal:0,tarifaOperador:'Contrato',tarifaTaller:'Contrato',turnoTaller:'Dia',jornadaDetallada:0,ord12Apoyo:7,ord8Apoyo:8,preciosJornal:{},margenJornal:{},proveedoresApoyo:{},plazo:30,capital:0,retenido:0,tenencia:0,
- politicaRuta:'DosCambios',cobroRuta:'Pendiente',precioRuta:0,vehiculosRuta:1,administracion:[],
+ politicaRuta:'DosCambios',cobroRuta:x?.trenes?.activo===1&&!x.precioRuta?'Apoyo':'Pendiente',precioRuta:0,vehiculosRuta:1,administracion:[],
  fleteCalculo:'Lineal',fleteTabla:'Integral',km:{},pesos:{},precios:{},ofertas:{},salarios:{},equipos:{},fijas:{},ajustes:{},paquetes:{},frentes:{},...structuredClone(x)};
  e.nombre=String(e.nombre||'').trim()||'Proyecto de cosecha';
  require13(seria(e.meta,0.000001,.999999),'Ingresá una meta de margen sobre ventas superior a 0 % e inferior a 100 %.');
@@ -130,7 +130,7 @@ function dimension13(e:any,id:string,per:any,ingenio:any,baseReal:boolean,elegid
   return compararTrenes14(opciones,e,p=>dimension13(e,id,per,ingenio,baseReal,p));
  }
  const ciclos=perfil?{...perfil,trayectos:undefined}:undefined;
- const flota=flota13({modo:e.modo,t,dias:d,horas:e.horas,per,ciclos,rutas:perfil?.trayectos??rutas,equipos:fichas,fijas:e.fijas,cortePersona:e.cortePersona,vagonesPorTracto:e.vagones});
+ const flota=flota13({modo:e.modo,t,dias:d,horas:e.horas,netas:e.relevo?.netas,per,ciclos,rutas:perfil?.trayectos??rutas,equipos:fichas,fijas:e.fijas,cortePersona:e.cortePersona,vagonesPorTracto:e.vagones});
  if(perfil)flota.alertas.push(...perfil.advertencias);
  const tm=flota.toneladasMes,km=flota.km;
  // El contratista cobra las toneladas realizables. La cuadrilla limita la capacidad
@@ -184,11 +184,12 @@ function dimension13(e:any,id:string,per:any,ingenio:any,baseReal:boolean,elegid
    const tecnica=demandaTecnica14(original,fila,per,tarifasTec);
    const porDemandaPM=original.modeloMtto===1||(!original.modeloMtto&&e.tarifaTaller==='Demanda');
    const personaId=ops13[fila.tipo];
-   const horaGuia=personaId?referenciaHora14(e,personaId,hTurno):0;
+   const turnoOp=personaId==='C9'&&turno==='3x8'?'12x24':turno;
+   const horaGuia=personaId?referenciaHora14(e,personaId,turnoOp==='3x8'?8:12):0;
    const estimar=original.calcularOperador===1||(!original.calcularOperador&&e.tarifaOperador==='Jornal');
    const eq={...original,horaExterna:estimar?horaGuia:original.horaExterna,mttoTerceroH:porDemandaPM?tecnica.porHora:original.mttoTerceroH,
     ...(porDemandaPM?{horasTecnicasCalculadas:tecnica.horas}: {})};
-   const operador=ops13[fila.tipo]?cargar(ops13[fila.tipo],fila.unidades,turno):null;
+   const operador=ops13[fila.tipo]?cargar(ops13[fila.tipo],fila.unidades,turnoOp):null;
    const paquetes=Array.from({length:10},(_,i)=>{
     const oferta=e.ofertas[fila.tipo]?.[i+1];
     const parametro=i===8?'canonMes':i===9?'precioOfertaT':'alquilerH';
@@ -260,7 +261,7 @@ function dimension13(e:any,id:string,per:any,ingenio:any,baseReal:boolean,elegid
    if(paq.operadorEnCanon||[5,10].includes(paq.numero)){
     const informado=row.eq['salarioP'+paq.numero]||0;
     const base=informado||op.salario;
-    const sim=cargar(op.cargoId,row.unidades,turno,{salario:base,horasOrdinariasDia:turno==='3x8'?e.ord8Apoyo:e.ord12Apoyo});
+    const sim=cargar(op.cargoId,row.unidades,op.esquema,{salario:base,horasOrdinariasDia:op.esquema==='3x8'?e.ord8Apoyo:e.ord12Apoyo});
     const pago=paq.maquina, nomina=sim.costoPropio;
     const volumen=paq.numero===9?row.unidades:paq.numero===10?row.toneladas:row.horasMes;
     const desg=sim.detalle;
@@ -379,7 +380,7 @@ function dimension13(e:any,id:string,per:any,ingenio:any,baseReal:boolean,elegid
  if(e.minimo<5)alertas.push('La reducción de puestos de seguridad vial requiere validar los cruces en campo.');
  require13(guardia.turnos*guardia.hTurno===24&&guardia.activosDia===guardia.puestos*guardia.turnos&&guardia.jornales*guardia.hTurno===guardia.puestos*24*d,'Falta cobertura de 24 h en guardavías.');
  if(!best.valida&&(guardia.admisible||best.cobertura<e.cobertura||best.ps.some((x:any)=>!x.valido)))alertas.push('La configuración fijada incumple cobertura o tarifas válidas. Se presenta solo para análisis.');
- if(turno!=='3x8'&&personal.some(p=>!p.externo&&p.hTurno===12))alertas.push('Verificá la jornada del personal propio y sus relevos antes de programar. Los jornales externos se valoran por cobertura.');
+ if(personal.some(p=>!p.externo&&p.hTurno===12&&p.puestos))alertas.push('Verificá la jornada del personal propio y sus relevos antes de programar. Los jornales externos se valoran por cobertura.');
  const demanda=personal.filter(p=>p.porDemanda),mensual=personal.filter(p=>p.tercerizado);
  const tercerizados={puestosDia:suma13(mensual,'activosDia'),dias:e.pagados,jornales:suma13(mensual,'jornalesFacturados'),
    jornalesActivos:suma13(mensual,'jornales'),importe:suma13(mensual,'costo'),sinActividad:suma13(mensual,'jornalesSinActividad'),importeSinActividad:suma13(mensual,'costoSinActividad')};
@@ -396,7 +397,7 @@ function dimension13(e:any,id:string,per:any,ingenio:any,baseReal:boolean,elegid
  if(personal.some(q=>q.salarioSolicitado<per.smmlv))alertas.push('Se aplicó el piso salarial configurado. Revisá los salarios ingresados.');
  const resumen=(q:any)=>({turno:q.turno,transportePersonal:q.ruta,costoApoyo:q.costoApoyo,paquete:q.paquete,guardas:q.guardas,pago:q.pago,costo:q.costo,tarifa:q.tarifa,margen:q.margen,apta:q.apta,permitida:q.permitida,cobertura:q.cobertura,mezcla:q.ps.map((r:any)=>'P'+r.numero).join(' · ')});
  const seleccion=seleccion13({labores,corteManual,personal,equipos,flota,costo,recomendacion,toneladas:tm,candidatosTaller:calculoTaller},e.meta,per.ggPct);
- return {id,ciclos,administracion,plazasAdm,costoAdm,transportePersonal:best.ruta,seleccion,alce,corteManual,flete,nombre:e.nombre+' · '+id,t,modo:e.modo,turno,km,rutas:flota.rutas,flota,tHa:e.tHa,ha:t*d/e.tHa,toneladas:tm,
+ return {id,ciclos,administracion,plazasAdm,costoAdm,relevosMuleros:planRelevo14(e,per,flota),transportePersonal:best.ruta,seleccion,alce,corteManual,flete,nombre:e.nombre+' · '+id,t,modo:e.modo,turno,km,rutas:flota.rutas,flota,tHa:e.tHa,ha:t*d/e.tHa,toneladas:tm,
    costo,ingreso,ingresoMeta,tarifa,referencia:tarifaRef,utilidad:ingreso-costo,utilidadMeta:ingresoMeta-costo,margen:ingreso?(ingreso-costo)/ingreso:null,
    alternativas:todos.flatMap(x=>[resumen(x.best),...x.comparativo.map(resumen)]),comparacionTurnos:todos.map(x=>resumen(x.best)),comparacionGuardas:todos.flatMap(x=>x.guardias),
    fijo,variable,pe,peMeta,aporte,guardas:guardia.puestos,pago:guardia.pago,guardia,tarifaComercial:suma13(labores,'tarifaComercial'),
@@ -418,9 +419,9 @@ export function calcular13(datos:any):any{
  require13(pesos.every(q=>seria(q,.0001)),'Cada frente debe tener una participación positiva.');
  const frentes=ids.map((id,j)=>{
   const overrides=e.frentes[id]||{};
-  validarMapa(overrides,['trenes','logistica','politicaRuta','cobroRuta','vehiculosRuta','precioRuta','peso','modo','municipios','fijas','turno','pago','porFranjaApoyo','baseJornal','salarioJornal','basePorApoyo','vinculoDes','despachadores','des8','des12','utilidadJornal','guardas','minimo','paquete','horas','paquetes','equipos','tHa','jornal8','jornal12','recogedores','minimoRecogedores','ofertas','rec8','rec12','vinculoRec','ayudantes','vinculoAyu','ayu8','ayu12','ord8Apoyo','ord12Apoyo','preciosJornal','proveedoresApoyo','margenJornal','salarios','corteManual','fleteTabla','fleteCalculo'],'frente');
+  validarMapa(overrides,['trenes','relevo','logistica','politicaRuta','cobroRuta','vehiculosRuta','precioRuta','peso','modo','municipios','fijas','turno','pago','porFranjaApoyo','baseJornal','salarioJornal','basePorApoyo','vinculoDes','despachadores','des8','des12','utilidadJornal','guardas','minimo','paquete','horas','paquetes','equipos','tHa','jornal8','jornal12','recogedores','minimoRecogedores','ofertas','rec8','rec12','vinculoRec','ayudantes','vinculoAyu','ayu8','ayu12','ord8Apoyo','ord12Apoyo','preciosJornal','proveedoresApoyo','margenJornal','salarios','corteManual','fleteTabla','fleteCalculo'],'frente');
   const det={...e,...overrides,...(e.trenes||overrides.trenes?{trenes:{...e.trenes,...overrides.trenes}}:{}),t:e.t*pesos[j]/pesos.reduce((s,x)=>s+x,0),fijas:{...e.fijas,...overrides.fijas},paquetes:{...e.paquetes,...overrides.paquetes}};
-  for(const k of ['proveedoresApoyo','margenJornal','salarios','basePorApoyo'])det[k]={...e[k],...overrides[k]};
+  for(const k of ['relevo','proveedoresApoyo','margenJornal','salarios','basePorApoyo'])det[k]={...e[k],...overrides[k]};
   for(const k of ['equipos','ofertas','preciosJornal'])det[k]=Object.fromEntries([...new Set([...Object.keys(e[k]),...Object.keys(overrides[k]||{})])].map(key=>[key,{...e[k][key],...overrides[k]?.[key]}]));
   const mist=det.municipios;
   if(overrides.municipios)require13(mist.every((key:string)=>e.municipios.includes(key)),'Las rutas del frente deben pertenecer a los municipios del proyecto.');

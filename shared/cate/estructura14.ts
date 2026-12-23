@@ -154,7 +154,7 @@ export function estructura14(plan:any,f:any,extra:any={}){
       }
       const viaje=f.transportePersonal;
       const costoRuta=l.rutaPersonal??0, costoAdm=l.administracionPlanta??0;
-      const tituloRuta=viaje?.pendiente?'Pendiente de cotización':viaje?.modo==='Incluido'?'Incluida en el contrato':
+      const tituloRuta=viaje?.modo==='Apoyo'?'Relevos en supervisión y apoyo':viaje?.pendiente?'Pendiente de cotización':viaje?.modo==='Incluido'?'Incluida en el contrato':
         viaje?.costo?'Participación de la labor · '+n(100*costoRuta/viaje.costo)+' %':viaje?.modo==='Extra'?'Sin recorrido adicional':'Sin cargo separado';
       const apoyoAdmin:Partida[]=[{grupo:ruta,rubro:ruta,forma:tituloRuta,cop:costoRuta,
         cantidad:viaje?.precio?costoRuta/viaje.precio:undefined,unidad:viaje?.unidad,precio:viaje?.precio||undefined}];

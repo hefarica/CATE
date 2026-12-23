@@ -105,7 +105,7 @@ function simulate(z,f,uniform=0,request=null){
  const disponibles=Math.min(camiones,Math.floor(vagones/(perfil?.vagones||1)));
  const valido=km>0&&p.velocidad>0&&cycle>0&&p.carga>0&&days>0;
  const motor=valido&&gr[3].length===1&&Number.isSafeInteger(disponibles)&&disponibles>=0
-   ? crearTransporte({recorridos,horasUtiles:h*p.uso*p.disponibilidad,efectivo:gr[3][0].tph*eff,
+   ? crearTransporte({recorridos,horasUtiles:f.horasNetasRuta??(h*p.uso*p.disponibilidad),efectivo:gr[3][0].tph*eff,
      horas:h,velocidad:p.velocidad,cola:p.espera,tViaje:p.carga,continuo:cont}) : null;
  const route=!valido?0:motor?motor.asignar(disponibles):disponibles*daily*p.carga;
  if(!fees||!r||!km)add('Falta tarifa o distancia');

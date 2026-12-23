@@ -386,3 +386,19 @@ test('Nuevo proyecto · la optimización de trenes persiste en SQL y el presupue
  }
  d.close?.();
 })
+
+test('SQL · apoyo del supervisor con turnos de conducción de 12 h. Recuperar presupuesto, horario y ciclo',async()=>{
+ const d=bd(),s=estado(),motorSim=Function('cate13',js.slice(js.indexOf('const packs='),js.indexOf('const SEED='))+'\nreturn simulate')({...motor.flota13,...motor.fletes14});
+ const plan=motor.diseno13.calcular13({t:400,meta:.08,modo:'Mecanizado',ingenio:'INCAUCA',municipios:['cauca-miranda'],turno:'12x24',
+  dias:25,fijas:{Tractomula:2},trenes:{activo:1,composicion:1,comun:[1,1,1,1,1],campo:1,ingenio:1},relevo:{netas:17,km:15,ida:30,regreso:45,margen:10}});
+ s.spaces[0].z=motor.puente13.aLocal13(plan,vacio());
+ assert.equal((await api(d,'A',s)).status,200);
+ const z=(await (await api(d)).json()).estado.spaces[0].z;
+ const p=motor.diseno13.calcular13(z.proyecto13.entrada),f=p.frentes[0],m=f.relevosMuleros,sim=motorSim(z,z.Frentes[0]);
+ assert.deepEqual([m.rutas[0].franjas[0].salir,m.rutas[0].franjas[1].retorno,m.cambios,m.coberturas],['05:20','18:20',50,100]);
+ assert.equal(z.Frentes[0].horasNetasRuta,17);
+ assert.equal(f.transportePersonal.costo,0);
+ assert.deepEqual([f.trenes.vagones,f.flota.viajes,sim.viajesPeriodo],[20,4,100]);
+ assert.equal(Math.round(plan.costo),Math.round(sim.cost));
+ assert.equal(Math.round(p.utilidad),Math.round(sim.profit));
+})

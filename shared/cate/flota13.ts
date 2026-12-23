@@ -20,7 +20,7 @@ export function flota13(p: any) {
   const uso = entrada(per.factorUso,'el factor de uso',0,1);
   const disponible = entrada(per.disponibilidadMecanica,'la disponibilidad',0,1);
   const eficiencia = entrada(per.eficienciaOperacional,'la eficiencia',0,1);
-  const horasUtiles = horas*uso*disponible;
+  const horasUtiles = p.netas==null?horas*uso*disponible:entrada(p.netas,'las horas netas de transporte',.01,horas);
   const factor = uso*disponible*eficiencia;
   const avanzado=!!p.ciclos;
   const tViaje = entrada(p.ciclos?.tViaje??per.tViaje,'la capacidad por viaje',0.000001);

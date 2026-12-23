@@ -53,7 +53,7 @@ export function tablasRelevos14(plan:any,f:any){
  for(const t of f.comparacionTurnos){
   const r=t.transportePersonal;
   rutas.push([f.id,t.turno,r.modo,r.dias,r.cambios,r.vehiculos,r.trayectosDia,r.trayectos,r.unidad,r.facturados,r.pendiente?'':r.precio,
-   r.pendiente?'':r.costo,r.pendiente?'':r.costo*(1+plan.per.ggPct),!r.permitida?'Solo comparación':r.pendiente?'Sin precio':f.turno===t.turno?'Seleccionado':'Alternativa',s.umbral]);
+   r.pendiente?'':r.costo,r.pendiente?'':r.costo*(1+plan.per.ggPct),!r.permitida?'Solo comparación':r.pendiente?'Sin precio':f.turno===t.turno?'Seleccionado':'Alternativa',r.modo==='Apoyo'?'':s.umbral]);
  }
  const opciones:(number|string)[][]=[['Frente','Modalidad','Horas','Cargo','Puestos por turno','Días de pago','Planta propia','Jornales o coberturas','Promedio COP','Cargo directo COP','Ruta del escenario','Apoyos escenario COP','Costo F COP','Utilidad F COP','Margen F %','Piso COP/t','Condición','Mañana o día COP','Tarde COP','Noche COP']];
  for(const [i,v] of s.casos.entries())for(const [j,c] of s.cargos.entries()){

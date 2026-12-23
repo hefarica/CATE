@@ -125,7 +125,7 @@ export function opcionesProyecto14(e:any,p:any,rutas:any[],tractor:any,perfil:an
   for(let j=elegidas.length-1;j>=0;j--)if(domina(x,elegidas[j]))elegidas.splice(j,1);
   elegidas.push(x);
  }
- const utiles=e.horas*p.factorUso*p.disponibilidadMecanica;
+ const utiles=e.relevo?.netas??(e.horas*p.factorUso*p.disponibilidadMecanica);
  const maxTH=perfil?.limitarTH?tractor.rendTH*utiles*p.eficienciaOperacional:Infinity;
  const escenarios:any[]=[];
  const opcionesCampo=z.campo!=null?[z.campo]:[0,1,2], opcionesIng=z.ingenio!=null?[z.ingenio]:[0,1,2];
