@@ -243,3 +243,20 @@ test('Los Lagos · distinguir el umbral de 6 del despacho sin recuperar espera',
  assert.equal(r.porTiempo,6);assert.equal(r.vueltas,4);assert.equal(r.limite,330);
  cerca(r.recuperar,2.46,'minutos por vuelta');cerca(r.extraMin,9.84,'minutos por mula');
 });
+
+// Ejercitar el render compilado del asistente, incluidas las expresiones
+// que sólo se evalúan cuando hacen falta varias máquinas del mismo tipo.
+test('La tabla de campo se puede abrir con una o más máquinas, de ambos tipos de corte',()=>{
+ const seccion=code.slice(code.indexOf('function mulerosUI('),code.indexOf('function transporteUI('));
+ const render=Function('q','umbralCiclo14',
+   'const esc=String,pct=String,mm=String,n=String,nota=String,ayuda=String,tabla=(t,r)=>t+JSON.stringify(r),btn=(a,b)=>b,col=(a,b)=>a+b;'+
+   seccion+';return mulerosUI(q.frentes[0]);');
+ for(const modo of ['Manual','Mecanizado']){
+  const q=mod.diseno13.calcular13({...sector,modo});
+  const texto=render(q,mod.despacho14.umbralCiclo14);
+  assert.match(texto,/Ajustar horas y factores/);
+  assert.match(texto,/Despachos del frente por jornada/);
+  assert.match(texto,modo==='Manual'?/Alzadora/:/Tractor cadeneo · alternativa con 2/);
+  assert.doesNotMatch(texto,/Relevos de tractomula|undefined|NaN/);
+ }
+});
