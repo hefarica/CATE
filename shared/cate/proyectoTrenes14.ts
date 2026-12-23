@@ -1,5 +1,6 @@
 /** Planeación vial de frentes. Las toneladas de una ruta no completan el
  * último viaje de otra. Una configuración es una propuesta, nunca un permiso. */
+import { prepararDespacho14 } from './despacho14';
 import { baseTren14, buscarTren14, cargaJuego14, normaTren14, simularTren14, validarTren14 } from './trenes14';
 import { perfilCiclo14 } from './ciclo14';
 
@@ -131,21 +132,36 @@ export function opcionesProyecto14(e:any,p:any,rutas:any[],tractor:any,perfil:an
  const opcionesCampo=z.campo!=null?[z.campo]:[0,1,2], opcionesIng=z.ingenio!=null?[z.ingenio]:[0,1,2];
  for(const {v,normas,permitida} of elegidas){
   for(const a of opcionesCampo)for(const i of opcionesIng){
+   const compartida=!!viales[0]?.comun14;
    const trayectos=viales.map((r:any,j:number)=>{
-    const c=cfg[j],s=estudiar(c,r,v,a,i,utiles,maxTH,viales.length===1&&fijo>=1&&fijo<=24?fijo:undefined);
+    const c=cfg[j];
+    if(compartida){
+     const peso=cargaJuego14(c,v,()=>.5,c.carga==='azar'?'min':c.carga);
+     const ida=60*c.km/c.vc,vuelta=60*c.km/c.vv,alce=a?c.acopleA:c.alce,patio=i?c.acopleI:c.patio;
+     const ciclo=ida+vuelta+alce+patio,posibles=piso(60*utiles/ciclo);
+     const capacidad=Math.min(posibles*peso,maxTH);
+     return tramo(r,c,{a,i,m:0,ciclo,ida,vuelta,alce,patio,espera:0,viajes:ceil(r.tDia/peso),peso,posibles,capacidad,
+      limite:capacidad,objetivo:r.tDia,dias:c.dias,permiso:normas[j].razon,peaje:c.peaje,intercambio:c.intercambio,
+      mensualA:c.mensualA,mensualI:c.mensualI,servicioIngenio:c.patio,servicioAlce:c.alce,unidades:v.length,
+      bahiasA:c.bahiasA,bahiasI:c.bahiasI,acopleA:c.acopleA,acopleI:c.acopleI,minutosVagon:Math.max(ciclo,ida+vuelta+c.alce+c.patio)});
+    }
+    const s=estudiar(c,r,v,a,i,utiles,maxTH,viales.length===1&&fijo>=1&&fijo<=24?fijo:undefined);
     return tramo(r,c,{...s,permiso:normas[j].razon});
    });
    const planes=trayectos.map((r:any)=>r.vial.tren14);
-   const mulas=sumar(planes,r=>r.m),campo=a*planes.length,ingenio=i*planes.length;
+   const motor=compartida?prepararDespacho14(trayectos.map((r:any)=>({...r,ciclo:r.vial.ciclo})),utiles,planes[0].peso,maxTH/utiles):null;
+   const mulas=motor?(fijo??motor.necesarias):sumar(planes,r=>r.m),campo=compartida?a:a*planes.length,ingenio=compartida?i:i*planes.length;
+   const capacidadComun=motor?.capacidad(mulas,false);
+   const agenda=motor?.programar(Math.min(e.t,capacidadComun!),mulas,capacidadComun!);
    const vagones=(mulas+campo+ingenio)*v.length;
    const topeI=piso(1440*base.bahiasI/base.patio);
    const topeA=piso(1440*base.bahiasA/base.alce);
    // El ingenio comparte sus bahías. No se multiplica su capacidad por la
    // cantidad de municipios. El alce también se contrasta a nivel de frente.
    const slots=Math.min(topeI,topeA,a&&base.acopleA?piso(1440/base.acopleA):Infinity,i&&base.acopleI?piso(1440/base.acopleI):Infinity);
-   const viajes=sumar(planes,r=>r.viajes);
+   const viajes=agenda?agenda.viajes/e.dias:sumar(planes,r=>r.viajes);
    let fraccion=1;
-   if(viajes>slots){
+   if(!compartida&&viajes>slots){
     let li=0,ls=1;
     for(let j=0;j<48;j++){
      const medio=(li+ls)/2;
@@ -154,12 +170,14 @@ export function opcionesProyecto14(e:any,p:any,rutas:any[],tractor:any,perfil:an
     fraccion=li<1e-7?0:li;
    }
    for(const r of planes){
+    if(compartida)continue;
     if(fraccion<1)r.capacidad=Math.min(r.capacidad,ceil(r.objetivo*fraccion/r.peso)*r.peso/r.m);
     r.limite=r.m*r.capacidad;
     r.completo=r.limite>=r.objetivo-1e-7;
    }
-   const capacidad=Math.min(...planes.map((r:any)=>r.limite/r.objetivo))*e.t;
-   const h=sumar(planes,r=>r.viajes*r.ciclo)/60,hV=sumar(planes,r=>r.viajes*r.minutosVagon*v.length)/60;
+   const capacidad=capacidadComun??Math.min(...planes.map((r:any)=>r.limite/r.objetivo))*e.t;
+   const h=agenda?agenda.horas/e.dias:sumar(planes,r=>r.viajes*r.ciclo)/60;
+   const hV=agenda?sumar(agenda.dias,d=>sumar(d.viajes,w=>Math.max(w.hasta-w.desde,planes[w.indice].minutosVagon)*v.length/60))/e.dias:sumar(planes,r=>r.viajes*r.minutosVagon*v.length)/60;
    const denominacion=v.map((k:number)=>base.catalogo[k].nombre).join(' + ');
    const extras=(a?base.mensualA:0)+(i?base.mensualI:0)+viajes*e.dias*(base.peaje+((a?1:0)+(i?1:0))*base.intercambio);
    const tecnico={extras,mulas,campo,ingenio,vagones,viajes,capacidad,slots,h,hV,codigo:normas[0].codigo,permitida,
@@ -217,13 +235,14 @@ export function compararTrenes14(opciones:any[],e:any,calcular:(p:any)=>any) {
  const frente=casos[0];
  const resumen=casos.map(f=>{
   const t=f.ciclos.propuesta,l=f.labores.find((x:any)=>x.labor==='Transporte');
-  const promedio=(k:string)=>sumar(f.rutas,r=>r.viajes*r.vial.tren14[k])/Math.max(1,f.flota.viajes);
+  const prom=f.flota.programa;
+  const promedio=(k:string)=>prom?sumar(prom.dias,d=>sumar(d.viajes,w=>k==='alce'?w.carga:k==='patio'?w.patio:w.hasta-w.desde))/Math.max(1,prom.viajes):sumar(f.rutas,r=>r.viajes*r.vial.tren14[k])/Math.max(1,f.flota.viajes);
   return {alceMin:promedio('alce'),patioMin:promedio('patio'),cicloMin:promedio('ciclo'),mulas:f.flota.tractos,campo:t.campo,ingenio:t.ingenio,vagones:f.equipos.find((x:any)=>x.tipo==='Vagón cañero').unidades,
    codigo:t.codigo,denominacion:t.denominacion,viajes:f.flota.viajes,capacidad:t.capacidad,tDia:f.flota.servidas,
    costo:f.costo,transporte:l.costo,piso:l.propuesta,completo:f.flota.factible,conductores:f.personal.find((x:any)=>x.cargoId==='C9')?.plantilla??0};
  });
  const t=frente.ciclos.propuesta;
- const campo=frente.rutas.map((r:any)=>{
+ const campo=frente.flota.programa?[]:frente.rutas.map((r:any)=>{
   const z=r.vial.tren14;
   const juegos=z.a+z.i+r.tractos;
   const c={...baseTren14({entrada:e},{modo:e.modo,t:r.tServidas,km:r.km}),...t.ajustes,a:z.a,i:z.i,mulas:r.tractos,corredor:r.nombre,

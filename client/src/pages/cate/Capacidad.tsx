@@ -405,6 +405,13 @@ export default function Capacidad() {
               </div>
             </div>
             <p className="my-2 text-sm">{capacidad.transporte.viajesCompletos} ciclos por mula · {capacidad.transporte.viajesNecesarios} viajes de flota para la cuota · {t(capacidad.transporte.capacidadEntera,1)} t/día en viajes completos.</p>
+            {capacidad.transporte.umbralCiclo && capacidad.transporte.umbralCiclo.recuperar > 1e-6 && (
+              <p className="my-2 text-sm font-medium">
+                Con {capacidad.transporte.umbralCiclo.porTiempo} tractomulas se necesitan {capacidad.transporte.umbralCiclo.vueltas} viajes por unidad en el pico.
+                El ciclo debe bajar a {t(capacidad.transporte.umbralCiclo.limite, 2)} min.
+                Validá que se puedan recuperar {t(capacidad.transporte.umbralCiclo.recuperar, 2)} min por ciclo antes de descontar equipos.
+              </p>
+            )}
             <div className="mt-4 grid gap-3 md:grid-cols-3">
               <label>Referencia del ciclo
                 <select className="block w-full border p-2" value={opts.perfilTransporte??"Mensual"} onChange={ev=>{

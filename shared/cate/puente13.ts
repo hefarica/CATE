@@ -134,16 +134,16 @@ export function aCRM13(plan:any):ModeloInput {
    const n=paq13(row), cl=clase13(row.tipo);
    const labor:Labor=cl==='Cosechadora'?'Corte mecanico':cl==='Tractor'?'Cadeneo':cl==='Alzadora'?'Alce':'Transporte';
    const op=dotacion13(f,claseCargo13[cl]);
-   const operacion13={netas:f.relevosMuleros?.netasManuales?f.flota.horasUtiles:undefined,turnoMulero:cl==='Tractomula'&&op?.hTurno===12,cargo:claseCargo13[cl]||'',idCargo:idsCargo[claseCargo13[cl]],porTurno:op?row.unidades:0,grupos:num13(op?.grupos),
+   const operacion13={campo:row.campo?.ajuste,netas:f.relevosMuleros?.netasManuales?f.flota.horasUtiles:undefined,turnoMulero:cl==='Tractomula'&&op?.hTurno===12,cargo:claseCargo13[cl]||'',idCargo:idsCargo[claseCargo13[cl]],porTurno:op?row.unidades:0,grupos:num13(op?.grupos),
       plantilla:num13(op?.plantilla),nomina:num13(op?.costoPropio),ordinarias:op?.horasOrdinariasDia,salario:num13(op?.salario),
       retenido:num13(e.retenido),tenencia:num13(e.tenencia),diasSemana:num13(e.diasSemana,7),
       reserva:num13(e.reserva),horas:num13(e.frentes?.[f.id]?.horas,num13(e.horas,24)),
       paquetes:{...e.ofertas?.[row.tipo],...e.frentes?.[f.id]?.ofertas?.[row.tipo]},
       seleccionado:n,alquilerBase:row.eq.alquilerH,
-      ...(row.horasMotor!=null?{grupoRuta:{vagon:cl==='Vagón',relacion:f.flota.vagonesPorTracto,carga:f.flota.tViaje,
-        recorridos:f.rutas.map(({nombre,km,tDia,vial}:any)=>({nombre,km,tDia,vial}))}}:{}),
+      ...(row.horasMotor!=null||f.flota.programa&&cl==='Tractomula'?{grupoRuta:{vagon:cl==='Vagón',relacion:f.flota.vagonesPorTracto,carga:f.flota.tViaje,
+        recorridos:f.rutas.map(({nombre,km,tDia,vial,comun14}:any)=>({nombre,km,tDia,vial,comun14}))}}:{}),
       hTransporte:(cl==='Tractomula'||cl==='Vagón'&&f.ciclos)&&row.toneladas>0?row.horasMes/row.toneladas:0};
-   const equipo:Equipo={...preciosEquipo13(e,f,row),id:f.id+'-E'+(i+1),frenteId:f.id,tipo:row.tipo,labor,unidades:row.unidades,operacion13};
+   const equipo:Equipo={...preciosEquipo13(e,f,row),rendTH:row.campo?.nominal??row.eq.rendTH,id:f.id+'-E'+(i+1),frenteId:f.id,tipo:row.tipo,labor,unidades:row.unidades,operacion13};
    if(cl==='Vagón') equipo.diarioGalH=0;
    m.equipos.push(equipo);
    m.mix.push({equipoId:equipo.id,
@@ -196,7 +196,7 @@ export function aLocal13(plan:any,z:any) {
    const opMes=externo&&retenido>0?nomina*retenido:nomina;
    const fijo=eq.costoPropioH*p.horasMesCanon+eq.valorEquipo*p.seguroAdminPctAnual/12;
    const libre=tenencia===0 || retenido===0;
-   local.Equipos.push({frente,clase:cl,unidades:row.unidades,tph:eq.rendTH,
+   local.Equipos.push({frente,clase:cl,unidades:row.unidades,tph:row.campo?.nominal??eq.rendTH,
     fijo:n>=5&&tenencia>0?fijo*tenencia:fijo,
     hora:eq.alquilerH,canon:eq.canonMes,tonelada:eq.precioOfertaT,galHora:cl==='Vagón'?0:eq.diarioGalH,precioGal:eq.precioGal,
     preventivo:eq.pmH,correctivo:eq.correctivoH,otros:row.horasMes?num13(row.paq?.llantas)/row.horasMes:0,

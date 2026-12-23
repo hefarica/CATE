@@ -50,8 +50,8 @@ export function tablas13(plan:any,extra:any=plan.datos14?.extra??{}):Record<stri
   const alt=sheet('Alternativas','Frente|Esquema|Paquete|Guardavías|Vínculo|Costo COP|Piso COP/t|Margen ref. %|Apta técnica|Permite paquete|Cobertura|Paquetes por clase');
   const contratos=sheet('Paquete por clase','Frente|Clase|Paquete|Modalidad|Cobertura|Máquina COP|Operador COP|ACPM COP|PM COP|Correctivo COP|Otros COP|Nómina retenida|Tenencia retenida|Total COP|Válido|Elegido');
   if(Array.isArray(plan.escenarios)){
-    const escenario=sheet('Escenarios','Objetivo t/d|Plan t/d|t periodo|Cosechadoras|Camiones|Plazas|Costo MM|Venta ref. MM|Resultado ref. MM|Margen ref. %|Propuesta COP/t|Venta prop. MM|Utilidad prop. MM|Margen prop. %|Estado');
-    for(const a of plan.escenarios)escenario(a.t,a.servidas,a.toneladas,a.cosechadoras,a.camiones,a.plazasTotales??a.plantilla,mm(a.costo),mm(a.ingreso),mm(a.utilidad),pct(a.margen),a.tarifa??'Sin base',mm(a.ingresoMeta),mm(a.utilidadMeta),pct(div(a.utilidadMeta,a.ingresoMeta)),a.estado);
+    const escenario=sheet('Escenarios','Objetivo t/d|Plan t/d|t periodo|Cosechadoras|Camiones|Plazas|Costo MM|Venta ref. MM|Resultado ref. MM|Margen ref. %|Propuesta COP/t|Venta prop. MM|Utilidad prop. MM|Margen prop. %|Estado|Alzadoras|Tractores de cadeneo|Vagones');
+    for(const a of plan.escenarios)escenario(a.t,a.servidas,a.toneladas,a.cosechadoras,a.camiones,a.plazasTotales??a.plantilla,mm(a.costo),mm(a.ingreso),mm(a.utilidad),pct(a.margen),a.tarifa??'Sin base',mm(a.ingresoMeta),mm(a.utilidadMeta),pct(div(a.utilidadMeta,a.ingresoMeta)),a.estado,a.alzadoras,a.tractores,a.vagones);
   }
   const control=sheet('Conciliación','Alcance|Comprobación|Valor|Reconstruido|Brecha|Estado');
   const alertas=sheet('Alertas','Alcance|Observación');
@@ -164,7 +164,7 @@ export function tablas13(plan:any,extra:any=plan.datos14?.extra??{}):Record<stri
       check(id,'Flete · tarifa elegida',lab?.referencia,v.activa,1e-7);
       if(ok(v.ponderada))check(id,'Flete · ingresos por tramos',v.ponderada*ts,sum(v.filas,'importe'));
     }
-    for(const r of f.rutas)rutas(id,r.nombre,r.km,r.tDia,r.tServidas,r.ciclo,r.viajesPorTracto,r.viajes,r.necesarias,r.tractos,r.capacidad,r.horasDiaFlota,r.horasMes,r.kmDia);
+    for(const r of f.rutas)rutas(id,r.nombre,r.km,r.tDia,r.tServidas,r.ciclo,r.viajesPorTracto,r.viajes,f.flota.programa?"":r.necesarias,f.flota.programa?"Compartida":r.tractos,r.capacidad,r.horasDiaFlota,r.horasMes,r.kmDia);
     for(const e of f.equipos){
       const q=e.paq,adm=q.detalleAdministracion??{};
       ventana(id,'Equipo',e.tipo,q.total,e.horasMes,e.toneladas);
@@ -219,7 +219,10 @@ export function tablas13(plan:any,extra:any=plan.datos14?.extra??{}):Record<stri
     const filas=out[nombre]?tabla.slice(1):tabla;
     (out[nombre]??=[]).push(...filas.map(r=>r.map(cell)));
   };
-  const relevos=sheet('Relevos de muleros','Frente|Origen|Puestos en ruta|Turno|Días|Base a relevo km|Vel. ida km/h|Vel. regreso km/h|Ida min|Regreso min|Anticipo min|Salida de base|Cambio|Regreso a base|Trayecto de apoyo|Costo adicional COP');
+  const cab=sheet('Flota del frente','Frente|Tractomulas|Mínimo calculado|Mulas pico|Vagones|Avance campo|Avance ingenio|Días|t por día|Viajes período|h útiles de transporte|Conductores por turno|Costo directo transporte COP|Reparto');
+  const secuencia=sheet('Campo y despacho','Frente|Día|Meta t|Viajes|Tractomulas activas|Horas disponibles por TM|Horas pico|Holgura min|Diferir salida min|Inventario de avance t');
+  const recursos=sheet('Demanda de campo','Frente|Equipo|t meta diaria|Horas programadas|Uso|Disponibilidad|Horas netas medidas|Horas útiles|Nominal t por h|Eficiencia|t por h de operación|t por unidad y día|Mínimo|Plan|h usadas por equipo al día|h flota semana|h flota período|h flota año|Operadores por turno|Faltan t con una menos|Paquete|Costo directo COP|Fuente|Carga t|Minutos por ciclo|Cálculo|Paradas h/d|Min por ciclo con una menos|Segundos a recuperar por ciclo');
+  const despachos=sheet('Despacho de flota','Frente|Día activo|Viaje|Cabezal|Origen|t|Km por sentido|Inicio min|Fin min|Vacío min|En campo min|Cargado min|En ingenio min|Espera incluida min|Ocupación h|Fin de descarga min desde inicio de ventana');
   if(plan.balance?.dias){
     const b=plan.balance;
     const diario=sheet('Balance diario','Día activo 06 a 06|Oferta t|Lista en campo t|Escenario|Recepción t|Patio inicial t|Molienda objetivo t|Atendida t|Incumplida t|Patio final t|Saldo acumulado contra plan t|Reserva objetivo t|Alerta de reserva t|Origen');
@@ -231,7 +234,7 @@ export function tablas13(plan:any,extra:any=plan.datos14?.extra??{}):Record<stri
         diario(r.dia,r.campo,r.preparada,k==='base'?'Base':'Sugerencia',k==='base'?r.antes:r.despues,a?.apertura,r.meta,a?.atendida,a?.faltante,a?.fisico,a?.saldo,b.minimo,a?.reserva,r.manual?'Programa':'Cuota del frente');
       }
       for(const v of r.movimientos)mueve(r.dia,v.de,v.a,v.unidades,b.traslado,v.viajes,v.toneladasRecuperadas,b.traslado==null?'Máximo teórico sin tiempo medido':'Confirmar corredor, permiso y operación');
-      for(const v of r.filas)detalle(r.dia,v.frente,v.nombre,v.meta,v.ciclo,v.horas,v.peso,v.ciclo>0?Math.floor(60*v.horas/v.ciclo+1e-9):0,v.mulas,v.cedidas,v.recibidas,v.mulas-v.cedidas+v.recibidas,v.antes,v.falta,v.despues,v.pendiente);
+      for(const v of r.filas)detalle(r.dia,v.frente,v.nombre,v.meta,v.ciclo,v.horas,v.peso,v.comun?'Compartida':v.ciclo>0?Math.floor(60*v.horas/v.ciclo+1e-9):0,v.mulas,v.cedidas,v.recibidas,v.mulas-v.cedidas+v.recibidas,v.antes,v.falta,v.despues,v.pendiente);
     }
   }
   const coberturaRuta=sheet('Cobertura de transporte','Frente|Origen|Ventana|Días activos|Meta t|Capacidad vial t|Entrega del plan t|Faltan por transporte t|Faltan en el plan t|Cobertura vial %|Mulas en ruta|Candidatas a revisar por turno|Viajes del plan|Horas de flota|t·km del plan');
@@ -245,12 +248,23 @@ export function tablas13(plan:any,extra:any=plan.datos14?.extra??{}):Record<stri
     anexar('Cierre por tarifa',tarifas.resumen);
     if(f.relevosMuleros){
      const m=f.relevosMuleros;
-     resumen(f.id+' · relevos de muleros',m.cambios,'Cambios de turno compartidos con supervisión y apoyo. Sin ruta adicional.');
+     const b=f.flota,prog=b.programa,camion=f.equipos.find((u:any)=>u.tipo==='Tractomula');
+     const vagones=f.equipos.find((u:any)=>u.tipo==='Vagón cañero');
+     cab(f.id,b.tractos,camion.necesarias,prog?.usadas??b.tractos,vagones.unidades,f.trenes?.campo??0,f.trenes?.ingenio??0,m.dias,b.servidas,prog?.viajes??b.viajes*m.dias,m.utiles,camion.operadoresPorTurno,camion.paq.total+vagones.paq.total,prog?(prog.periodo?'Por sectores':'Cuotas diarias'):'Rutas independientes');
+     for(const u of f.equipos)if(u.campo){
+      const k=u.campo;
+      recursos(f.id,u.tipo,f.t,k.horas,k.netas?'':k.uso,k.netas?'':k.disponible,k.netas?k.utiles:'',k.utiles,k.nominal,k.eficiencia,k.tHora,k.capacidad,u.necesarias,u.unidades,u.horasDia,u.horasSemana,u.horasMes,u.horasAnio,u.operadoresPorTurno,k.sinUna,'P'+u.paq.numero,u.paq.total,k.ajuste.origen,k.ajuste.carga,k.ajuste.minutos,k.ajuste.detalle,k.ajuste.paradas,k.cicloLimite,k.segundos);
+     }
+     if(prog)for(const d of prog.dias)secuencia(f.id,d.dia,d.t,d.viajes.length,d.mulas,prog.utiles,d.fin/60,prog.utiles*60-d.fin,d.demora,d.anticipo);
+     if(prog)for(const d of prog.dias)for(const [j,v] of d.viajes.entries()){
+      const r=f.rutas[v.indice],x=m.rutas[v.indice];
+      despachos(f.id,d.dia,j+1,'TM'+v.mula,r.nombre,v.t,r.km,v.desde,v.hasta,x.vacio,x.alce==null?'':v.carga,x.cargado,x.patio==null?'':v.patio,v.cola,(v.hasta-v.desde)/60,v.descarga);
+     }
+     resumen(f.id+' · flota',b.tractos,'Tractomulas del frente. Cada conjunto de avance aporta vagones y no suma un conductor.');
      for(const x of m.rutas){
       const v=x.referencia;
-      for(const w of x.ventanas)coberturaRuta(f.id,x.nombre,w.nombre,w.dias,w.objetivo,w.capacidad,w.entrega,w.faltaRuta,w.faltante,100*x.cobertura,x.mulas,x.revisar,w.viajes,w.horas,w.tonKm);
-      for(const h of x.franjas)relevos(f.id,x.nombre,x.mulas,h.turno,m.dias,x.km,x.vIda,x.vRegreso,x.ida,x.regreso,x.margen,h.salir,h.cambio,h.retorno,x.estimado?'Estimado':'Ingresado',m.costoAdicional);
-      paralelo(f.id,x.nombre,x.meta,x.kmCana,x.peso,x.cargado,x.vacio,x.servicios,x.ciclo,m.utiles,x.viajes,x.servidas,x.mulas,17,21.9,v.fijos,v.ciclo,v.viajes,v.horas,v.continuas,v.posibles,v.enteras??'Sin ciclo',x.vueltasMin,x.maxMin??'',x.holgura??'');
+      for(const w of x.ventanas)coberturaRuta(f.id,x.nombre,w.nombre,w.dias,w.objetivo,w.capacidad,w.entrega,w.faltaRuta,w.faltante,100*x.cobertura,prog?'Compartida':x.mulas,prog?'':x.revisar,w.viajes,w.horas,w.tonKm);
+      paralelo(f.id,x.nombre,x.meta,x.kmCana,x.peso,x.cargado,x.vacio,x.servicios,x.ciclo,m.utiles,x.viajes,x.servidas,prog?'Compartida':x.mulas,17,21.9,v.fijos,v.ciclo,v.viajes,v.horas,v.continuas,v.posibles,prog?'Compartida':v.enteras??'Sin ciclo',prog?'':x.vueltasMin,prog?'':x.maxMin??'',prog?'':x.holgura??'');
      }
     }
     if(f.transportePersonal){

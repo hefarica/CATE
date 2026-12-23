@@ -415,3 +415,24 @@ test('SQL · recuperar programa, saldo y propuesta por jornada sin cambiar las c
  assert.equal(p.balance.base[1].meta,400);
  assert.equal(JSON.stringify(p.balance),JSON.stringify(plan.balance));
 });
+
+test('SQL · recuperar la secuencia de ocho sectores de F1 con factores de campo y conciliación de los costos',async()=>{
+ const d=bd(),s=estado(),sim=Function('cate13',js.slice(js.indexOf('const packs='),js.indexOf('const SEED='))+'\nreturn simulate')({...motor.flota13,...motor.fletes14});
+ const plan=motor.diseno13.calcular13({t:400,meta:.08,modo:'Mecanizado',ingenio:'INCAUCA',dias:25,trenes:{activo:1},
+   municipios:['miranda','corinto','caloto','guachene','puerto-tejada','padilla','villa-rica','santander-quilichao'].map(n=>'cauca-'+n),
+   campoV11:{km:.5},rendimientos:{Cosechadora:{paradas:7}},repartoFlota:'Periodo'});
+ s.spaces[0].z=motor.puente13.aLocal13(plan,vacio());
+ assert.equal((await api(d,'A',s)).status,200);
+ const z=(await (await api(d)).json()).estado.spaces[0].z;
+ const q=motor.diseno13.calcular13(z.proyecto13.entrada),f=q.frentes[0],fila=sim(z,z.Frentes[0]);
+ assert.equal(f.flota.programa.unidades,1);
+ assert.equal(f.equipos[0].unidades,2);
+ assert.equal(f.equipos[1].unidades,3);
+ assert.equal(fila.viajesPeriodo,104);
+ assert.equal(f.personal.find(x=>x.cargoId==='C9').puestos,1);
+ assert.equal(f.relevosMuleros.rutas.some(x=>x.franjas.length>0),false);
+ assert.equal(Math.round(fila.cost),Math.round(plan.costo));
+ assert.equal(Math.round(fila.profit),Math.round(q.utilidad));
+ assert.deepEqual(f.flota.programa.dias,plan.frentes[0].flota.programa.dias);
+ d.close?.();
+});

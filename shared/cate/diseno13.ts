@@ -1,6 +1,7 @@
 /** Diseño de un frente nuevo. El objeto de entrada normalizado se puede volver a utilizar.
  * Los precios de oferta son propuestas, nunca ingresos reales ni compromisos.
  */
+import { perfilCampo11, validarCampo11 } from './campoV11';
 import { simularBalance14 } from './balance14';
 import { validarMovilidad14, planRelevo14, rutaPersonal14, administracion14 } from './movilidad14';
 import { PERIODO_BASE, INGENIOS_BASE, CARGOS_BASE, EQUIPOS_BASE, MIX_BASE } from './seed';
@@ -36,7 +37,7 @@ export function normalizar13(x:any){
  dias:25,pagados:30,horas:24,semana:42,diasSemana:7,reserva:.05,turno:'Auto',pago:'Auto',paquete:0,guardas:0,minimo:5,
  cobertura:1,jornal8:0,jornal12:0,turnosGuardas:0,diasGuardas:null,numero:1,tHa:115,vagones:1,cortePersona:3.5,ayudantes:3,
  supervisores:1,despachadores:1,monitores:0,recogedores:-1,minimoRecogedores:2,vinculoRec:"Auto",rec8:0,rec12:0,vinculoAyu:"Auto",ayu8:0,ayu12:0,baseJornal:'Cargo',basePorApoyo:{},soportesJornal:[],vinculoDes:'Propio',des8:0,des12:0,utilidadJornal:0,mesJornal:'',descansoJornal:0,tarifaOperador:'Contrato',tarifaTaller:'Contrato',turnoTaller:'Dia',jornadaDetallada:0,ord12Apoyo:7,ord8Apoyo:8,preciosJornal:{},margenJornal:{},proveedoresApoyo:{},plazo:30,capital:0,retenido:0,tenencia:0,
- politicaRuta:'DosCambios',cobroRuta:x?.trenes?.activo===1&&!x.precioRuta?'Apoyo':'Pendiente',precioRuta:0,vehiculosRuta:1,administracion:[],
+ rendimientos:{},campoV11:{},metodoCampo:x?.trenes?.activo===1?'Ciclos':'Ficha',repartoFlota:x?.trenes?.activo===1?'Periodo':'Diario',politicaRuta:'DosCambios',cobroRuta:x?.trenes?.activo===1&&!x.precioRuta?'Apoyo':'Pendiente',precioRuta:0,vehiculosRuta:1,administracion:[],
  fleteCalculo:'Lineal',fleteTabla:'Integral',km:{},pesos:{},precios:{},ofertas:{},salarios:{},equipos:{},fijas:{},ajustes:{},paquetes:{},frentes:{},...structuredClone(x)};
  e.nombre=String(e.nombre||'').trim()||'Proyecto de cosecha';
  require13(seria(e.meta,0.000001,.999999),'Ingresá una meta de margen sobre ventas superior a 0 % e inferior a 100 %.');
@@ -60,6 +61,7 @@ export function normalizar13(x:any){
   require13(seria(e.horas,.01,24)&&seria(e.tHa,.01)&&seria(e.cortePersona,.01),'Las horas de flota y rendimientos deben ser positivos.');
  for(const k of ['reserva','retenido','tenencia'])require13(seria(e[k],0,1),'Revisá el porcentaje de '+k+'.');
  calendario14(e);
+ require13(['Periodo','Diario','Dedicada'].includes(e.repartoFlota),'Revisá el reparto de los orígenes del frente.');
  validarMovilidad14(e);
  require13(seria(e.utilidadJornal,0,1),'La utilidad sobre costo debe estar entre 0 y 100 %.');
  require13(['Contrato','Jornal'].includes(e.tarifaOperador)&&['Contrato','Demanda'].includes(e.tarifaTaller)&&['Dia','Ciclo'].includes(e.turnoTaller),'Revisá el método de valoración de equipos y taller.');
@@ -92,6 +94,17 @@ export function normalizar13(x:any){
   validarMapa(e.ofertas[key],['5','6','7','8','9','10'],'oferta por paquete');
   for(const val of Object.values(e.ofertas[key]))require13(seria(val,0),'Verificá el precio por contrato.');
  }
+ require13(['Ciclos','Ficha'].includes(e.metodoCampo),'Seleccioná ciclos de campo o rendimiento de la ficha.');
+ validarCampo11(e.campoV11);
+ validarMapa(e.rendimientos,['Alzadora','Cosechadora','Tractor cadeneo'],'rendimientos de campo');
+ for(const [tipo,f] of Object.entries<any>(e.rendimientos)){
+  validarMapa(f,['horas','uso','disponible','eficiencia','netas','paradas','carga','minutos','rendimiento'],'parámetros de '+tipo);
+  for(const k of ['uso','disponible','eficiencia'])if(f[k]!=null)require13(seria(f[k],.001,1),'Revisá '+k+' entre 0,1 y 100 % en '+tipo+'.');
+  require13(seria(f.horas??e.horas,.01,e.horas)&&(f.netas==null||seria(f.netas,.01,f.horas??e.horas)),'Revisá que las horas útiles de '+tipo+' quepan en su ventana y en la del frente.');
+  if(f.paradas!=null)require13(f.netas==null&&seria(f.paradas,0,(f.horas??e.horas)-.01),'Indicá solo horas netas o paradas menores que la ventana de '+tipo+'.');
+  if(f.rendimiento!=null)require13(seria(f.rendimiento,.001,10000),'El rendimiento de '+tipo+' debe ser positivo.');
+  if(f.carga!=null||f.minutos!=null)require13(seria(f.carga,.001,1000)&&seria(f.minutos,.01,1440),'Completá toneladas y minutos por ciclo de '+tipo+'.');
+ }
  validarMapa(e.ajustes,Object.keys(PERIODO_BASE),'periodo');
  validarMapa(e.precios,['corte','cadeneo','alce','fleteFijo','fleteKm'],'tarifas');
  validarMapa(e.equipos,clases13,'equipos');validarMapa(e.paquetes,clases13,'paquetes');
@@ -120,7 +133,7 @@ function dimension13(e:any,id:string,per:any,ingenio:any,baseReal:boolean,elegid
  const pesos=e.municipios.reduce((a:number,key:string)=>a+(e.pesos[key]??1),0);
  const rutas=e.municipios.map((key:string)=>{
   const m=MUNICIPIOS.find(x=>x.id===key)!;
-  return {nombre:m.nombre,municipioId:key,tDia:t*(e.pesos[key]??1)/pesos,...ruta14(e,key,distanciaKm(m,ubicacion))};
+  return {...(e.municipios.length>1&&e.repartoFlota!=='Dedicada'?{comun14:{modo:e.repartoFlota,dias:d}}:{}),nombre:m.nombre,municipioId:key,tDia:t*(e.pesos[key]??1)/pesos,...ruta14(e,key,distanciaKm(m,ubicacion))};
  });
  const fichas=clases13.map(tipo=>({...ficha13(tipo),...e.equipos[tipo]}));
  const tractor=fichas.find(x=>x.tipo==='Tractomula')!;
@@ -131,7 +144,7 @@ function dimension13(e:any,id:string,per:any,ingenio:any,baseReal:boolean,elegid
   return compararTrenes14(opciones,e,p=>dimension13(e,id,per,ingenio,baseReal,p));
  }
  const ciclos=perfil?{...perfil,trayectos:undefined}:undefined;
- const flota=flota13({modo:e.modo,t,dias:d,horas:e.horas,netas:e.relevo?.netas,per,ciclos,rutas:perfil?.trayectos??rutas,equipos:fichas,fijas:e.fijas,cortePersona:e.cortePersona,vagonesPorTracto:e.vagones});
+ const flota=flota13({modo:e.modo,t,dias:d,rendimientos:e.trenes!=null||e.metodoCampo==='Ciclos'||Object.keys(e.rendimientos).length?perfilCampo11(e,ciclos):undefined,horas:e.horas,netas:e.relevo?.netas,per,ciclos,rutas:perfil?.trayectos??rutas,equipos:fichas,fijas:e.fijas,cortePersona:e.cortePersona,vagonesPorTracto:e.vagones});
  if(perfil)flota.alertas.push(...perfil.advertencias);
  const tm=flota.toneladasMes,km=flota.km;
  // El contratista cobra las toneladas realizables. La cuadrilla limita la capacidad
@@ -420,13 +433,26 @@ export function calcular13(datos:any):any{
  require13(pesos.every(q=>seria(q,.0001)),'Cada frente debe tener una participación positiva.');
  const frentes=ids.map((id,j)=>{
   const overrides=e.frentes[id]||{};
-  validarMapa(overrides,['trenes','relevo','logistica','politicaRuta','cobroRuta','vehiculosRuta','precioRuta','peso','modo','municipios','fijas','turno','pago','porFranjaApoyo','baseJornal','salarioJornal','basePorApoyo','vinculoDes','despachadores','des8','des12','utilidadJornal','guardas','minimo','paquete','horas','paquetes','equipos','tHa','jornal8','jornal12','recogedores','minimoRecogedores','ofertas','rec8','rec12','vinculoRec','ayudantes','vinculoAyu','ayu8','ayu12','ord8Apoyo','ord12Apoyo','preciosJornal','proveedoresApoyo','margenJornal','salarios','corteManual','fleteTabla','fleteCalculo'],'frente');
+  validarMapa(overrides,['metodoCampo','campoV11','rendimientos','repartoFlota','trenes','relevo','logistica','politicaRuta','cobroRuta','vehiculosRuta','precioRuta','peso','modo','municipios','fijas','turno','pago','porFranjaApoyo','baseJornal','salarioJornal','basePorApoyo','vinculoDes','despachadores','des8','des12','utilidadJornal','guardas','minimo','paquete','horas','paquetes','equipos','tHa','jornal8','jornal12','recogedores','minimoRecogedores','ofertas','rec8','rec12','vinculoRec','ayudantes','vinculoAyu','ayu8','ayu12','ord8Apoyo','ord12Apoyo','preciosJornal','proveedoresApoyo','margenJornal','salarios','corteManual','fleteTabla','fleteCalculo'],'frente');
   const det={...e,...overrides,...(e.trenes||overrides.trenes?{trenes:{...e.trenes,...overrides.trenes}}:{}),t:e.t*pesos[j]/pesos.reduce((s,x)=>s+x,0),fijas:{...e.fijas,...overrides.fijas},paquetes:{...e.paquetes,...overrides.paquetes}};
-  for(const k of ['relevo','proveedoresApoyo','margenJornal','salarios','basePorApoyo'])det[k]={...e[k],...overrides[k]};
-  for(const k of ['equipos','ofertas','preciosJornal'])det[k]=Object.fromEntries([...new Set([...Object.keys(e[k]),...Object.keys(overrides[k]||{})])].map(key=>[key,{...e[k][key],...overrides[k]?.[key]}]));
+  for(const k of ['relevo','campoV11','proveedoresApoyo','margenJornal','salarios','basePorApoyo'])det[k]={...e[k],...overrides[k]};
+  for(const k of ['rendimientos','equipos','ofertas','preciosJornal'])det[k]=Object.fromEntries([...new Set([...Object.keys(e[k]),...Object.keys(overrides[k]||{})])].map(key=>[key,{...e[k][key],...overrides[k]?.[key]}]));
   const mist=det.municipios;
   if(overrides.municipios)require13(mist.every((key:string)=>e.municipios.includes(key)),'Las rutas del frente deben pertenecer a los municipios del proyecto.');
-  return dimension13(normalizar13(det),id,per,ingenio,!!base);
+  const entrada=normalizar13(det);
+  const actual=dimension13(entrada,id,per,ingenio,!!base);
+  // Una restricción explícita jamás cambia en el presupuesto. Cotizar una
+  // alternativa sin los bloqueos de cantidades, con las mismas demás reglas.
+  const fijadas=Object.keys(entrada.fijas).filter(k=>clases13.includes(k)&&entrada.fijas[k]!=null&&entrada.fijas[k]!=='');
+  if(fijadas.length){
+   const libres={...entrada.fijas};
+   for(const k of fijadas)delete libres[k];
+   const sugerido=dimension13({...entrada,fijas:libres},id,per,ingenio,!!base);
+   actual.alternativaFlota={fijadas,unidades:sugerido.equipos.map((w:any)=>({tipo:w.tipo,n:w.unidades})),
+    costo:sugerido.costo,t:sugerido.flota.servidas,cubre:sugerido.flota.factible,
+    ahorro:actual.flota.factible&&sugerido.flota.factible?actual.costo-sugerido.costo:null};
+  }
+  return actual;
  });
  const total=(k:string)=>suma13(frentes,k);
  const toneladas=total('toneladas'),costo=total('costo'),ingreso=total('ingreso'),ingresoMeta=total('ingresoMeta'),capital=total('capital');
@@ -451,6 +477,9 @@ export function escenarios13(e:any){
  return [...new Set([300,e.t,400,600])].sort((a,b)=>a-b).map(t=>{
   const q=calcular13({...e,t});
   return {t,servidas:q.servidas,toneladas:q.toneladas,costo:q.costo,ingreso:q.ingreso,utilidad:q.utilidad,tarifa:q.tarifa,margen:q.margen,ingresoMeta:q.ingresoMeta,utilidadMeta:q.utilidadMeta,
+   alzadoras:suma13(q.frentes.flatMap((f:any)=>f.equipos.filter((x:any)=>x.tipo==='Alzadora')),'unidades'),
+   tractores:suma13(q.frentes.flatMap((f:any)=>f.equipos.filter((x:any)=>x.tipo==='Tractor cadeneo')),'unidades'),
+   vagones:suma13(q.frentes.flatMap((f:any)=>f.equipos.filter((x:any)=>x.tipo==='Vagón cañero')),'unidades'),
    cosechadoras:suma13(q.frentes.flatMap((x:any)=>x.equipos.filter((z:any)=>z.tipo==='Cosechadora')),'unidades'),
    camiones:suma13(q.frentes.flatMap((x:any)=>x.equipos.filter((z:any)=>z.tipo==='Tractomula')),'unidades'),plazasTotales:q.plazasTotales,plantilla:q.plantilla,estado:q.estado};
  });

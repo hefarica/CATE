@@ -69,17 +69,32 @@ Las capacidades de la maestra son datos iniciales de simulación. El diseño de 
 
 Para verificar el motor con Node 24 usá `node --import ./tests/resolver.mjs --test tests/*.mjs`. Para compilar la aplicación portable usá `node scripts/portable.mjs scripts/CATE-CRM-V12.html saas-v14/work/CATE-CRM-V14.html`.
 
-## Traslado de conductores y tiempos útiles de transporte
+## Dotación de campo y transporte por frente
 
-En **Nuevo proyecto → Transporte y administración** elegí la ruta adicional de la cuadrilla. El conductor de cada tractomula se releva a las 06 y a las 18 con supervisión y apoyo. Su traslado tiene costo incremental cero. La nómina o el contrato del operador se mantiene. Si se contrata transporte para la cuadrilla, se paga una vez por frente con el criterio seleccionado. Cuando la cuadrilla simula tres turnos, el conductor mantiene dos coberturas de 12 horas con tres grupos y dimensionamiento de relevos. La simulación de cobertura no autoriza una jornada particular.
+En **Nuevo proyecto → Capacidad por equipo · horas, rendimientos y flota** seleccioná **Por tiempos y movimientos · V11** o **Por t/h de la ficha**. En Detalles avanzados podés cambiar la base por frente. Tras simular, abrí **Equipos para la cuota**. **Ajustar horas y factores** te lleva a los controles. El diseño guardado se conserva hasta que aceptes el nuevo.
 
-Los proyectos nuevos con trenes arrancan sin ruta adicional. Los guardados conservan la selección anterior. Si un diseño previo indica «Por cotizar» y solo hay traslados compartidos, elegí «Sin ruta adicional · supervisión y apoyo» y simulá antes de aceptar. Los horarios usan kilómetros desde la base, velocidades por sentido y anticipo. Si faltan, el panel identifica la aproximación por origen. Para una gira con varias paradas se debe validar la secuencia. Cada horario es un recorrido de referencia, no una ruta contratada aparte.
+1. Ingresá la cuota, la modalidad y los orígenes, con su peso en toneladas. Validá las distancias, velocidades, carga del tren y tiempos de servicio. La distancia al ingenio corresponde al transporte de caña. Los conductores viajan con supervisión y apoyo en los cambios. El modelo mantiene el costo de conducción en la nómina o el contrato.
+2. Para cada máquina podés indicar una ventana y factores, las horas útiles ya medidas o las horas perdidas por paradas. Las tres formas son alternativas. Si mediste las horas netas, el uso y la disponibilidad ya están descontados. La eficiencia modifica el rendimiento. Usá el 100 % cuando el rendimiento ya incluya esas pérdidas.
+3. La cantidad mínima es la cuota dividida entre la producción diaria de una unidad, redondeada hacia arriba. Las horas de motor de la clase se calculan con las toneladas servidas y el rendimiento de operación. El panel muestra cuánto faltaría con una unidad menos y qué mejora se tendría que demostrar. Conservá las cantidades fijadas si hay una reserva requerida.
+4. En **Despachos del frente por jornada** verificá qué orígenes atiende el frente, los viajes enteros, la carga parcial, las horas del cabezote más ocupado y la coordinación con el campo. **Excel del plan** incluye las hojas Demanda de campo, Flota del frente, Campo y despacho y Despacho de flota.
 
-En **Relevos de tractomula → Capacidad y tiempos de caña** consultá el tiempo cargado, el retorno vacío, el servicio y las esperas. El ciclo de caña sigue al cambiar el conductor. Las horas útiles manuales reemplazan el descuento de uso y disponibilidad de transporte. Dejá el campo vacío para el cálculo automático. El panel compara las vueltas posibles con la cuota y el tiempo que se puede perder o que se necesita recuperar por ciclo. El límite por tiempo todavía está sujeto a bahías, rendimientos y disponibilidad de conjuntos.
+### Fuentes y cálculo de campo
 
-La referencia V11 trabaja con 17 h netas, velocidad media de 21,9 km/h y 70 min de servicios. Toma la cuota y el peso de la simulación actual. Divide los viajes continuos por la productividad para estimar flota promedio. Después redondea hacia arriba los viajes exigidos y hacia abajo las vueltas completas por tractomula. Este escenario de contraste no modifica la factura, las rutas ni la composición del tren. Las dos tablas se descargan en el Excel del plan.
+El libro Capacidad Frentes V11 aporta referencias históricas. Si se especifican toneladas y minutos medidos, el modelo usa 60 × toneladas / minutos. En segundo lugar usa el rendimiento ingresado para la máquina. Los datos de ciclo o de ficha completan los demás equipos.
 
-El bloque **Cobertura de transporte por origen** contrasta la capacidad de la ruta con la cuota, por espacio de trabajo y frente. La brecha del plan incluye los demás cuellos de botella. Las vistas por día, hasta 15 días activos y período suponen un programa constante. Las mulas a revisar son una sensibilidad con productividad constante. Una reasignación exige coincidir en fecha, horario, ruta, conjunto disponible y capacidad de carga y descarga. El cambio se simula antes de aprobarlo.
+| Labor | Parámetro del V11 | Aplicación |
+| --- | --- | --- |
+| Alce | ESCENARIO, filas 128–151 | Para HD 12.000 y HD 20.000 se suman 18,4 y 21,4 minutos por vagón, respectivamente, y se usa el peso del juego. Sin una composición conocida se indica el promedio histórico. Cada alzadora necesita un alzador por turno. |
+| Tractor de caña larga | ESCENARIO, filas 153–173 | (Enganche + ida y regreso + llenado) × maniobras por viaje. La frecuencia y el enganche varían con el mes elegido. Sin mes se usa enero. |
+| Corte mecánico | ESCENARIO F9, filas 125–150 | El autovolteo de 7,5 t se llena en 18 minutos. Esa relación equivale a 25 t/h antes de eficiencia. |
+| Tractor de caña picada | ESCENARIO F9, filas 152–177 | J171 original suma distancia / velocidad en horas con tiempos en minutos y duplica toda la expresión. Se conserva el indicador original como contraste. El presupuesto calcula, por autovolteo, un llenado, una descarga y 120 × km de ida / velocidad en km/h. |
+
+### Cómo se elige el número de tractomulas
+
+- **Por sectores durante el período** reparte la producción por jornadas consecutivas y admite transiciones. Se prueban secuencias de rutas en orden de entrada, por duración y alternadas con rotaciones. Es una propuesta de programación. Confirmá el orden real de corte y los cambios de sector antes de contratar.
+- **Todos los orígenes cada día** exige toneladas en cada municipio cada día. **Flotas separadas por contrato** reserva vehículos exclusivos.
+- La flota común se dimensiona por el pico de la jornada. Un cabezote vuelve a salir cuando acaba el viaje anterior. Los vagones de los avances se presupuestan una sola vez por frente. Los tiempos de bahía y los movimientos sin carga cuentan para el ciclo. El consumo depende del perfil de marcha y ralentí. La programación supone disponibilidad del campo y del patio, sin demoras adicionales por traslado de sector.
+- En el balance se protege la flota común de un frente hasta contar con una nueva secuencia compatible. Un vehículo compartido entre dos municipios sigue siendo una sola unidad. La comparación económica se limita a las alternativas simuladas, los precios ingresados y las restricciones declaradas. Validá pesaje, permiso, inventario, turnos y tiempos en campo.
 
 ### Balance diario y flota disponible
 

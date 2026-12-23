@@ -66,7 +66,7 @@ export function matriz14(plan:any){
    }
    for(const [i,r] of f.rutas.entries()){
     const v=flete?.filas[i];
-    rr(key,f.id,r.nombre,r.km,r.origen,r.tDia,r.ciclo,r.viajesPorTracto,r.viajesNecesarios,r.viajes,r.tractos,r.capacidad,r.tServidas,r.horasDiaFlota,r.horasMes,r.kmDia,
+    rr(key,f.id,r.nombre,r.km,r.origen,r.tDia,r.ciclo,r.viajesPorTracto,r.viajesNecesarios,r.viajes,r.comun14?'Compartida':r.tractos,r.capacidad,r.tServidas,r.horasDiaFlota,r.horasMes,r.kmDia,
       pct(v?.proporcion),v?.toneladas,v?.banda?.desde,v?.banda?.hasta,v?.banda?.fuente,v?.tarifa,v?.aplicada,v?.total);
    }
    const g=f.guardia,al=f.alce,expected=g.puestos*24/g.hTurno*q.entrada.dias;

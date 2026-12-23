@@ -85,9 +85,12 @@ export function contrasteV11(t:number,km:number,peso:number){
 export function planRelevo14(e:any,per:any,flota:any){
  const a=e.relevo??{},dias=e.dias;
  const rutas=flota.rutas.filter((r:any)=>r.tDia>0).map((r:any)=>{
-  const km=a.km??r.km, vIda=a.ida??per.velKmh, vRegreso=a.regreso??per.velKmh;
-  const ida=60*km/vIda, regreso=60*km/vRegreso,margen=a.margen??0;
-  const franjas=[360,1080].map(m=>({turno:m===360?'06–18':'18–06',
+  // Compatibilidad con recorridos de apoyo que sí fueron medidos. Jamás
+  // deducir la base, la distancia ni el horario a partir de la ruta de caña.
+  const declarado=a.km!=null&&a.ida!=null&&a.regreso!=null;
+  const km=a.km??null, vIda=a.ida??null, vRegreso=a.regreso??null;
+  const ida=km!=null&&vIda!=null?60*km/vIda:0, regreso=km!=null&&vRegreso!=null?60*km/vRegreso:0,margen=a.margen??0;
+  const franjas=(!declarado||flota.programa?[]:[360,1080]).map(m=>({turno:m===360?'06–18':'18–06',
    salir:reloj14(m-Math.ceil(ida-1e-9)-Math.ceil(margen)),cambio:reloj14(m),
    retorno:reloj14(m+Math.ceil(regreso-1e-9))}));
   const z=r.vial?.tren14,peso=z?.peso??flota.tViaje;
@@ -98,7 +101,7 @@ export function planRelevo14(e:any,per:any,flota:any){
   const cobertura=r.capacidad/r.tDia;
   // Cota con el ciclo observado. Cuando cambia la flota se debe volver a
   // simular el intercambio, las bahías, los vagones y la demanda de la ruta.
-  const minimo=r.capacidadUnidad>0?Math.ceil(r.tDia/r.capacidadUnidad-1e-10):null;
+  const minimo=flota.programa?null:r.capacidadUnidad>0?Math.ceil(r.tDia/r.capacidadUnidad-1e-10):null;
   const revisar=minimo!=null&&cobertura>=1-1e-9?Math.max(0,r.tractos-minimo):0;
   const ventanas=[['Día',1],['15 días',Math.min(15,dias)],['Período',dias]].map(([nombre,d])=>{
    const n=Number(d);

@@ -1,3 +1,4 @@
+import { umbralCiclo14 } from "./despacho14";
 import { mover14 } from "./balance14";
 /** Reglas de planificación V11. Son hipótesis editables, no mediciones de campo. */
 import { costoCargo, evaluarModelo } from "./engine";
@@ -359,6 +360,7 @@ export interface ResultadoFlota {
   mulasEnteras: number|null;
   capacidadEntera: number;
   deficitEntero: number;
+  umbralCiclo?: ReturnType<typeof umbralCiclo14>;
   alerta: string;
 }
 /** El promedio reproduce el libro. Para despachar, contar exclusivamente ciclos completados. */
@@ -382,7 +384,8 @@ export function flotaRequerida(cuotaTDia:number,ciclo:ResultadoCiclo,flotaAsigna
   ociosos>0?ociosos+" tractomula(s) potencialmente ociosas. Verificá reservas, traslados y contratos.":"";
  return {viajesFrenteDia,equiposRequeridos:req,flotaAsignada:flota,capacidadTDia:capacidad,cubrimiento:cociente(capacidad,cuota),
   deficitTDia:Math.max(0,cuota-capacidad),equiposOciosos:ociosos,tHTractomula:cociente(tEq,horasDisponiblesDia),
-  viajesCompletos,viajesNecesarios,mulasEnteras,capacidadEntera,deficitEntero,alerta};
+  viajesCompletos,viajesNecesarios,mulasEnteras,capacidadEntera,deficitEntero,alerta,
+  umbralCiclo:umbralCiclo14(cuota,tViaje,horasDisponiblesDia,ciclo.cicloMin)};
 }
 
 
@@ -461,22 +464,26 @@ export function capacidadLabor(
   demanda?: number,
   opciones?: Partial<OpcionesCapacidad>
 ): FilaCapacidad {
-  const uso = finito(opciones?.uso ?? p.factorUso);
+  const campo=(eq as Equipo & {operacion13?:{campo?:{horas?:number;uso?:number;disponible?:number;eficiencia?:number;netas?:number}}}).operacion13?.campo;
+  const uso = finito(opciones?.uso ?? campo?.uso ?? p.factorUso);
   const disponibilidad = finito(
-    opciones?.disponibilidad ?? p.disponibilidadMecanica
+    opciones?.disponibilidad ?? campo?.disponible ?? p.disponibilidadMecanica
   );
-  const eficiencia = finito(opciones?.eficiencia ?? p.eficienciaOperacional);
-  const nominal = noNeg(eq.unidades) * noNeg(eq.rendTH) * noNeg(p.horasPorDia);
-  const efectiva = nominal * uso * disponibilidad * eficiencia;
+  const eficiencia = finito(opciones?.eficiencia ?? campo?.eficiencia ?? p.eficienciaOperacional);
+  const horas=noNeg(campo?.horas??p.horasPorDia);
+  const utiles=campo?.netas??horas*uso*disponibilidad;
+  const nominal = noNeg(eq.unidades) * noNeg(eq.rendTH) * horas;
+  const efectiva = noNeg(eq.unidades)*noNeg(eq.rendTH)*utiles*eficiencia;
   const dem = noNeg(demanda ?? 0);
   const hDia = cociente(
     dem,
     noNeg(eq.unidades) *
-      Math.max(0.01, eq.rendTH * uso * disponibilidad * eficiencia)
+      Math.max(0.01, eq.rendTH * (campo?1:uso * disponibilidad) * eficiencia)
   );
-  const horasUnidad = Math.min(noNeg(p.horasPorDia), hDia);
+  const horasUnidad = Math.min(campo?utiles:horas, hDia);
   const horasEquipo = horasUnidad * noNeg(eq.unidades);
-  const diasAnio = (noNeg(p.diasOperacion) * 365) / 30;
+  const diasCampo=noNeg(campo?p.diasConCaña??p.diasOperacion:p.diasOperacion);
+  const diasAnio = campo?diasCampo*12:(diasCampo * 365) / 30;
   return {
     labor: laborCorta(eq.labor),
     unidades: noNeg(eq.unidades),
@@ -489,7 +496,7 @@ export function capacidadLabor(
     horasUnidadDia: horasUnidad,
     horasEquipoDia: horasEquipo,
     horasEquipoSemana: horasEquipo * 7,
-    horasEquipoPeriodo: horasEquipo * noNeg(p.diasOperacion),
+    horasEquipoPeriodo: horasEquipo * diasCampo,
     horasEquipoAnio: horasEquipo * diasAnio,
     dieselGalDia: horasEquipo * noNeg(eq.diarioGalH),
     origen: eq.tipo,

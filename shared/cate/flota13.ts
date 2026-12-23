@@ -3,7 +3,21 @@
  * costos. No usa la media de kilómetros para redondear viajes de rutas distintas.
  * Sin efectos secundarios. Los resultados de horas son por periodo operativo.
  */
+import { aplicarDespacho14, prepararDespacho14 } from './despacho14';
+import type { Programa14 } from './despacho14';
 import { usoVial14 } from './ciclo14';
+// La disponibilidad reduce la ventana del equipo, no multiplica el consumo.
+// El horómetro avanza solo durante el tiempo requerido para mover la caña.
+export function capacidadCampo14(rendimiento:number,ventana:number,per:any,ajuste:any){
+ const horas=ajuste.horas??ventana,uso=ajuste.uso??per.factorUso;
+ const disponible=ajuste.disponible??per.disponibilidadMecanica;
+ const eficiencia=ajuste.eficiencia??per.eficienciaOperacional;
+ const nominal=ajuste.minutos?60*ajuste.carga/ajuste.minutos:ajuste.rendimiento??rendimiento;
+ const utiles=ajuste.netas??horas*uso*disponible;
+ const tHora=nominal*eficiencia,capacidad=utiles*tHora;
+ return {ajuste,horas,uso,disponible,eficiencia,nominal,utiles,netas:ajuste.netas!=null,
+  tHora,capacidad,efectivo:capacidad/horas};
+}
 export function flota13(p: any) {
   type Labor13 = 'Corte' | 'Alce' | 'Cadeneo' | 'Transporte';
   type Equipo13 = { tipo: string; rendTH: number };
@@ -38,16 +52,17 @@ export function flota13(p: any) {
   const cantidad=(tipo:string,automatico:number)=>fijas[tipo]==null||fijas[tipo]===''?automatico:entrada(fijas[tipo],'las unidades de '+tipo,0,1e6,true);
   const tractor = 'Tractor cadeneo', camion='Tractomula', vagon='Vagón cañero';
   const principal = manual?'Alzadora':'Cosechadora';
-  const posiciones: {tipo:string;labor:Labor13; nominal:number; efectivo:number; capacidadUnidad:number; necesarias:number; unidades:number; capacidad:number}[]=[];
+  const posiciones: {campo?:ReturnType<typeof capacidadCampo14>;tipo:string;labor:Labor13; nominal:number; efectivo:number; capacidadUnidad:number; necesarias:number; unidades:number; capacidad:number}[]=[];
   function agregar(tipo:string,labor:Labor13,minimo=0) {
-    const nominal=equipo(tipo);
-    const efectivo=nominal*factor;
-    const capacidadUnidad=efectivo*horas;
+    const campo=tipo!==vagon&&p.rendimientos?capacidadCampo14(equipo(tipo),horas,per,p.rendimientos[tipo]??{}):undefined;
+    const nominal=campo?.nominal??equipo(tipo);
+    const efectivo=campo?.efectivo??nominal*factor;
+    const capacidadUnidad=campo?.capacidad??efectivo*horas;
     const necesarias=avanzado&&tipo===vagon?minimo:Math.max(minimo,capacidadUnidad>0?arriba(t/capacidadUnidad):0);
     const unidades=cantidad(tipo,necesarias);
     if(!capacidadUnidad)alertas.push(tipo+' sin rendimiento efectivo. Revisá horas y factores.');
     else if(unidades<necesarias)alertas.push(tipo+' requiere '+necesarias+' unidades para la meta y hay '+unidades+'.');
-    const fila={tipo,labor,nominal,efectivo,capacidadUnidad,necesarias,unidades,capacidad:capacidadUnidad*unidades};
+    const fila={tipo,labor,campo,nominal,efectivo,capacidadUnidad,necesarias,unidades,capacidad:capacidadUnidad*unidades};
     posiciones.push(fila);
     return fila;
   }
@@ -61,13 +76,13 @@ export function flota13(p: any) {
   const recorridos=(p.rutas as Ruta13[]).map(r=>({...r,
     km:entrada(r.km,'los km de '+r.nombre),
     tDia:entrada(r.tDia??(p.rutas.length===1?t:NaN),'las t/día de '+r.nombre)}));
-  const transporte=transporteDiario13({recorridos,horasUtiles,efectivo:equipo(camion)*factor,
+  const transporte=transporteDiario13({recorridos,dias,horasUtiles,efectivo:equipo(camion)*factor,
     horas,velocidad,cola,tViaje});
   const {rutas}=transporte;
   for (const r of rutas) if(r.tDia>0&&!r.capacidadUnidad)alertas.push(r.nombre+(r.km>0?' no completa un ciclo diario con la ventana y el rendimiento elegidos.':' necesita una distancia vial positiva.'));
   const suma=rutas.reduce((a,b)=>a+b.tDia,0);
   if(Math.abs(suma-t)>1e-6*Math.max(t,1))throw new Error('El reparto municipal debe sumar la cuota del frente.');
-  const necesarias=rutas.reduce((a,b)=>a+b.necesarias,0);
+  const necesarias=transporte.necesarias;
   const tractos=cantidad(camion,necesarias);
   if(tractos<necesarias)alertas.push('Se requieren '+necesarias+' tractomulas para la mezcla. Hay '+tractos+'.');
   const sugerencia=p.ciclos?.propuesta;
@@ -93,26 +108,58 @@ export function flota13(p: any) {
   const factible=capacidad>=t-1e-7&&(!sugerencia||vagones.unidades>=vagones.necesarias);
   const servidas=factible?t:Math.min(t,capacidad);
   const faltan=t-servidas;
-  const {viajesDia:viajes,horasDia:horasCamiones,horasVagon,recargosTren}=transporte.despachar(servidas,dias);
+  const {viajesDia:viajes,horasDia:horasCamiones,horasVagon,recargosTren,programa}=transporte.despachar(servidas,dias);
   const usoRuta=avanzado?usoVial14(rutas,dias,tractos,relacion):null;
   const filas=posiciones.map(e=>{
-    const horasDiaFlota=e.tipo===camion?horasCamiones:avanzado&&e.tipo===vagon?(horasVagon??horasCamiones*relacion):e.efectivo>0?servidas/e.efectivo:0;
+    const horasDiaFlota=e.tipo===camion?horasCamiones:avanzado&&e.tipo===vagon?(horasVagon??horasCamiones*relacion):e.campo?e.campo.tHora>0?servidas/e.campo.tHora:0:e.efectivo>0?servidas/e.efectivo:0;
     const horasDia=e.unidades?horasDiaFlota/e.unidades:0;
     const horasMes=horasDiaFlota*dias;
+    const cicloActual=e.campo?.ajuste?.minutos;
+    const cicloLimite=cicloActual&&e.unidades>1?60*e.campo!.ajuste.carga*e.campo!.eficiencia*e.campo!.utiles*(e.unidades-1)/t:null;
+    const campo=e.campo?{...e.campo,cicloLimite,segundos:cicloLimite!=null?Math.max(0,(cicloActual-cicloLimite)*60):null,horasPorEquipo:horasDia,horasMeta:e.campo.tHora?t/e.campo.tHora:0,
+      horasLibres:e.campo.utiles*e.unidades-horasDiaFlota,
+      sinUna:Math.max(0,t-Math.max(0,e.unidades-1)*e.capacidadUnidad),
+      falta:Math.max(0,t-e.capacidad),saldo:e.capacidad-t,
+      ritmoNecesario:e.unidades?t/(e.unidades*e.campo.utiles*e.campo.eficiencia):null}:undefined;
     const log=usoRuta&&e.tipo===camion?{horasMotor:usoRuta.hMotor,galonesCiclo:usoRuta.galones,usosRuta:usoRuta.porRuta}:
       usoRuta&&e.tipo===vagon?{...(recargosTren?{recargosTren}:{}),horasMotor:horasMes,usosRuta:usoRuta.vagones.map(x=>({...x,unidades:x.hCiclo>0?x.unidades:0})).filter(x=>x.unidades)}:{};
-    return {...e,...log,horasDia,horasDiaFlota,horasMes,horasMesUnidad:horasDia*dias,horasSemana:horasDiaFlota*Math.min(7,dias),
+    return {...e,...log,campo,horasDia,horasDiaFlota,horasMes,horasMesUnidad:horasDia*dias,horasSemana:horasDiaFlota*Math.min(7,dias),
       horasAnio:horasMes*12,toneladas:servidas*dias,carga:e.capacidad?servidas/e.capacidad:0,
       operadoresPorTurno:e.tipo===vagon?0:e.unidades,toneladasUnidad:e.unidades?servidas*dias/e.unidades:0};
   });
-  return {filas,rutas,capacidad,tViaje,corteros,corterosNecesarios,cortePersona,alertas,factible,servidas,faltan,toneladasMes:servidas*dias,cuello,
+  // Contraste de flujo. Para un despacho seguido, desplazar la salida de la
+  // flota hasta el último inicio posible dentro de la jornada. Determinar
+  // cuánta caña debería estar lista antes de arrancar el corte. Es una
+  // condición operativa. No se vuelve a vender ni a cargar ese inventario.
+  if(programa&&servidas>0){
+    const tasas=filas.filter(x=>x.campo).map(x=>x.campo!.tHora*x.unidades);
+    if(tasas.length&&Math.min(...tasas)>0){
+      const ritmo=Math.min(...tasas);
+      for(const jornada of programa.dias){
+        const entregas=jornada.viajes.map(v=>{
+          const r=rutas[v.indice];
+          return {min:v.desde+60*(r.vial?.hV??r.km/velocidad)+v.carga,t:v.t};
+        }).sort((a,b)=>a.min-b.min);
+        let t=0,demora=0;
+        for(const salida of entregas){
+          t+=salida.t;
+          demora=Math.max(demora,60*t/ritmo-salida.min);
+        }
+        const fin=jornada.viajes.reduce((m,v)=>Math.max(m,v.descarga),jornada.fin);
+        jornada.demora=Math.min(demora,Math.max(0,horas*60-fin));
+        jornada.anticipo=Math.max(0,demora-jornada.demora)*ritmo/60;
+      }
+      programa.anticipo=Math.max(0,...programa.dias.map(x=>x.anticipo??0));
+    }
+  }
+  return {filas,rutas,programa,ventana:horas,uso,disponible,eficiencia,capacidad,tViaje,corteros,corterosNecesarios,cortePersona,alertas,factible,servidas,faltan,toneladasMes:servidas*dias,cuello,
     km:rutas.reduce((a,r)=>a+r.km*r.tDia,0)/suma,viajes,tractos,tractosHabilitados:habilitados,horasUtiles,vagonesPorTracto:relacion,
-    criterio:sugerencia?'Conjuntos por ruta. Los avances rotan sin conductor adicional.':'Flota dedicada por ruta, viajes completos por jornada y mezcla fija. Cada vagón se imputa al transporte sin conductor adicional.'};
+    criterio:programa?'Una flota por frente. El reparto conserva los pesos por municipio y los viajes enteros.':sugerencia?'Conjuntos por ruta. Los avances rotan sin conductor adicional.':'Flota dedicada por ruta, viajes completos por jornada y mezcla fija. Cada vagón se imputa al transporte sin conductor adicional.'};
 }
 
-type Ruta13 = {nombre:string; km:number; tDia:number;vial?:any};
+type Ruta13 = {nombre:string; km:number; tDia:number;vial?:any;comun14?:any};
 type ParametrosRuta13 = {
-  recorridos:Ruta13[]; horasUtiles:number; efectivo:number; horas:number;
+  recorridos:Ruta13[]; dias?:number; horasUtiles:number; efectivo:number; horas:number;
   velocidad:number; cola:number; tViaje:number; continuo?:boolean;
 };
 const arriba = (x:number) => x>0?Math.max(1,Math.ceil(x-1e-9)):0;
@@ -121,7 +168,7 @@ const arriba = (x:number) => x>0?Math.max(1,Math.ceil(x-1e-9)):0;
  * son pesos relativos. Se cobra el último viaje de cada jornada y recorrido
  * antes de extender el despacho a los días con caña. El arrastre fraccional
  * solo se permite si se seleccionó expresamente el modo continuo. */
-export function transporteDiario13({recorridos,horasUtiles,efectivo,horas,
+export function transporteDiario13({recorridos,dias:periodo,horasUtiles,efectivo,horas,
   velocidad,cola,tViaje,continuo=false}:ParametrosRuta13) {
   const tecnico=efectivo*horas;
   const cargas=(t:number)=>continuo?t/tViaje:arriba(t/tViaje);
@@ -140,7 +187,15 @@ export function transporteDiario13({recorridos,horasUtiles,efectivo,horas,
   });
   const activas=rutas.filter(r=>r.tDia>0);
   const suma=activas.reduce((s,r)=>s+r.tDia,0);
+  const comun=activas.length>1&&activas[0].comun14?prepararDespacho14(activas,horasUtiles,tViaje,efectivo,periodo):null;
+  const necesarias=comun?.necesarias??activas.reduce((a,b)=>a+b.necesarias,0);
+  let asignadas=0,topeComun=0;
   function asignar(habilitados:number){
+    if(comun){
+      asignadas=habilitados;
+      topeComun=comun.capacidad(asignadas,true);
+      return topeComun;
+    }
     for(const r of activas)r.tractos=0;
     const hayRutas=activas.length>0&&activas.every(r=>r.capacidadUnidad>0);
     // Máximo volumen de dos o más rutas dedicadas manteniendo el mismo reparto.
@@ -167,6 +222,12 @@ export function transporteDiario13({recorridos,horasUtiles,efectivo,horas,
     return topeRuta;
   }
   function despachar(servidas:number,dias:number){
+    let programa:Programa14|undefined;
+    if(comun){
+      programa=comun.programar(Math.min(servidas,topeComun),asignadas,topeComun);
+      programa.conUnaMenos=asignadas>0?comun.capacidad(asignadas-1,false):0;
+      aplicarDespacho14(programa,activas);
+    }else
     for(const r of activas){
       r.viajes=r.horasDiaFlota=r.horasMes=r.kmDia=0;
       r.tServidas=servidas*r.tDia/suma;
@@ -190,7 +251,7 @@ export function transporteDiario13({recorridos,horasUtiles,efectivo,horas,
       r.horasMes=r.horasDiaFlota*dias;
       r.kmDia=2*r.km*r.viajes;
     }
-    const viajes=rutas.reduce((a,r)=>a+r.viajes,0);
+    const viajes=programa?programa.viajes/dias:rutas.reduce((a,r)=>a+r.viajes,0);
     const horasCamiones=rutas.reduce((a,r)=>a+r.horasDiaFlota,0);
     const usoRuta=activas.length&&activas.every(x=>x.vial)?usoVial14(activas,dias,0,1):undefined;
     const horasVagon=activas.length&&activas.every(r=>r.vial?.tren14)?activas.reduce((s,r)=>s+r.vial.tren14.unidades*Math.max(r.horasDiaFlota,r.viajes*r.vial.tren14.minutosVagon/60),0):undefined;
@@ -199,7 +260,7 @@ export function transporteDiario13({recorridos,horasUtiles,efectivo,horas,
       fijo:(origen.a?origen.mensualA:0)+(origen.i?origen.mensualI:0),
       variable:activas.reduce((s,r)=>{const z=r.vial.tren14;return s+dias*r.viajes*(z.peaje+z.intercambio*(Number(z.a>0)+Number(z.i>0)));},0)
     }:undefined;
-    return {horasVagon,recargosTren,viajesDia:viajes, viajesPeriodo:viajes*dias, horasDia:horasCamiones, horasPeriodo:horasCamiones*dias, usoRuta};
+    return {horasVagon,recargosTren,programa,viajesDia:viajes, viajesPeriodo:programa?.viajes??viajes*dias, horasDia:horasCamiones, horasPeriodo:horasCamiones*dias, usoRuta};
   }
-  return {rutas,asignar,despachar};
+  return {rutas,asignar,despachar,necesarias};
 }

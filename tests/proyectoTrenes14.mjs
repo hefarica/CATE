@@ -61,7 +61,7 @@ test('Un permiso para el armado y corredor exactos limita la carga y excluye otr
 });
 test('Los contratos P1–P10 concilian al centavo en el CRM sin duplicar el canon, combustible ni conductores',()=>{
  for(let paquete=1;paquete<=10;paquete++){
-  const q=plan({patio:120,ingenio:1},{paquete,turno:'12x24',municipios:['cauca-padilla','cauca-miranda']});
+  const q=plan({patio:120,ingenio:1},{paquete,turno:'12x24',repartoFlota:'Diario',municipios:['cauca-padilla','cauca-miranda']});
   const f=q.frentes[0],u=equipo(f,'Tractomula'),v=equipo(f,'Vagón cañero');
   cerca(evaluarModelo(aCRM13(q)).total.costo,q.costo);
   cerca(f.flota.viajes,f.rutas.reduce((s,x)=>s+Math.ceil(x.tDia/x.vial.tren14.peso),0));

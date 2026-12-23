@@ -194,3 +194,52 @@ test('Seguimiento de corte por fecha contable · proyección con toneladas recib
   }
   assert.equal(b['Flujo de caja'].find(r=>r[0]==='Costo causado')[1],5000);
 });
+
+const ochoCauca=['miranda','corinto','caloto','guachene','puerto-tejada','padilla','villa-rica','santander-quilichao'].map(s=>'cauca-'+s);
+const sector={t:400,meta:.08,dias:25,ingenio:'INCAUCA',municipios:ochoCauca,trenes:{activo:1},baseJornal:'Transporte',
+ jornadaDetallada:1,tarifaOperador:'Jornal',tarifaTaller:'Demanda',fleteCalculo:'Municipios'};
+test('Ocho municipios · una sola flota, dos simuladores y conciliación CRM al peso',()=>{
+ for(const modo of ['Manual','Mecanizado']){
+  const q=mod.diseno13.calcular13({...sector,modo});
+  const f=q.frentes[0],p=f.flota.programa,m=modo==='Manual';
+  assert.equal(p.unidades,m?2:1);assert.equal(p.dias.length,25);
+  assert.equal(f.trenes.vagones,(p.unidades+f.trenes.campo+f.trenes.ingenio)*5);
+  assert.equal(f.relevosMuleros.puestos,p.unidades);
+  assert.equal(f.relevosMuleros.coberturas,p.unidades*50);
+  assert.equal(f.relevosMuleros.rutas.some(r=>r.franjas.length),false);
+  const recibidas=f.rutas.map(()=>0);
+  for(const d of p.dias){
+   const libres=new Map();
+   cerca(d.viajes.reduce((s,x)=>s+x.t,0),400,'meta diaria');
+   for(const v of d.viajes){
+    assert.ok(v.desde>=(libres.get(v.mula)??0)&&v.hasta<=60*p.utiles+1e-6);
+    assert.ok(v.t<=f.flota.tViaje+1e-6&&v.t>0&&v.descarga<=1440+1e-7);
+    libres.set(v.mula,v.hasta);recibidas[v.indice]+=v.t;
+   }
+  }
+  for(const v of recibidas)cerca(v,1250,'cuota por origen');
+  assert.deepEqual(f.equipos.filter(w=>w.campo).map(w=>[w.tipo,w.unidades,w.operadoresPorTurno]),
+     [[m?'Alzadora':'Cosechadora',1,1],['Tractor cadeneo',m?1:3,m?1:3]]);
+  const crm=mod.engine.evaluarModelo(mod.puente13.aCRM13(q));
+  cerca(q.costo,crm.total.costo,'CRM en COP');
+  conciliar(mod.puente13.aLocal13(q,fresh()));
+ }
+});
+test('Factores y horas netas por equipo sin doble descuento. Más demanda aumenta la flota',()=>{
+ const datos={...sector,modo:'Mecanizado',municipios:['cauca-miranda'],rendimientos:{
+   Cosechadora:{horas:20,uso:.8,disponible:.75,eficiencia:.8,carga:10,minutos:15},
+   'Tractor cadeneo':{netas:15,uso:.5,disponible:.5,eficiencia:1,rendimiento:30}}};
+ const z=crear(datos); const [a,b]=z.proyecto13.frentes[0].flota.filas;
+ cerca(a.campo.utiles,12,'horas cosechadora');cerca(a.campo.capacidad,384,'capacidad');assert.equal(a.unidades,2);
+ cerca(b.campo.utiles,15,'horas medidas');cerca(b.campo.capacidad,450,'carga por tractor');assert.equal(b.unidades,1);
+ cerca(b.horasMes,10000/30,'horómetro total');conciliar(z);
+ const q=mod.diseno13.calcular13({...datos,t:600});
+ assert.equal(q.frentes[0].flota.filas[1].unidades,2);
+ cerca(q.costo,mod.engine.evaluarModelo(mod.puente13.aCRM13(q)).total.costo,'CRM con factores');
+ assert.throws(()=>crear({...datos,rendimientos:{Cosechadora:{horas:12,netas:13}}}),/horas útiles/);
+});
+test('Los Lagos · distinguir el umbral de 6 del despacho sin recuperar espera',()=>{
+ const r=mod.despacho14.umbralCiclo14(1300,55,22,332.46);
+ assert.equal(r.porTiempo,6);assert.equal(r.vueltas,4);assert.equal(r.limite,330);
+ cerca(r.recuperar,2.46,'minutos por vuelta');cerca(r.extraMin,9.84,'minutos por mula');
+});

@@ -17,9 +17,9 @@ test('Dos tractomulas, 20 vagones, cero rutas adicionales y 50 ventanas para 100
  assert.deepEqual([t.pendiente,t.costo,t.trayectos,t.facturados,m.costoAdicional],[false,0,0,0,0]);
  assert.deepEqual([f.trenes.vagones,r.viajes,r.peso,r.servidas],[20,4,100,400]);
  cerca(r.ciclo,240);assert.equal(r.vueltasMin,2);cerca(r.holgura,18.768*60/2-240);cerca(r.cargado+r.vacio+r.servicios,r.ciclo);
- assert.ok(r.estimado);assert.equal(r.franjas[0].salir,'05:32');assert.equal(r.franjas[1].retorno,'18:28');
+ assert.ok(r.estimado);assert.equal(r.km,null);assert.deepEqual(r.franjas,[]);assert.equal(r.horasTraslado,0);
  const x=tablas13(q);
- assert.equal(x['Relevos de muleros'].length,3);
+ assert.equal(x['Relevos de muleros'],undefined);assert.equal(x['Flota del frente'][1][1],2);
  assert.equal(x['Contraste de transporte'][1][12],2);
  assert.deepEqual(x['Cobertura de transporte'].slice(1).map(w=>[w[3],w[4],w[6],w[12]]),[[1,400,400,4],[15,6000,6000,60],[25,10000,10000,100]]);
  assert.equal(r.revisar,1);assert.equal(r.cobertura,2);

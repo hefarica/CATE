@@ -1,6 +1,6 @@
 /** Una corrida representa una jornada operativa. No altera los vehículos contratados. */
 export interface Zona14 {
- id:string; frente:string; nombre:string; grupo:string; meta:number; mulas:number;
+ id:string; frente:string; nombre:string; grupo:string; meta:number; mulas:number;comun?:boolean;viajes?:number;
  capacidad:number; ciclo:number; horas:number; peso:number;
  piso?:number; maxExtra?:number; techo?:number; libre?:number;
 }
@@ -18,7 +18,7 @@ export function mover14(zonas:Zona14[],minutos:number){
   for(const v of [z.mulas,z.piso??0,z.maxExtra??0,z.libre??0])if(!Number.isInteger(v)||v<0||v>1e6)throw Error('Verificá las unidades enteras de '+z.nombre+'.');
   dato14(z.meta,'la demanda');dato14(z.capacidad,'la capacidad');dato14(z.horas,'las horas',24);dato14(z.peso,'la carga');dato14(z.ciclo,'el ciclo');
   if(z.techo!=null)dato14(z.techo,'el límite de entrega');
-  const cap=(t:number)=>z.ciclo>0?Math.min(z.capacidad,z.peso*Math.max(0,Math.floor(t/z.ciclo+1e-9))):0;
+  const cap=(t:number)=>z.comun?z.capacidad:z.ciclo>0?Math.min(z.capacidad,z.peso*Math.max(0,Math.floor(t/z.ciclo+1e-9))):0;
   const unidad=cap(z.horas*60),extra=cap(z.horas*60-minutos);
   const antes=Math.min(z.mulas*unidad,z.techo??Infinity);
   const falta=Math.max(0,z.meta-antes);
@@ -111,6 +111,19 @@ export function simularBalance14(e:any,frentes:any[],verificar?:(f:any,r:any,m:n
    const lista=Math.min(pedido,limite);
    campo+=pedido;preparada+=lista;
    const rutas=f.rutas.filter((r:any)=>r.tDia>0);
+   if(fl.programa){
+    // La flota compartida es indivisible en el balance hasta comprobar una
+    // nueva secuencia. Ningún municipio puede ceder otra vez la misma mula.
+    const turno=fl.programa.dias[d.dia-1];
+    const origenes=Array.from(new Set(turno.viajes.map((v:any)=>rutas[v.indice].nombre))).join(' + ');
+    const mulas=fl.tractosHabilitados;
+    const capacidad=fl.programa.capacidad;
+    const nombre=origenes||'Flota del frente';
+    zonas.push({id:f.id+' · '+nombre,frente:f.id,nombre,grupo:'',meta:lista,mulas,
+     capacidad:mulas?capacidad/mulas:0,ciclo:0,horas:fl.horasUtiles,peso:fl.tViaje,
+     techo:capacidad,piso:mulas,maxExtra:0,comun:true,viajes:turno.viajes.length});
+    continue;
+   }
    const reserva=Math.max(0,fl.tractosHabilitados-rutas.reduce((s:number,r:any)=>s+r.tractos,0));
    for(const [k,r] of rutas.entries()){
     const z=r.vial?.tren14, carga=z?.peso??fl.tViaje;

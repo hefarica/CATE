@@ -88,14 +88,14 @@ export function tablasCiclo14(q:any,f:any):Record<string,(string|number)[][]>{
   const t=f.trenes;
   auto['Flota cañera']=hoja('Municipio|Caña|Semi y coleros|Ejes|Peso t|Meta t/día|Servidas t/día|Mulas|Avances campo|Avances ingenio|Juegos|Vagones|Cargue min|Cargado min|Ingenio min|Vacío min|Ciclo min|Viajes/día|Viajes período|Permiso',rutas.map((r:any)=>{
    const z=r.vial.tren14,juegos=r.tractos+z.a+z.i;
-   return [r.nombre,f.modo,t.denominacion,t.codigo,z.peso,r.tDia,r.tServidas,r.tractos,z.a,z.i,juegos,juegos*z.unidades,z.alce,z.ida,z.patio,z.vuelta,z.ciclo,r.viajes,r.viajes*d,z.permiso||'Declarado'];
+   return [r.nombre,f.modo,t.denominacion,t.codigo,z.peso,r.tDia,r.tServidas,...(b.programa?['Compartida','','','','']:[r.tractos,z.a,z.i,juegos,juegos*z.unidades]),z.alce,z.ida,z.patio,z.vuelta,z.ciclo,r.viajes,r.viajes*d,z.permiso||'Declarado'];
   }));
   auto['Avance en campo']=hoja('Municipio|Día 06 a 06|Mulas|Avance campo|Avance ingenio|Conjuntos|Vagones|Semirremolques|Coleros|Capacidad de avance t|Autonomía min|Cargando min|De ellos sin mula min|Cargadas t|De ellas sin mula t', (t.planAvance??[]).flatMap((x:any)=>x.diario.map((y:any)=>[x.nombre,y.dia,x.mulas,x.alce,x.ingenio,x.juegos,x.vagones,x.juegos,x.vagones-x.juegos,x.capacidad,x.autonomia,y.minCargando,y.minSinMula,y.cargadas,y.tSinMula])));
   auto['Comparar trenes']=hoja('Selección|Mulas|Avances campo|Avances ingenio|Vagones|Composición|Ejes|Conductores|Viajes/día|t/día|Cuota|Transporte COP|Frente COP|Piso transporte COP/t',t.alternativas.map((z:any,k:number)=>[k?'Alternativa':'Plan',z.mulas,z.campo,z.ingenio,z.vagones,z.denominacion,z.codigo,z.conductores,z.viajes,z.tDia,z.completo?'Cubre':'Déficit',z.transporte,z.costo,z.piso]));
  }
  return {...auto,
  'Ciclo por ruta':hoja('Municipio|Base de km|Km ida|t objetivo por día|t servidas por día|t por tren|h vacío|h cargado|h servicios|h por ciclo|h útiles por unidad|Viajes posibles por unidad al día|Viajes requeridos al día|Tractos necesarios|Asignados|Viajes planificados por día|Viajes del período|Km flota al día|h flota al día|h por unidad al día|h motor flota al día|h adicionales por rendimiento al día|gal al día|gal por h motor|gal por t|gal período|COP físicos período',
- rutas.map((r:any)=>[r.nombre,r.origen,r.km,r.tDia,r.tServidas,r.vial?.tren14?.peso??b.tViaje,r.hV,r.hC,r.serv,r.ciclo,b.horasUtiles,r.viajesPorTracto,r.viajesNecesarios,r.necesarias,r.tractos,r.viajes,r.viajes*d,r.kmDia,r.horasDiaFlota,r.uso,r.hMotor,r.ajuste,r.galones,div(r.galones,r.hMotor),div(r.galones,r.tServidas),r.galones*d,r.galones*d*r.precio])),
+ rutas.map((r:any)=>[r.nombre,r.origen,r.km,r.tDia,r.tServidas,r.vial?.tren14?.peso??b.tViaje,r.hV,r.hC,r.serv,r.ciclo,b.horasUtiles,r.viajesPorTracto,b.programa?r.viajes:r.viajesNecesarios,b.programa?'':r.necesarias,b.programa?'Compartida':r.tractos,r.viajes,r.viajes*d,r.kmDia,r.horasDiaFlota,r.uso,r.hMotor,r.ajuste,r.galones,div(r.galones,r.hMotor),div(r.galones,r.tServidas),r.galones*d,r.galones*d*r.precio])),
  'Servicios por viaje':hoja('Fase|Minutos por ciclo|% encendido|gal/h al ralentí|h de motor|gal por ciclo',
  (c?.tiempos??[{nombre:'Carga y espera',minutos:q.per.tCargaDescarga*60}]).map((s:any)=>[s.nombre,s.minutos,(c?.motor??1)*100,c?.gRalenti??'Promedio de ficha',s.minutos/60*(c?.motor??1),s.minutos/60*(c?.motor??1)*(c?.gRalenti??f.equipos.find((x:any)=>x.tipo==='Tractomula').eq.diarioGalH)])),
  'Vías y sentidos':hoja('Municipio|Tramo|% de km|Km ida|Vacío km/h|Cargado km/h|h vacío|h cargado|Vacío gal/h|Cargado gal/h|gal vacío|gal cargado|Unidad',
@@ -127,7 +127,7 @@ export function resumenFlota14(q:any,f:any,h:any){
    motor.map((p:any)=>[p.nombre,p.puestos,p.activosDia,p.base,p.reserva,p.relevos,p.plantilla,p.integral?'En tarifa '+p.integral.paquete:p.externo?'Tercero':'Propio']).concat([
     ['Total motrices',sum('puestos'),sum('activosDia'),sum('base'),sum('reserva'),sum('relevos'),sum('plantilla'),'']]),(r:any)=>r[0]==='Total motrices')+
   ayuda('La plantilla cubre la semana pico de '+n(q.entrada.diasSemana)+' días. Las plazas en tarifa son una estimación de cobertura del proveedor. Cada máquina motriz lleva un operador por turno. Los vagones y los recogedores se cuentan aparte.')+
-  ayuda(n(b.tractos)+(b.tractos===1?' tractomula · ':' tractomulas · ')+n(b.vagonesPorTracto)+(b.vagonesPorTracto===1?' vagón':' vagones')+' por tren · '+n(b.viajes)+' viajes/día · '+n(b.viajes*q.per.diasOperacion)+' viajes en el período. Cada municipio con cuota diaria requiere flota disponible ese día.');
+  ayuda(n(b.tractos)+(b.tractos===1?' tractomula · ':' tractomulas · ')+n(b.vagonesPorTracto)+(b.vagonesPorTracto===1?' vagón':' vagones')+' por tren · '+n(b.viajes,2)+' viajes/día en promedio · '+n(b.viajes*q.per.diasOperacion)+' viajes en el período. Los viajes y las distancias corresponden a la caña.');
 }
 export function resultadoCiclo14(q:any,f:any,h:any){
  const {btn,col,titulo,nota,ayuda,tabla,n,cop,esc}=h,b=f.flota,c=f.ciclos,d=q.per.diasOperacion;
@@ -150,14 +150,14 @@ export function resultadoCiclo14(q:any,f:any,h:any){
    (v?tabla('Superficie|Km por sentido|Vacío km/h|Cargado km/h|Vacío min|Cargado min|Vacío gal/h|Cargado gal/h|gal/viaje',
     v.segmentos.filter((s:any)=>s.km).map((s:any)=>[s.nombre,n(s.km,2),n(s.vV,1),n(s.vC,1),n(60*s.hV,1),n(60*s.hC,1),n(s.gV,2),n(s.gC,2),n(s.galC+s.galV,2)]))+
     ayuda(c.tiempos.map((z:any)=>esc(z.nombre)+' '+n(z.minutos,1)+' min').join(' · ')+' · '+n(v.motor*100)+' % encendido a '+n(v.gRalenti,2)+' gal/h · '+n(v.galParadas,2)+' gal en paradas por ciclo.'):'')+
-    nota(n(r.viajes)+' viajes × '+n(r.ciclo,3)+' h + '+n(r.ajuste,3)+' h por restricción de rendimiento = '+n(r.horasDiaFlota,2)+' h ocupadas en la ruta por día. De estas, '+n(r.hMotor,2)+' h son de motor. Capacidad diaria asignada '+n(r.capacidad,2)+' t.'),'tramoVia'+i);
+    nota(n(r.viajes,2)+' viajes medios × '+n(r.ciclo,3)+' h + '+n(r.ajuste,3)+' h por restricción de rendimiento = '+n(r.horasDiaFlota,2)+' h ocupadas en la ruta por día. De estas, '+n(r.hMotor,2)+' h son de motor. Capacidad diaria asignada '+n(r.capacidad,2)+' t.'),'tramoVia'+i);
  }).join('');
  const fuel=div(p.galones,camion.horasMotor??camion.horasMes);
  return '<div class="row split">'+titulo('Despacho diario · '+esc(f.id)+' · '+(c?'Perfil por tramos':'Promedio general'))+btn('configCiclo','Configurar ciclos y vagones',false,'main')+'</div>'+
-  nota('<b>'+n(b.tractosHabilitados)+' trenes habilitados · '+n(b.tViaje,3)+' t/viaje · '+n(b.viajes)+' viajes/día · '+n(d*b.viajes)+' en '+n(d)+' días</b><br>'+
+  nota('<b>'+n(b.tractosHabilitados)+' trenes habilitados · '+n(b.tViaje,3)+' t/viaje · '+n(b.viajes,2)+' viajes/día en promedio · '+n(d*b.viajes)+' en '+n(d)+' días</b><br>'+
    n(b.servidas,2)+' t/día realizables de '+n(f.t,2)+' t/día solicitadas. '+n(b.horasUtiles,2)+' h útiles por tractomula. Límite del frente · '+esc(b.cuello)+'.')+
   tabla('Origen|Km ida|h vacío|h cargado|h servicios|h ciclo|Viajes máx./equipo|Tractos requeridos|Asignados|Viajes/día|t/día servidas',
-   rutas.map((r:any)=>[r.nombre,n(r.km,2),n(r.hV,2),n(r.hC,2),n(r.serv,2),n(r.ciclo,2),r.viajesPorTracto,r.necesarias,r.tractos,r.viajes,n(r.tServidas,2)]))+
+   rutas.map((r:any)=>[r.nombre,n(r.km,2),n(r.hV,2),n(r.hC,2),n(r.serv,2),n(r.ciclo,2),r.viajesPorTracto,b.programa?'—':r.necesarias,b.programa?'Compartida':r.tractos,n(r.viajes,2),n(r.tServidas,2)]))+
   ayuda('Un ciclo incluye un viaje cargado y un regreso vacío. Cada tramo usa distancia ÷ velocidad por sentido. Los viajes completos se redondean hacia abajo por tractomula. Para la cuota se redondea hacia arriba por ruta, incluso con una última carga parcial. '+(c&&!c.limitarTH?'El ciclo determina la capacidad de transporte.':'También se verifica el rendimiento máximo en t/h.'))+desglose+
   titulo('Composición del tren y carga útil')+ficha+
   titulo('Diésel de transporte · '+n(fuel,2)+' gal/h de motor')+

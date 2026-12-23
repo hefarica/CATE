@@ -119,6 +119,14 @@ export function usoVial14(rutas:any[],dias:number,unidades:number,relacion:numbe
  const items=rutas.map(r=>({...actividadRuta14(r),ruta:r.nombre,tractos:r.tractos,horas:r.horasDiaFlota}));
  const hMotor=items.reduce((s,r)=>s+r.hMotor,0)*dias;
  const galones=items.reduce((s,r)=>s+r.galones,0)*dias;
+ if(rutas[0]?.usoComun){
+  const porRuta=rutas[0].usoComun as {ruta:string,unidades:number,viajes:number,h:number,hCiclo:number,galones:number}[];
+  const z=rutas[0].vial.tren14;
+  const n=(porRuta.length+(z?z.a+z.i:0))*(z?.unidades??relacion);
+  const h=n?dias*rutas.reduce((s,r)=>s+Math.max(r.horasDiaFlota,r.viajes*(r.vial.tren14?.minutosVagon??0)/60)*(z?.unidades??relacion),0)/n:0;
+  const vagones=n?[{ruta:'Conjuntos compartidos',unidades:n,viajes:porRuta.reduce((s,w)=>s+w.viajes,0)*(z?.unidades??relacion)/n,h,hCiclo:h,galones:0}]:[];
+  return {hMotor,galones,porRuta,vagones,items};
+ }
  // Los viajes enteros se rotan por ruta durante el período. Si dos máquinas
  // hacen 75 viajes, una recibe 38 y la otra 37 para planear cada horómetro.
  const porRuta=items.flatMap((z,i)=>{
