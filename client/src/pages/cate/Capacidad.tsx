@@ -3,6 +3,7 @@ import { PageHeader, Kpi, Seccion, CampoNum } from "@/components/cate/ui";
 import { cop, mm, pct, t, h } from "@/components/cate/format";
 import { useModelo } from "@/contexts/ModeloContext";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Select,
   SelectContent,
@@ -14,6 +15,9 @@ import {
   calcularCapacidadFrente,
   capacidadLabor,
   PARAMS_PLAN,
+  PARAMS_TRANSPORTE,
+  reasignarFlota,
+  type FrenteFlota,
   type OpcionesCapacidad,
 } from "@shared/cate/plan";
 import { tarifaFrente } from "@shared/cate/engine";
@@ -36,6 +40,7 @@ export default function Capacidad() {
   const [opciones, setOpciones] = useState<
     Record<string, Partial<OpcionesCapacidad>>
   >({});
+  const [verReasignacion, setVerReasignacion] = useState(false);
   const capacidades = useMemo(
     () =>
       modelo.frentes
@@ -82,6 +87,20 @@ export default function Capacidad() {
         }),
     [modelo, frenteId, p, opciones]
   );
+  const reasignacion = useMemo(() => {
+    const frentes: FrenteFlota[] = capacidades
+      .filter(f => f.capacidad.transporte.flotaAsignada > 0)
+      .map(f => ({
+        frenteId: f.frente.id,
+        nombre: f.frente.nombre,
+        cuotaTDia: f.capacidad.cuotaTDia,
+        ciclo: f.capacidad.transporte,
+        flota: f.capacidad.transporte.flotaAsignada,
+        horasDisponiblesDia: PARAMS_TRANSPORTE.horasDisponiblesDia,
+        toneladasPorViaje: p.tViaje,
+      }));
+    return reasignarFlota(frentes);
+  }, [capacidades, p.tViaje]);
   const totalCuota = capacidades.reduce((s, f) => s + f.capacidad.cuotaTDia, 0);
   const totalDemanda = capacidades.reduce(
     (s, f) => s + f.capacidad.demandaTDia,
@@ -165,6 +184,104 @@ export default function Capacidad() {
           nota={`Uso ${pct(p.factorUso, 0)} · disp. ${pct(p.disponibilidadMecanica, 0)} · efic. ${pct(p.eficienciaOperacional, 0)}`}
         />
       </div>
+      <Seccion
+        titulo="Reasignación diaria de flota (libro V11: ociosas → frentes con déficit)"
+        extra={
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setVerReasignacion(v => !v)}
+          >
+            {verReasignacion ? "Ocultar" : "Ver propuesta"}
+          </Button>
+        }
+      >
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <Kpi
+            etiqueta="Déficit antes"
+            valor={t(reasignacion.deficitAntesTDia, 0)}
+            unidad="t/día"
+            tono={reasignacion.deficitAntesTDia > 0 ? "alerta" : "ok"}
+          />
+          <Kpi
+            etiqueta="Déficit después"
+            valor={t(reasignacion.deficitDespuesTDia, 0)}
+            unidad="t/día"
+            destacado
+            tono={reasignacion.deficitDespuesTDia > 0 ? "alerta" : "ok"}
+          />
+          <Kpi
+            etiqueta="Toneladas recuperadas"
+            valor={t(reasignacion.toneladasRecuperadas, 0)}
+            unidad="t/día"
+            nota="sin comprar ni alquilar flota adicional"
+          />
+          <Kpi
+            etiqueta="Traslados propuestos"
+            valor={t(reasignacion.movimientos.length, 0)}
+            unidad="TM"
+            nota={`ociosas antes ${t(reasignacion.ociosasAntes, 0)} · después ${t(reasignacion.ociosasDespues, 0)}`}
+          />
+        </div>
+        <p className="mt-2 text-xs text-muted-foreground">
+          Solo se ceden tractomulas ociosas: el frente donante conserva al menos
+          la flota que exige su cuota. Se prioriza el frente con más t/día por
+          tractomula. Es una propuesta del plan; no mueve equipos ni personal.
+        </p>
+        {verReasignacion && (
+          <div className="mt-3 grid gap-4 lg:grid-cols-2">
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="placa text-left text-muted-foreground">
+                  <tr>
+                    <th>Frente</th>
+                    <th className="text-right">TM antes</th>
+                    <th className="text-right">Cede</th>
+                    <th className="text-right">Recibe</th>
+                    <th className="text-right">Déficit antes</th>
+                    <th className="text-right">Déficit después</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {reasignacion.frentes
+                    .filter(f => f.cedidas > 0 || f.recibidas > 0)
+                    .map(f => (
+                      <tr key={f.frenteId} className="border-t border-border">
+                        <td className="py-2">{f.nombre}</td>
+                        <td className="num text-right">{t(f.flotaInicial, 0)}</td>
+                        <td className="num text-right">{t(f.cedidas, 0)}</td>
+                        <td className="num text-right">{t(f.recibidas, 0)}</td>
+                        <td className="num text-right">{t(f.deficitAntes, 0)}</td>
+                        <td className="num text-right">{t(f.deficitTDia, 0)}</td>
+                      </tr>
+                    ))}
+                  {reasignacion.movimientos.length === 0 && (
+                    <tr>
+                      <td className="py-2 text-muted-foreground" colSpan={6}>
+                        No hay tractomulas ociosas que se puedan ceder hoy.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+            <div className="space-y-1 text-sm">
+              {reasignacion.alertas.length === 0 ? (
+                <p className="text-emerald-700">
+                  Todos los frentes quedan cubiertos después de la
+                  reasignación.
+                </p>
+              ) : (
+                reasignacion.alertas.map(a => (
+                  <p key={a} className="text-destructive">
+                    {a}
+                  </p>
+                ))
+              )}
+            </div>
+          </div>
+        )}
+      </Seccion>
       <Seccion titulo="Comparar capacidad de cada labor (t/día)">
         <div className="h-64">
           <ResponsiveContainer width="100%" height="100%">

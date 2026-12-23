@@ -382,7 +382,8 @@ export function flotaRequerida(
   const capacidad = flota * tEq;
   const cubrimiento = cociente(capacidad, cuota);
   const deficit = Math.max(0, cuota - capacidad);
-  const ociosos = Math.max(0, flota - Math.ceil(req - 1e-9));
+  // Ociosa = tractomula que no hace falta ni parcialmente (la fracción que completa la cuota sigue siendo necesaria).
+  const ociosos = Math.max(0, Math.floor(flota - req + 1e-9));
   const alerta =
     deficit > 0
       ? `Falta flota: ${deficit.toFixed(0)} t/día sin cubrir (${req.toFixed(2)} TM requeridas, ${flota} asignadas).`
@@ -399,6 +400,140 @@ export function flotaRequerida(
     equiposOciosos: ociosos,
     tHTractomula: cociente(capacidad, Math.max(1e-6, horasDisponiblesDia)),
     alerta,
+  };
+}
+/* --------------------- Reasignación diaria de flota entre frentes ---------------------
+ * Hallazgo UMAP del libro V11: 26 TM faltantes en frentes largos vs 36 ociosas en frentes cercanos.
+ * Mover solo unidades ociosas (no rompe la cuota del donante) al receptor con más t/TM por día. */
+export interface FrenteFlota {
+  frenteId: string;
+  nombre?: string;
+  cuotaTDia: number;
+  ciclo: ResultadoCiclo;
+  flota: number;
+  horasDisponiblesDia?: number;
+  toneladasPorViaje?: number;
+  /** Unidades máximas que puede recibir (restricción de vía, hacienda, patio). */
+  maxExtra?: number;
+  /** Unidades que no puede ceder (piso operativo). */
+  minFlota?: number;
+}
+export interface MovimientoFlota {
+  de: string;
+  a: string;
+  unidades: number;
+  toneladasRecuperadas: number;
+}
+export interface FilaReasignacion extends ResultadoFlota {
+  frenteId: string;
+  nombre: string;
+  flotaInicial: number;
+  recibidas: number;
+  cedidas: number;
+  deficitAntes: number;
+  cubrimientoAntes: number;
+  capacidadAntes: number;
+}
+export interface ResultadoReasignacion {
+  frentes: FilaReasignacion[];
+  movimientos: MovimientoFlota[];
+  deficitAntesTDia: number;
+  deficitDespuesTDia: number;
+  ociosasAntes: number;
+  ociosasDespues: number;
+  toneladasRecuperadas: number;
+  cubrimientoPromedioAntes: number;
+  cubrimientoPromedioDespues: number;
+  alertas: string[];
+}
+export function reasignarFlota(frentes: FrenteFlota[]): ResultadoReasignacion {
+  const base = frentes.map(f => {
+    const flotaInicial = Math.max(0, Math.round(noNeg(f.flota)));
+    const horas = f.horasDisponiblesDia ?? PARAMS_TRANSPORTE.horasDisponiblesDia;
+    const r = flotaRequerida(f.cuotaTDia, f.ciclo, flotaInicial, horas, f.toneladasPorViaje);
+    return { f, horas, flota: flotaInicial, minFlota: Math.max(0, Math.round(f.minFlota ?? 0)) };
+  });
+  const estado = base.map(b => ({
+    ...b,
+    antes: flotaRequerida(b.f.cuotaTDia, b.f.ciclo, b.flota, b.horas, b.f.toneladasPorViaje),
+    recibidas: 0,
+    cedidas: 0,
+  }));
+  const movimientos: MovimientoFlota[] = [];
+  const promedio = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
+  const capacidadDe = (e: (typeof estado)[number]) => e.flota * e.f.ciclo.toneladasEquipoDia;
+  // Repetir hasta que no haya traslados útiles (cada traslado mueve 1 unidad; máx. unidades en juego).
+  const limite = estado.reduce((s, e) => s + e.flota, 0) + 1;
+  for (let paso = 0; paso < limite; paso++) {
+    const receptores = estado
+      .filter(e => {
+        const falta = noNeg(e.f.cuotaTDia) - capacidadDe(e);
+        const tope = e.f.maxExtra ?? Infinity;
+        return falta > 1e-9 && e.recibidas < tope && e.f.ciclo.toneladasEquipoDia > 0;
+      })
+      .sort((a, b) =>
+        b.f.ciclo.toneladasEquipoDia - a.f.ciclo.toneladasEquipoDia ||
+        a.f.frenteId.localeCompare(b.f.frenteId)
+      );
+    const donantes = estado
+      .filter(e => e.flota - 1 >= Math.ceil(e.f.cuotaTDia > 0 ? e.antes.equiposRequeridos - 1e-9 : 0) && e.flota - 1 >= e.minFlota)
+      .sort((a, b) =>
+        a.f.ciclo.toneladasEquipoDia - b.f.ciclo.toneladasEquipoDia ||
+        a.f.frenteId.localeCompare(b.f.frenteId)
+      );
+    const a = receptores[0];
+    const d = donantes.find(x => x !== a);
+    if (!a || !d) break;
+    const faltaA = noNeg(a.f.cuotaTDia) - capacidadDe(a);
+    const ganancia = Math.min(a.f.ciclo.toneladasEquipoDia, faltaA);
+    d.flota -= 1;
+    d.cedidas += 1;
+    a.flota += 1;
+    a.recibidas += 1;
+    movimientos.push({
+      de: d.f.frenteId,
+      a: a.f.frenteId,
+      unidades: 1,
+      toneladasRecuperadas: ganancia,
+    });
+  }
+  const filas: FilaReasignacion[] = estado.map(e => {
+    const despues = flotaRequerida(e.f.cuotaTDia, e.f.ciclo, e.flota, e.horas, e.f.toneladasPorViaje);
+    return {
+      ...despues,
+      frenteId: e.f.frenteId,
+      nombre: e.f.nombre ?? e.f.frenteId,
+      flotaInicial: e.antes.flotaAsignada,
+      recibidas: e.recibidas,
+      cedidas: e.cedidas,
+      deficitAntes: e.antes.deficitTDia,
+      cubrimientoAntes: e.antes.cubrimiento,
+      capacidadAntes: e.antes.capacidadTDia,
+    };
+  });
+  const deficitAntes = filas.reduce((s, f) => s + f.deficitAntes, 0);
+  const deficitDespues = filas.reduce((s, f) => s + f.deficitTDia, 0);
+  const alertas = filas
+    .filter(f => f.deficitTDia > 1e-6)
+    .map(
+      f =>
+        `${f.nombre}: siguen faltando ${f.deficitTDia.toFixed(0)} t/día; no hay tractomulas ociosas que ceder o se alcanzó maxExtra.`
+    );
+  return {
+    frentes: filas,
+    movimientos,
+    deficitAntesTDia: deficitAntes,
+    deficitDespuesTDia: deficitDespues,
+    ociosasAntes: estado.reduce((s, e) => s + e.antes.equiposOciosos, 0),
+    ociosasDespues: filas.reduce((s, f) => s + f.equiposOciosos, 0),
+    toneladasRecuperadas: movimientos.reduce((s, m) => s + m.toneladasRecuperadas, 0),
+    cubrimientoPromedioAntes: promedio(
+      filas.map(f => cociente(f.capacidadAntes, f.deficitAntes + f.capacidadAntes))
+    ),
+    cubrimientoPromedioDespues: promedio(
+      filas.map(f => cociente(f.capacidadTDia, f.deficitTDia + f.capacidadTDia))
+    ),
+    alertas,
   };
 }
 export function capacidadLabor(

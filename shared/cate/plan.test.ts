@@ -12,6 +12,8 @@ import {
   calcularSensibilidad,
   cicloTransporte,
   flotaRequerida,
+  reasignarFlota,
+  type FrenteFlota,
   capitalCajaFrente,
   capacidadLabor,
   costoPropioMensual,
@@ -540,5 +542,93 @@ describe("Transporte según el libro CapacidadFrentes V11", () => {
     expect(r.transporte.viajesEquipoDia).toBeGreaterThan(0);
     expect(r.transporte.capacidadTDia).toBeGreaterThan(0);
     expect(r.transporte.cubrimiento).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe("Reasignación de tractomulas ociosas hacia frentes con déficit", () => {
+  const libro = (km: number, ton: number, flota: number, extra: Partial<FrenteFlota> = {}): FrenteFlota => ({
+    frenteId: extra.frenteId ?? `${km}km`,
+    nombre: extra.nombre,
+    cuotaTDia: ton,
+    ciclo: cicloTransporte({ km, toneladasPorViaje: 53, horasDisponiblesDia: 22,
+      minutosEsperaIngenio: 60, minutosPorKmVacio: 1.99, minutosPorKmCargado: 2.5 }),
+    flota,
+    horasDisponiblesDia: 22,
+    toneladasPorViaje: 53,
+    ...extra,
+  });
+
+  it("JUEVES 26: Pichichi con la flota del día fuerte cede a La Negra", () => {
+    const r = reasignarFlota([
+      libro(5, 1400, 4, { frenteId: "F1", nombre: "Pichichi" }),
+      libro(45, 1400, 5, { frenteId: "F2", nombre: "La Negra" }),
+    ]);
+    expect(r.deficitAntesTDia).toBeCloseTo(260.77, 1);
+    expect(r.movimientos).toHaveLength(1);
+    expect(r.movimientos[0]).toMatchObject({ de: "F1", a: "F2", unidades: 1 });
+    expect(r.movimientos[0].toneladasRecuperadas).toBeCloseTo(227.85, 1); // 1 TM a 45 km
+    expect(r.deficitDespuesTDia).toBeCloseTo(32.92, 1);
+    const f1 = r.frentes.find(f => f.frenteId === "F1")!;
+    const f2 = r.frentes.find(f => f.frenteId === "F2")!;
+    expect(f1.cedidas).toBe(1);
+    expect(f1.deficitTDia).toBe(0); // el donante no queda por debajo de su cuota
+    expect(f1.capacidadTDia).toBeCloseTo(1866.43, 1);
+    expect(f2.recibidas).toBe(1);
+    expect(r.alertas).toHaveLength(1);
+    expect(r.alertas[0]).toMatch(/La Negra/);
+  });
+
+  it("no cede si el donante solo tiene la flota justa (F1 con 3 TM en el libro)", () => {
+    const r = reasignarFlota([
+      libro(5, 1400, 3, { frenteId: "F1", nombre: "Pichichi" }),
+      libro(45, 1400, 5, { frenteId: "F2", nombre: "La Negra" }),
+    ]);
+    expect(r.movimientos).toEqual([]);
+    expect(r.alertas[0]).toMatch(/La Negra/);
+  });
+
+  it("prioriza el receptor con más toneladas por tractomula", () => {
+    const r = reasignarFlota([
+      libro(5, 300, 4, { frenteId: "donante" }),
+      libro(30, 1200, 2, { frenteId: "cerca" }),
+      libro(60, 900, 2, { frenteId: "lejos" }),
+    ]);
+    expect(r.movimientos.length).toBeGreaterThan(0);
+    expect(r.movimientos[0].a).toBe("cerca");
+    expect(r.deficitDespuesTDia).toBeLessThan(r.deficitAntesTDia);
+  });
+
+  it("sin frentes ociosos no mueve nada y alerta", () => {
+    const r = reasignarFlota([libro(83, 900, 4, { frenteId: "F4", nombre: "Cencerro" })]);
+    expect(r.movimientos).toEqual([]);
+    expect(r.deficitAntesTDia).toBeCloseTo(r.deficitDespuesTDia, 6);
+    expect(r.alertas[0]).toMatch(/siguen faltando/);
+  });
+
+  it("respeta maxExtra, minFlota y es determinista", () => {
+    const frentes = [
+      libro(5, 400, 5, { frenteId: "A" }),
+      libro(50, 900, 2, { frenteId: "B", maxExtra: 1 }),
+      libro(5, 200, 3, { frenteId: "C", minFlota: 3 }),
+    ];
+    const r1 = reasignarFlota(frentes);
+    const r2 = reasignarFlota(frentes);
+    expect(r1).toEqual(r2);
+    expect(r1.frentes.find(f => f.frenteId === "B")!.recibidas).toBe(1);
+    expect(r1.frentes.find(f => f.frenteId === "C")!.cedidas).toBe(0);
+  });
+
+  it("conserva el total de tractomulas y reduce las ociosas", () => {
+    const frentes = [
+      libro(3, 500, 3, { frenteId: "A" }),
+      libro(3, 500, 3, { frenteId: "B" }),
+      libro(45, 1400, 3, { frenteId: "C" }),
+    ];
+    const r = reasignarFlota(frentes);
+    const totalIn = frentes.reduce((s, x) => s + x.flota, 0);
+    const totalOut = r.frentes.reduce((s, x) => s + x.flotaAsignada, 0);
+    expect(totalOut).toBe(totalIn);
+    expect(r.ociosasDespues).toBeLessThanOrEqual(r.ociosasAntes);
+    expect(r.toneladasRecuperadas).toBeCloseTo(r.deficitAntesTDia - r.deficitDespuesTDia, 6);
   });
 });
